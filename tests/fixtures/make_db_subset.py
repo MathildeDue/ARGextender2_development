@@ -1,4 +1,4 @@
-"""Build the 20-gene PanRes subset used by the synthetic test fixtures.
+"""Build the PanRes subsets used by the synthetic test fixtures.
 
 The subset is committed (tests/fixtures/data/panres2_filtered_subset20.fasta);
 this script documents how it was made and can rebuild it from the full
@@ -11,7 +11,13 @@ Selection (deterministic):
   500-2500 bp whose gene cluster differs from pan_cl2493 and from every decoy
   already chosen.
 
-Usage: python make_db_subset.py FASTA METADATA_TSV OUT_FASTA
+The M2 subset (panres2_filtered_subset_m2.fasta) adds an allele/homolog panel
+of pan_27 for the allele, ambiguous-hit and homolog fixtures (identity to
+pan_27 over the full 876 bp, gapless): pan_81 99.9% (blaCTX-M-101, same gene
+cluster), pan_97 99%, pan_1984 98%, pan_499 97%, pan_1018 93% (blaCTX-M-132),
+pan_776 90% (blaCTX-M-123), pan_1320 87% (blaCTX-M-64).
+
+Usage: python make_db_subset.py FASTA METADATA_TSV OUT_FASTA [--m2]
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import sys
 from pathlib import Path
 
 ARG_ID = "pan_27"
+M2_PANEL = ["pan_81", "pan_97", "pan_1984", "pan_499", "pan_1018", "pan_776", "pan_1320"]
 N_DECOYS = 19
 MIN_LEN, MAX_LEN = 500, 2500
 
@@ -53,12 +60,13 @@ def select(seqs: dict[str, str], clusters: dict[str, str]) -> list[str]:
     return chosen
 
 
-def main(fasta: str, metadata: str, out: str) -> None:
+def main(fasta: str, metadata: str, out: str, m2: bool = False) -> None:
     seqs = read_fasta(Path(fasta))
     with open(metadata, newline="") as handle:
         clusters = {row["Gene_Name"]: row["Gene_Cluster"] for row in csv.DictReader(handle, delimiter="\t")}
+    genes = select(seqs, clusters) + (M2_PANEL if m2 else [])
     with open(out, "w") as handle:
-        for gene in select(seqs, clusters):
+        for gene in genes:
             handle.write(f">{gene}\n")
             seq = seqs[gene]
             for i in range(0, len(seq), 60):
@@ -66,4 +74,4 @@ def main(fasta: str, metadata: str, out: str) -> None:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:4], m2="--m2" in sys.argv[4:])

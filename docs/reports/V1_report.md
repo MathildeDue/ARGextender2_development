@@ -131,3 +131,21 @@ Memory and index size grow roughly linearly with template sequence; 10⁶ read t
 ## Limitations
 
 Random genomes without repeats or low-complexity sequence; substitution errors only (no indels); uniform coverage; one KMA version (1.6.18), single-threaded, on aarch64; no mate rescue; no real data. Timings are from a VM and indicative only.
+
+## Addendum (2026-10-21): E7, internal mate-specific identifiers (D45)
+
+Requested before M3: do internal, reversible, mate-specific read identifiers survive KMA and map back exactly?
+
+**Method.** Fixture-like data (30×, 10,000 reads) in three naming styles (`/1` `/2`, Illumina comment, SRA). Each FASTQ record's header was replaced by an internal identifier `x<record index>_<mate>`, with a table internal ID → (mate file, record index, original header). Legacy KMA recruitment (1.6.18) was run on the renamed files, plain and gzipped, and on the original files.
+
+| Check | `/1` `/2` | Illumina | SRA |
+|---|---|---|---|
+| `.frag.gz` column 7 holds exactly the internal IDs | yes | yes | yes |
+| Every recruited ID maps back to one original read | 645 / 645 | 645 / 645 | 645 / 645 |
+| Same recruited reads as the run with original names | yes | yes | yes |
+| Recruited mates that themselves overlap a template | 100% | 100% | 100% |
+| Direct recruitment split by mate (R1 / R2) | 321 / 324 | 321 / 324 | 321 / 324 |
+| Original FASTQ rebuilt byte-identically from the internal copy and the table | yes | yes | yes |
+| Same results with gzipped input | yes | yes | yes |
+
+**Conclusion: the internal-identifier approach works** for every naming style tested, including SRA style, where the original names cannot distinguish mates at all. The fallback (mapping R1 and R2 separately) is not needed. Implementation remains M3 work (D45); the cost is writing one renamed copy of the input reads per run (or per round), to be measured in M3.

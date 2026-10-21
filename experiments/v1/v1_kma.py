@@ -12,6 +12,7 @@ Experiments:
   E4  read headers and paired-end identifiers
   E5  short graph-segment-like templates (50-500 bp) vs one contig-like template
   E6  scaling: index and mapping time and memory for 10^3-10^6 read templates
+  E7  internal mate-specific read identifiers: preserved by KMA, mapped back exactly (D45)
 
 Usage: python v1_kma.py OUT_DIR [--kma PATH] [--only E1,E2,...] [--threads N]
 """
@@ -485,6 +486,89 @@ def e4(ctx: Ctx) -> dict[str, list[dict[str, Any]]]:
     return {"E4_headers": rows}
 
 
+def internal_id(fragment: int, mate: int) -> str:
+    """Mate-specific internal read identifier (plan D45): no spaces, no '/', reversible via a table."""
+    return f"x{fragment}_{mate}"
+
+
+def e7(ctx: Ctx) -> dict[str, list[dict[str, Any]]]:
+    """Internal mate-specific identifiers: preserved by KMA and mapped back exactly (D45)."""
+    d = ctx.out / "E7"
+    d.mkdir(parents=True, exist_ok=True)
+    genome = base_genome()
+    reads = simulate_pairs(random.Random(7), {"g": genome}, "q")
+    templates = pool_templates(reads)
+    truth = Intervals(("g", t.start, t.end) for t in templates)
+    write_fasta(d / "templates.fa", ((t.name, t.seq) for t in templates))
+    kma_index(ctx.kma, d / "templates.fa", d / "db")
+
+    def frag_mate(r: Read) -> tuple[int, int]:
+        n, mate = r.name[1:].split("/")
+        return int(n), int(mate)
+
+    styles = {
+        "slash": lambda r: r.name,
+        "illumina": lambda r: f"A00123:8:HABCDEFXX:1:1101:{frag_mate(r)[0]}:1000 {frag_mate(r)[1]}:N:0:ACGTACGT",
+        "sra": lambda r: f"SRR0000001.{frag_mate(r)[0]} {frag_mate(r)[0]} length={READ_LEN}",
+    }
+    rows: list[dict[str, Any]] = []
+    for style, name_of in styles.items():
+        # original files, as a user would provide them
+        originals = [d / f"{style}_orig_1.fastq", d / f"{style}_orig_2.fastq"]
+        for mate, path in ((1, originals[0]), (2, originals[1])):
+            write_fastq(path, (r for r in reads if frag_mate(r)[1] == mate), name_of)
+        # internal copies: header replaced by the internal id; table internal id -> (file, record index, header)
+        table: dict[str, tuple[int, int, str]] = {}
+        for gz in (False, True):
+            internal = [d / f"{style}_int{'_gz' if gz else ''}_{m}.fastq{'.gz' if gz else ''}" for m in (1, 2)]
+            for mate, (src, dst) in enumerate(zip(originals, internal, strict=True), start=1):
+                lines = src.read_text().splitlines()
+                out_lines = []
+                for i in range(0, len(lines), 4):
+                    header = lines[i][1:]
+                    iid = internal_id(i // 4, mate)
+                    table[iid] = (mate, i // 4, header)
+                    out_lines += [f"@{iid}", lines[i + 1], "+", lines[i + 3]]
+                text = "\n".join(out_lines) + "\n"
+                if gz:
+                    with gzip.open(dst, "wt") as handle:
+                        handle.write(text)
+                else:
+                    dst.write_text(text)
+            res_int = kma_map(ctx.kma, internal, d / "db", d / f"map_{style}_int{'_gz' if gz else ''}", LEGACY_FLAGS, 1)
+            res_orig = kma_map(ctx.kma, originals, d / "db", d / f"map_{style}_orig", LEGACY_FLAGS, 1)
+            # map back: internal id -> original read (via mate file and record index)
+            by_file = [[r for r in reads if frag_mate(r)[1] == m] for m in (1, 2)]
+            back = {iid: by_file[table[iid][0] - 1][table[iid][1]] for iid in res_int.headers if iid in table}
+            recruited_orig_headers = {name_of(r) for r in back.values()}
+            # reversibility: rebuild the original FASTQ from the internal copy and the table
+            rebuilt_equal = True
+            for src, dst in zip(originals, internal, strict=True):
+                opener = gzip.open if gz else open
+                with opener(dst, "rt") as handle:
+                    lines = handle.read().splitlines()
+                rebuilt = [f"@{table[lines[i][1:]][2]}" if i % 4 == 0 else lines[i] for i in range(len(lines))]
+                rebuilt_equal &= "\n".join(rebuilt) + "\n" == src.read_text()
+            rows.append(
+                {
+                    "style": style,
+                    "gzip_input": gz,
+                    "frag_col7_all_internal_ids": all(h in table for h in res_int.headers),
+                    "internal_ids_recruited": len(set(res_int.headers)),
+                    "mapped_back": len(back),
+                    "same_original_headers_as_unrenamed_run": recruited_orig_headers == set(res_orig.headers),
+                    "recruited_mates_overlapping_templates": round(
+                        sum(truth.max_overlap(r.src, r.start, r.end) >= 20 for r in back.values()) / max(1, len(back)),
+                        4,
+                    ),
+                    "r1_direct": sum(table[i][0] == 1 for i in back),
+                    "r2_direct": sum(table[i][0] == 2 for i in back),
+                    "fastq_rebuilt_byte_identical": rebuilt_equal,
+                }
+            )
+    return {"E7_internal_ids": rows}
+
+
 def e5(ctx: Ctx) -> dict[str, list[dict[str, Any]]]:
     """Graph-segment-like templates over the region vs one contig-like template."""
     d = ctx.out / "E5"
@@ -583,7 +667,7 @@ def e6(ctx: Ctx) -> dict[str, list[dict[str, Any]]]:
     return {"E6_scaling": rows}
 
 
-EXPERIMENTS = {"E1": e1, "E2": e2, "E3": e3, "E4": e4, "E5": e5, "E6": e6}
+EXPERIMENTS = {"E1": e1, "E2": e2, "E3": e3, "E4": e4, "E5": e5, "E6": e6, "E7": e7}
 
 
 def main() -> None:

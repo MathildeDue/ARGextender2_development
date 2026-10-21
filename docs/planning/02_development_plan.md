@@ -1,6 +1,6 @@
 # ARGextender 2.0: development plan
 
-Version 3.5 · 2026-10-21 · Status: **approved plan; V1 done: qualified GO (read templates), GO (short segments); M2 started (SPAdes-independent parts); SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
+Version 3.7 · 2026-10-21 · Status: **approved plan; V1 done: qualified GO (read templates), GO (short segments); M2 SPAdes-independent parts done (`docs/reports/M2_progress.md`), baseline characterisation waits for x86-64; SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
 
 This document is the **single source of truth** for scope, decisions and the roadmap. `01_initial_investigation.md` is the evidence record (code analysis, bugs, source notes). Version 2 of this plan is archived unchanged in [`archive/02_development_plan_v2.md`](archive/02_development_plan_v2.md); §16 lists what v3 supersedes.
 
@@ -146,7 +146,8 @@ Decisions carried over from v2 keep their numbers. Changed ones are marked **(ch
 | D41 | **Platform.** The development VM is linux-aarch64, where SPAdes 3.15.5 is unavailable. Tests that run SPAdes run on an authorised x86-64 environment (§14, proposal pending). Pinned versions are not changed for the VM without discussion |
 | D43 | **SPAdes version (v3.2).** 3.15.5 stays pinned for the Perl baseline, `compat` and the initial Python implementation. A newer version (candidate: 4.3.0, the latest stable release; findings in 01 §13 and §7.3) is **pending explicit user approval**. If adopted, one version is used consistently for A, B, C and the A-scaffold arm, and the Perl baseline remains reproducible with 3.15.5 |
 | D44 | **(new v3.3) Two environments.** `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl) only for reproducing the original; `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5) for the Python implementation and strategy comparison. The legacy harness takes its tools only from an explicitly named environment (`--env-prefix` / `ARGEXTENDER_LEGACY_ENV`), checks their versions before running (default 1.4.9 / 3.15.5) and records each executable's path, version and SHA-256 in the manifest. The same KMA version and settings are used for A, B, C and the A-scaffold arm |
-| D45 | **(new v3.5) Mate identification for D31.** Internal, reversible, mate-specific read identifiers before KMA, so direct recruitment of R1 and R2 is distinguishable from mate rescue; original identifiers and mate relationships are preserved and restored in all outputs. Verified first (KMA preserves the identifiers in `.frag.gz`; exact mapping back); fallback: map R1 and R2 in separate KMA runs. Implemented in M3 |
+| D45 | **(new v3.5) Mate identification for D31.** Internal, reversible, mate-specific read identifiers before KMA, so direct recruitment of R1 and R2 is distinguishable from mate rescue; original identifiers and mate relationships are preserved and restored in all outputs. Verified first (KMA preserves the identifiers in `.frag.gz`; exact mapping back); fallback: map R1 and R2 in separate KMA runs. Verified by V1 E7 (identifiers preserved and mapped back exactly for `/1 /2`, Illumina and SRA names; gz input); fallback not needed. Implemented in M3 |
+| D46 | **(new v3.7) Evaluation aligner.** minimap2 aligns assembled sequences against real source genomes (and annotates them with PanRes); the pure-Python aligner stays for unit tests and simple synthetic fixtures. Both feed the same scoring code, so the rules are identical; multimapping is handled explicitly (spec §7). No broad aligner comparison. Synthetic fixtures use known truth (PanRes cluster, `in_database`) for the allele rule; reference datasets use a best-hit/ambiguity rule (spec §3.6) |
 | D42 | **Confidential data.** No development dependency on existing (confidential) graph files: graph processing is developed and tested on synthetic data only; real-data validation is done later on the authorised HPC. v2 P12 and Q3 are withdrawn |
 
 ---
@@ -165,7 +166,7 @@ Still open, needed by the listed milestone (recommendations from v2 unchanged un
 |---|---|---|---|
 | P7 | Parity definition | Perl and Python run with **the same KMA (1.6.18) and SPAdes** and matched settings (D44): identical recruited read-ID sets per round; contig sets equal after alignment; `threads = 1` in integration tests | M3 |
 | P8 | Contig annotation aligner (identity/coverage for `arg_hits.tsv` and evaluation) | BLASTn | M3/M5 |
-| P9 | Truth definitions | Fixed in the evaluation spec before M2 ends (§10.3) | M2 |
+| P9 | Truth definitions | **`03_evaluation_spec.md` v2, provisionally approved 2026-10-21** (candidate hit ≥ 90%/100 bp; complete ≥ 90% coverage; 100 bp windows at ≥ 99%; 1 kb contexts; ≥ 5×; 5 kb cap; 500 bp context; 1/5/10/20 kb windows). Still open: recovered-ARG identity (99%), the reference-dataset ambiguity rule (spec §3.6), minimap2 parameters (§7), the guard margin | finalise before M5 |
 | P10 | Safety-limit values | Set from M2 baseline pool sizes and VM memory, not tuned (§8.1) | M4 |
 
 ---
@@ -440,6 +441,8 @@ Every milestone needs user approval before it starts and ends with a short repor
 | 2026-10-09 | 1 | First consolidated plan |
 | 2026-10-12 | 1 | Dataset-specific benchmark source removed |
 | 2026-10-16 | 2 | Supervisor feedback: priorities, databases (D19), counters (D20), strain-graph PoC (D21), MEGAHIT deferred (D22), sylph optional (D23), Geneious optional (D24). Archived in `archive/02_development_plan_v2.md` |
+| 2026-10-21 | 3.7 | E7 approach approved for M3; evaluation values provisionally approved (P9); spec v2: candidate hit vs recovered ARG, flank rules for substitutions/indels/gaps/ambiguity, PanRes-cluster allele rule for fixtures, proposed ambiguity rule for reference datasets, minimap2 plan (D46) |
+| 2026-10-21 | 3.6 | V1 E7 verifies internal mate identifiers (D45). M2 SPAdes-independent parts: fixture suite F1–F8 (+ errors, naming variants), M2 database subset with a pan_27 allele panel, evaluation module and spec draft (`03_evaluation_spec.md`, P9), metric unit tests |
 | 2026-10-21 | 3.5 | V1 accepted as qualified GO (read templates) and GO (segments); paralog recruitment kept as an explicit limitation measured in A/B/C (§10.2); mate identification by internal reversible identifiers (D45); M2 started without SPAdes |
 | 2026-10-21 | 3.4 | V1 completed on the VM with KMA 1.6.18 and synthetic data: GO for read templates and short segments; findings on paralog recruitment and shared mate names (§7.1); HPC check script `docs/hpc/check_hpc_environment.sh` (D41) |
 | 2026-10-21 | 3.3 | KMA 1.6.18 (bioconda) for ARGextender 2.0, KMA 1.4.9 kept for the Perl baseline (D7); two environments and explicit environment selection in the harness (D44); parity on the same KMA version (P7); KMA-version control with an ambiguous/overlapping-hit fixture (§10.5 control 5, M2); V1 on KMA 1.6.18 |
