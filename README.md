@@ -18,9 +18,11 @@ Status: **milestone M1** (foundation and legacy baseline harness). No new algori
 
 See [`envs/README.md`](envs/README.md). In short:
 
+Two environments: `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl) for the original tool, and `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5) for ARGextender 2.0.
+
 ```bash
+micromamba create -f envs/argextender-baseline.yml      # linux-aarch64: see envs/README.md
 micromamba create -f envs/argextender-dev.yml
-micromamba run -n argextender-dev bash envs/build_pinned_tools.sh   # KMA 1.4.9 (+ SPAdes 3.15.5 where it builds)
 micromamba run -n argextender-dev pip install --no-deps --no-build-isolation -e .
 micromamba run -n argextender-dev pytest
 ```
@@ -28,12 +30,12 @@ micromamba run -n argextender-dev pytest
 ## Running the legacy baseline
 
 ```bash
-argextender legacy run --iter 25 --threads 4 \
-  --db panres_genes.fa --reads-1 R1.fastq --reads-2 R2.fastq --singletons S.fastq \
+argextender legacy run --env-prefix $MAMBA_ROOT_PREFIX/envs/argextender-baseline \
+  --iter 25 --threads 4 --db panres_genes.fa --reads-1 R1.fastq --reads-2 R2.fastq --singletons S.fastq \
   --out-prefix runs/sample1/sample1 [--instrumented]
 ```
 
-This writes the four legacy outputs (`.fasta`, `.gfa`, `.frag.gz`, `.frag_raw.gz`) to the prefix, plus `<prefix>.run_manifest.json` (command, tool versions, checksums, wall/CPU time, peak memory). With `--instrumented`, a patched copy of the script keeps every iteration's intermediates in the work directory and `<prefix>.rounds.tsv` summarises them. The vendored script itself is never modified.
+This writes the four legacy outputs (`.fasta`, `.gfa`, `.frag.gz`, `.frag_raw.gz`) to the prefix, plus `<prefix>.run_manifest.json` (command, the environment used, each tool's path, version and checksum, input checksums, wall/CPU time, peak memory). Tools come only from `--env-prefix` and must match the expected versions (default KMA 1.4.9, SPAdes 3.15.5). With `--instrumented`, a patched copy of the script keeps every iteration's intermediates in the work directory and `<prefix>.rounds.tsv` summarises them. The vendored script itself is never modified.
 
 ## Licence
 

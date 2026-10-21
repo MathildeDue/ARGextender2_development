@@ -1,6 +1,6 @@
 # ARGextender 2.0: development plan
 
-Version 3.1 · 2026-10-21 · Status: **approved plan; assembler decided (SPAdes strain graphs); M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
+Version 3.3 · 2026-10-21 · Status: **approved plan; SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
 
 This document is the **single source of truth** for scope, decisions and the roadmap. `01_initial_investigation.md` is the evidence record (code analysis, bugs, source notes). Version 2 of this plan is archived unchanged in [`archive/02_development_plan_v2.md`](archive/02_development_plan_v2.md); §16 lists what v3 supersedes.
 
@@ -47,7 +47,7 @@ In rounds without assembly, previously recruited reads are used (with KMA) to re
 
 **Not now:** standalone functionality, sylph, additional recruitment backends, extensive parameter optimisation, and experiments not essential to the main analysis (§13).
 
-**Assembler and graph targets [DECIDED, 2026-10-21, v3.1].** SPAdes 3.15.5 in `--meta` mode is the assembler. After an intermediate assembly, ARG-associated sequences from SPAdes' `strain_graph.gfa` are the next recruitment targets. MEGAHIT remains a fallback if strain graphs prove unsuitable (§7.2). Strain graphs are **intermediate targets only**; the final outputs come from the final SPAdes scaffolds (D4, D34). Strain graphs affect strategies A and B, not C, which has no intermediate assembly.
+**Assembler and graph targets [DECIDED, 2026-10-21, v3.1–3.2].** ARGextender 2.0 **continues with SPAdes** (`--meta`), as the original does, rather than switching to MEGAHIT. After an intermediate assembly, ARG-associated segments and their neighbouring sequences from SPAdes' `strain_graph.gfa` are the next recruitment targets. **MEGAHIT is not part of the primary implementation or benchmark**; it is a fallback only if the strain-graph approach proves unsuitable (§7.2). **SPAdes 3.15.5 stays pinned** for the Perl baseline and the initial Python implementation; a newer version is under consideration (D43) and is not adopted without explicit approval. Strain graphs are **intermediate targets only**; the final outputs come from the final SPAdes scaffolds (D4, D34). Strain graphs affect strategies A and B, not C, which has no intermediate assembly.
 
 **Data [DECIDED].** All development and testing of graph processing uses **synthetic datasets and synthetic SPAdes assemblies**. Existing assembly graphs, scaffolds, logs and reads from confidential metagenomes stay on the authorised HPC; they are never accessed or copied from the development VM. Validation on real data happens later, inside the HPC environment.
 
@@ -109,7 +109,7 @@ Decisions carried over from v2 keep their numbers. Changed ones are marked **(ch
 | D4 | **Output contract:** the same four files as legacy with the same formats and meaning (§3 point 7, D34). New information goes in additional files |
 | D5 | **(changed v3)** Short reads. **Paired-end (R1, R2, optional singletons) is the Phase 1 priority.** Single-end is deferred unless required by the selected datasets or by the ARGprofiler integration |
 | D6 | Benchmark: 5 datasets × 5 samples = 25. Datasets not yet selected |
-| D7 | **(changed v3.1)** KMA 1.4.9 and SPAdes 3.15.5, as pinned in the pipeline env, for every profile. The pinned versions are not changed to suit a development platform without discussion (D41) |
+| D7 | **(changed v3.3)** **Tool versions:** the Perl baseline uses KMA 1.4.9 and SPAdes 3.15.5 (ARGprofiler's pins). ARGextender 2.0 (`compat`, `v2`, V1 and the A/B/C comparison) uses **KMA 1.6.18** (bioconda) and SPAdes 3.15.5 (D43). Exact pins; no automatic upgrades; KMA 1.6.19 only if a demonstrated reason appears. Pins are not changed to suit a development platform without discussion (D41) |
 | D8 | Reads arrive preprocessed (trimmed, deduplicated). ARGextender validates inputs and pair consistency and records provenance |
 | D10 | **(changed v3)** **Part of ARGprofiler, depends on KMA.** Not a standalone tool. The CLI exists to serve the Snakemake rule and the benchmark harness. No `targetAsm.pl`-compatible CLI |
 | D11 | Keep all valid ARG-containing contigs; no allele merging |
@@ -140,10 +140,12 @@ Decisions carried over from v2 keep their numbers. Changed ones are marked **(ch
 
 | ID | Decision |
 |---|---|
-| D38 | **Assembler and targets.** SPAdes 3.15.5 `--meta --only-assembler -k 21,33,55,87` (the legacy paired-end command). In v2, after each intermediate assembly the `TargetExtractor` takes the ARG-associated neighbourhood of `strain_graph.gfa` as the next targets. **MEGAHIT is the fallback** if the strain-graph go/no-go (§7.2) fails. Resolves v2 D21/D22 |
+| D38 | **Assembler and targets.** **SPAdes, not MEGAHIT** (confirmed by the user 2026-10-21, v3.2): `--meta --only-assembler -k 21,33,55,87` (the legacy paired-end command). In v2, after each intermediate assembly the `TargetExtractor` takes the ARG-associated segments of `strain_graph.gfa` and their neighbours as the next targets. **MEGAHIT is not implemented or benchmarked**; it is a fallback only if the strain-graph go/no-go (§7.2) fails. Resolves v2 D21/D22 |
 | D39 | **Strain graphs are intermediate targets only.** The four final outputs keep their formats and meanings: `.fasta` = final selected SPAdes scaffolds, `.gfa` = final assembly graph, `.frag.gz`/`.frag_raw.gz` = final selected scaffolds mapped against the complete PanRes (D34) |
 | D40 | **Reference arm A-scaffold.** Strategy A with legacy scaffold targets (the parity extractor, with detected-reference seeds) runs alongside A with strain-graph targets, to separate the effect of strain graphs from the effect of assembly frequency. The main analysis remains A vs B vs C (§10.5) |
 | D41 | **Platform.** The development VM is linux-aarch64, where SPAdes 3.15.5 is unavailable. Tests that run SPAdes run on an authorised x86-64 environment (§14, proposal pending). Pinned versions are not changed for the VM without discussion |
+| D43 | **SPAdes version (v3.2).** 3.15.5 stays pinned for the Perl baseline, `compat` and the initial Python implementation. A newer version (candidate: 4.3.0, the latest stable release; findings in 01 §13 and §7.3) is **pending explicit user approval**. If adopted, one version is used consistently for A, B, C and the A-scaffold arm, and the Perl baseline remains reproducible with 3.15.5 |
+| D44 | **(new v3.3) Two environments.** `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl) only for reproducing the original; `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5) for the Python implementation and strategy comparison. The legacy harness takes its tools only from an explicitly named environment (`--env-prefix` / `ARGEXTENDER_LEGACY_ENV`), checks their versions before running (default 1.4.9 / 3.15.5) and records each executable's path, version and SHA-256 in the manifest. The same KMA version and settings are used for A, B, C and the A-scaffold arm |
 | D42 | **Confidential data.** No development dependency on existing (confidential) graph files: graph processing is developed and tested on synthetic data only; real-data validation is done later on the authorised HPC. v2 P12 and Q3 are withdrawn |
 
 ---
@@ -152,7 +154,7 @@ Decisions carried over from v2 keep their numbers. Changed ones are marked **(ch
 
 | ID | Default |
 |---|---|
-| P1 | User-space **micromamba** env pinning KMA 1.4.9, SPAdes 3.15.5, Perl, Python 3.12, pytest, git (conda-forge/bioconda). No sudo |
+| P1 | User-space **micromamba**; two environments (D44): `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl) and `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5, Perl, Python 3.12, test tools, git) from conda-forge/bioconda. No sudo |
 | P2 | Python ≥ 3.11; `click`, `pydantic` v2, `PyYAML`; dev: `pytest`, `ruff`, `mypy`. `pyproject.toml`, `src/` layout, package and command `argextender` |
 | P5 | Both Perl scripts vendored **unmodified** under `legacy/` with LICENSE (Apache-2.0), source and SHA-256. Instrumentation applied at run time in the work dir |
 
@@ -160,7 +162,7 @@ Still open, needed by the listed milestone (recommendations from v2 unchanged un
 
 | ID | Question | Recommendation | Needed by |
 |---|---|---|---|
-| P7 | Parity definition | Identical recruited read-ID sets per round; contig sets equal after alignment; `threads = 1` in integration tests | M3 |
+| P7 | Parity definition | Perl and Python run with **the same KMA (1.6.18) and SPAdes** and matched settings (D44): identical recruited read-ID sets per round; contig sets equal after alignment; `threads = 1` in integration tests | M3 |
 | P8 | Contig annotation aligner (identity/coverage for `arg_hits.tsv` and evaluation) | BLASTn | M3/M5 |
 | P9 | Truth definitions | Fixed in the evaluation spec before M2 ends (§10.3) | M2 |
 | P10 | Safety-limit values | Set from M2 baseline pool sizes and VM memory, not tuned (§8.1) | M4 |
@@ -208,7 +210,7 @@ final outputs from the last valid assembly:
 
 ### 7.1 V1 feasibility milestone (D36)
 
-Before M4 and M-sg. Synthetic cases only, KMA 1.4.9 with the legacy flags:
+Before M4 and M-sg. Synthetic cases only, **KMA 1.6.18** (the development version, D7) with the legacy flags:
 1. Correctness: templates = reads from one region of a synthetic replicon; queries = all reads. Expected: reads overlapping a template by ≥ x bp are recruited (recall vs overlap length). Repeated without `-ID 50`, without `-1t1`, with 0.5–1% errors, with mixed templates (ARG reference + reads), and with one and two supporting reads per template (significance gate).
 2. Names: Illumina-style headers (spaces, comments, `/1` `/2`) as templates and queries.
 3. Scaling: 10³–10⁶ templates; index time, mapping time, peak memory on the VM.
@@ -234,7 +236,23 @@ The rule and its few values (*d*, minimum length, whether non-branching chains a
 - **Go/no-go** considers both flank preservation and specificity. No-go → report, then decide on the MEGAHIT fallback with the user.
 - Validation on real data later, on the HPC (D42).
 
+**Observation from the SPAdes 4.3.0 probe (01 §13.4) [PROPOSAL for M-sg, not decided]:** on an error-free two-context case the final scaffolds break at the ARG, so the legacy selection keeps only the bare ARG (B4 reproduced), while a one-link graph neighbourhood recovers both contexts. There the strain graph equalled the final graph, so the gain came from using a graph neighbourhood at all. M-sg could therefore apply the same extractor to `assembly_graph_with_scaffolds.gfa` as a cheap check that the strain graph itself adds information (with sequencing errors, variants, repeats). Left for the user to approve with M-sg.
+
 **Known risks:** short segments make KMA permissive (25% of the read *or the template* must align) and may fail KMA's significance gate (tested in V1 point 4); ARGs split across segments; branches into repeats.
+
+### 7.3 SPAdes version: compatibility summary for D43 (01 §13)
+
+| Question | SPAdes 4.3.0 vs 3.15.5 |
+|---|---|
+| `--meta` still writes `strain_graph.gfa`? | **Yes**, from the same function, from the last k iteration (confirmed in source and on aarch64) |
+| Same simplification stage? | **Same stage order**; `meta_mode.info` and `simplification.info` byte-identical. The simplification code was rewritten for speed in 4.0.0, so identical graphs are not guaranteed |
+| Information for ARG-associated recruitment | Strain graph still has segments and links only; on a two-context synthetic case it keeps the ARG linked to both contexts. A version comparison of strain graphs needs x86-64 (3.15.5) |
+| Runtime / memory | Changelog: faster simplification (4.0.0), lower RAM in distance estimation and repeat resolution (4.1.0), `--frugal` (4.3.0). **Not measured**; ARGextender's targeted assemblies are small, so gains may be minor |
+| ARM64 | **Native** bioconda builds (4.0.0+); 4.3.0 runs on the VM |
+| ARGprofiler compatibility | All legacy SPAdes options and output file names unchanged. **The final `.gfa` format changes** (GFA v1.2 by default); `--gfa11` restores v1.1 paths (plus an `H` line). The pipeline's env pin (3.15.5) would need updating only if the pipeline itself upgrades |
+| Fairness of A/B/C | Unaffected if one version is used for all strategies and the A-scaffold arm. Mixing versions would confound Perl-vs-Python comparisons; a version-bridge check (A-scaffold on 3.15.5 vs the new version, same fixtures and samples) would quantify the assembler-version effect |
+
+**Recommendation [PROPOSAL]:** keep 3.15.5 now (as decided). Revisit after M3 parity on x86-64: run the version-bridge check, and adopt 4.3.0 for A/B/C only if the effect is small and documented, with `--gfa11` for the final `.gfa`. SPAdes 4.3.0 on the ARM VM could also serve for **local development smoke tests only** (never for reported results); that, too, needs approval.
 
 ---
 
@@ -314,8 +332,9 @@ The user prioritises correct flank recovery, then cost, with a non-inferiority a
 1. Perl baseline on `panres2_filtered` (whole database).
 2. **Perl given only the detected-reference FASTA.**
    **Limitation (documented, 2026-10-21):** this does not isolate the effect of initial recruitment. In the Perl script the same FASTA is the recruitment target, the selection database and the annotation database, so restricting it changes recruitment, contig selection and the `.frag` annotation at once. Differences against control 1 are the combined effect of all three.
-3. Python schedule A in `compat`, to prove parity.
+3. Python schedule A in `compat`, to prove parity: **Perl and Python with the same KMA version (1.6.18)** and otherwise matched settings, so implementation differences are not mixed with version differences (P7).
 4. **Reference arm A-scaffold (D40):** strategy A with detected-reference seeds and legacy scaffold targets, alongside A with strain-graph targets. It separates the effect of strain graphs from the effect of assembly frequency; it is not a fourth strategy in the selection rule (§10.4).
+5. **KMA version effect (D44):** the Perl script with KMA 1.4.9 vs with KMA 1.6.18 on identical inputs, all else equal. It measures how much changing KMA alone changes recruitment, assembly and outputs, so Perl-1.4.9 vs ARGextender 2.0 differences can be decomposed. Includes a fixture with **ambiguous or overlapping ARG hits** (near-identical alleles and overlapping reference matches), where the KMA fixes between the versions (soft `-proxi` with `-mem_mode`, separating multiple hits from one query, overlapping hits) may matter.
 
 ### 10.6 Statistics
 Paired per sample; dataset as blocking factor; per-dataset results descriptive (n = 5 is underpowered); primary metrics fixed in advance.
@@ -340,9 +359,9 @@ Every milestone needs user approval before it starts and ends with a short repor
 | # | Milestone | Deliverables | Acceptance |
 |---|---|---|---|
 | **M1** | **Foundation + legacy harness** (§15) — *approved 2026-10-21* | repo, env, package skeleton, vendored scripts, harness, fixture #1 | §15 |
-| M2 | **Fixtures + evaluation v1 + baseline characterisation** | Fixture generator (single context; IS-flanked plasmid ARG; same ARG in two contexts; near-identical alleles; decoy; coverage levels; paired-end). Truth files. Evaluation spec (P9). Metrics. Perl baseline on `panres2_filtered` and controls 1–2 (§10.5); PanRes v2.1.0 once approved for download. Observed stopping rounds → proposal for R. Pool sizes → proposal for safety limits | Metric unit tests on hand-built contigs. Baseline scored on every fixture. Legacy bug hypotheses confirmed or refuted (incl. B13) |
+| M2 | **Fixtures + evaluation v1 + baseline characterisation** | Fixture generator (single context; IS-flanked plasmid ARG; same ARG in two contexts; near-identical alleles; **ambiguous / overlapping ARG hits**; decoy; coverage levels; paired-end). Truth files. Evaluation spec (P9). Metrics. Perl baseline on `panres2_filtered` and controls 1, 2 and 5 (§10.5: KMA 1.4.9 vs 1.6.18 on identical inputs); PanRes v2.1.0 once approved for download. Observed stopping rounds → proposal for R. Pool sizes → proposal for safety limits | Metric unit tests on hand-built contigs. Baseline scored on every fixture. Legacy bug hypotheses confirmed or refuted (incl. B13) |
 | **V1** | **KMA read-template and short-segment feasibility** (§7) | Synthetic tests (incl. 50–500 bp segment templates) and scaling measurements | Report + go/no-go for each template type. Can run alongside M2/M3 after M1 |
-| M3 | **Python core, `compat` profile** | Config/CLI, input validation, robust pairs (D26), run dir, logging, checkpoints, `KmaRecruiter` + mate rescue, provenance/history (D31), counters (§8.2), `Assembler`/`TargetExtractor` interfaces with legacy SPAdes reference, schedule A, legacy and fixed-round stop rules, detected-reference seeds from `mapstat.filtered` (D2), the four outputs incl. D34 annotation, `last-valid` | **Parity with Perl** on fixtures (P7). Kill/resume gives the same result. Input-validation tests (desynced names, empty singletons, gzip) |
+| M3 | **Python core, `compat` profile** | Config/CLI, input validation, robust pairs (D26), run dir, logging, checkpoints, `KmaRecruiter` + mate rescue, provenance/history (D31), counters (§8.2), `Assembler`/`TargetExtractor` interfaces with legacy SPAdes reference, schedule A, legacy and fixed-round stop rules, detected-reference seeds from `mapstat.filtered` (D2), the four outputs incl. D34 annotation, `last-valid` | **Parity with Perl, both on KMA 1.6.18** on fixtures (P7). Kill/resume gives the same result. Input-validation tests (desynced names, empty singletons, gzip) |
 | **M-sg** | **Strain-graph targets** (§7.2; needs M3 and V1 point 4) | GFA parser, ARG-neighbourhood extractor, two-context and repeat fixtures, A-strain-graph vs A-scaffold on fixtures, frozen neighbourhood rule | Parser tests on hand-made GFA; flank preservation and specificity reported; go/no-go (no-go → MEGAHIT fallback decision) |
 | M4 | **Schedules B and C** (needs V1 = go) | Read-template rounds (D29–D32), pool reset (D30), final assembly, saved pools at selected rounds, safety limits and actions (D35) | B and C run on fixtures within limits; limit-trigger tests; A unchanged (regression) |
 | M5 | **Strategy comparison** | Benchmark harness; fixtures, then the 25 samples; A vs B(2, 3, 5) vs C at the same R; selection report using the agreed rule (§10.4) | Pre-agreed primary metric, δ and decision rule applied as written |
@@ -359,7 +378,9 @@ Every milestone needs user approval before it starts and ends with a short repor
 
 **[POSTPONED]:** standalone functionality (built-in `detect`, gene-ID lists, `detected-consensus`); k-mer recruitment and BBDuk; strict pair policies; sylph screening; graph-aware flank retention; extensive parameter sweeps (incl. KMA thresholds, k, N beyond {2, 3, 5}); full-assembly comparator; Geneious (stays an optional manual-inspection tool, not a dependency); single-end assembler modes (unless datasets require single-end).
 
-**[FALLBACK]:** MEGAHIT with reduced graph simplification, only if the strain-graph go/no-go fails (D38).
+**[FALLBACK]:** MEGAHIT with reduced graph simplification, only if the strain-graph go/no-go fails (D38). Not implemented or benchmarked otherwise.
+
+**[PENDING APPROVAL]:** SPAdes version upgrade (D43, §7.3).
 
 **[WITHDRAWN]:** v2 P12/Q3 (existing confidential strain-graph files); replaced by synthetic assemblies (D42).
 
@@ -373,6 +394,7 @@ Every milestone needs user approval before it starts and ends with a short repor
 - **Strategy selection:** primary metric, guard and δ (proposal §10.4). Needed before M5.
 - **Ground truth:** how many of the 5 datasets have truth. Open until dataset selection.
 - **Containerisation:** Docker vs Apptainer, one vs several images; after checking the target environment and Snakemake setup. Needed before M6.
+- **SPAdes version upgrade (D43):** pending explicit approval; recommendation in §7.3.
 - **x86-64 test environment (D41):** proposal in `docs/reports/M1_report.md` (follow-up section): CI on x86-64 runners of a private Git remote for synthetic tests, the HPC for real data. Needs the user's choice of remote and the HPC architecture. Needed before M1's integration tests, M2 and M3.
 - **V1 outcome:** blocks M4.
 
@@ -386,7 +408,7 @@ Every milestone needs user approval before it starts and ends with a short repor
 
 **Deliverables:**
 1. Repository: `git init` (only if not already a repository); `pyproject.toml` (`src/argextender`, CLI `argextender`); `README.md`; `.gitignore`; ruff/mypy/pytest config.
-2. Environment: `envs/argextender-dev.yml` pinning `kma=1.4.9`, `spades=3.15.5`, `perl`, `python=3.12`, test tools, `git`; exported lock file; user-space micromamba.
+2. Environment: user-space micromamba; `envs/argextender-dev.yml` and exported lock file (changed in v3.3: two environments, D44).
 3. Vendored baseline: `legacy/human_microbiome/targetAsm.pl` and `legacy/original/targetAsm.pl`, unmodified, with `LICENSE`, `SOURCE.md` (URL, commit, SHA-256) and a checksum test.
 4. Instrumentation patch applied at run time in the work dir; its only effect is to keep per-iteration intermediates.
 5. Harness `argextender legacy run`: isolated work dir, `run_manifest.json` (command, tool versions, checksums, wall/CPU time, peak RSS), `rounds.tsv` from the instrumented trace.
@@ -412,6 +434,8 @@ Every milestone needs user approval before it starts and ends with a short repor
 | 2026-10-09 | 1 | First consolidated plan |
 | 2026-10-12 | 1 | Dataset-specific benchmark source removed |
 | 2026-10-16 | 2 | Supervisor feedback: priorities, databases (D19), counters (D20), strain-graph PoC (D21), MEGAHIT deferred (D22), sylph optional (D23), Geneious optional (D24). Archived in `archive/02_development_plan_v2.md` |
+| 2026-10-21 | 3.3 | KMA 1.6.18 (bioconda) for ARGextender 2.0, KMA 1.4.9 kept for the Perl baseline (D7); two environments and explicit environment selection in the harness (D44); parity on the same KMA version (P7); KMA-version control with an ambiguous/overlapping-hit fixture (§10.5 control 5, M2); V1 on KMA 1.6.18 |
+| 2026-10-21 | 3.2 | SPAdes confirmed over MEGAHIT (MEGAHIT not implemented or benchmarked; fallback only); SPAdes 3.15.5 stays pinned; version upgrade pending (D43); SPAdes 4.3.0 compatibility findings (§7.3, 01 §13); proposed final-graph control for M-sg |
 | 2026-10-21 | 3.1 | Assembler instructions: SPAdes 3.15.5 `--meta` with strain-graph intermediate targets, MEGAHIT fallback (D38, D39); A-scaffold reference arm (D40); platform rule (D41); synthetic-only graph development, P12/Q3 withdrawn (D42); V1 extended to short segments; new milestone M-sg (§7.2) |
 | 2026-10-21 | 3 | M1 executed: KMA 1.4.9 built from source on aarch64; SPAdes 3.15.5 unavailable on aarch64 (open decision, §14) |
 | 2026-10-21 | 3 | **Narrowed scope** (supervisor meeting): main analysis = strategies A/B/C with KMA; stopping rules moved to Phase 2; part of ARGprofiler, not standalone; detected references as targets; mate rescue fixed with robust pair IDs; paired-end priority; assembler/graph strategy pending; decisions D25–D37 (T1–T9, U2–U4); V1 milestone; roadmap M1–M6 + Phase 2; `.frag` files clarified as contig↔ARG mappings |

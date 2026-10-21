@@ -9,7 +9,7 @@ import click
 
 from argextender import __version__
 from argextender.errors import ArgExtenderError
-from argextender.legacy.harness import SCRIPTS, LegacyRun, run_legacy
+from argextender.legacy.harness import BASELINE_VERSIONS, ENV_PREFIX_VAR, SCRIPTS, LegacyRun, run_legacy
 
 
 @click.group()
@@ -40,6 +40,18 @@ def legacy() -> None:
     help="Fresh directory for the run (default: <out-prefix>.legacy_work).",
 )
 @click.option(
+    "--env-prefix",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    envvar=ENV_PREFIX_VAR,
+    required=True,
+    help=f"Conda environment whose bin/ supplies perl, kma and spades.py (or ${ENV_PREFIX_VAR}); "
+    "normally argextender-baseline.",
+)
+@click.option("--expect-kma", default=BASELINE_VERSIONS["kma"], show_default=True, help="Required KMA version.")
+@click.option(
+    "--expect-spades", default=BASELINE_VERSIONS["spades.py"], show_default=True, help="Required SPAdes version."
+)
+@click.option(
     "--instrumented", is_flag=True, help="Keep every iteration's intermediates and write <out-prefix>.rounds.tsv."
 )
 def legacy_run(
@@ -52,9 +64,17 @@ def legacy_run(
     singletons: Path | None,
     out_prefix: Path,
     work_dir: Path | None,
+    env_prefix: Path,
+    expect_kma: str,
+    expect_spades: str,
     instrumented: bool,
 ) -> None:
-    """Run targetAsm.pl unmodified (or instrumented) in an isolated work directory."""
+    """Run targetAsm.pl unmodified (or instrumented) in an isolated work directory.
+
+    The tools come only from --env-prefix and must match the expected versions
+    (default: the baseline pins). For the KMA-version control, run with the
+    development environment and --expect-kma 1.6.18.
+    """
     if singletons is not None and reads_2 is None:
         raise click.UsageError("--singletons requires --reads-2 (the legacy script orders reads as 1, 2, s)")
     reads = [p for p in (reads_1, reads_2, singletons) if p is not None]
@@ -66,6 +86,8 @@ def legacy_run(
             db=db,
             reads=reads,
             out_prefix=out_prefix,
+            env_prefix=env_prefix,
+            expected_versions={"kma": expect_kma, "spades.py": expect_spades},
             instrumented=instrumented,
             work_dir=work_dir,
         )

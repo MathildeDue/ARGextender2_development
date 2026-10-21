@@ -1,29 +1,50 @@
 """Run the vendored human-microbiome targetAsm.pl on fixture #1 (M1 acceptance).
 
-Needs perl, kma (1.4.9) and spades.py (3.15.5) on PATH; skipped otherwise.
+The baseline environment is named explicitly by ARGEXTENDER_LEGACY_ENV (the
+argextender-baseline prefix: perl, KMA 1.4.9, SPAdes 3.15.5). The KMA-version
+control additionally needs ARGEXTENDER_DEV_ENV (argextender-dev with KMA
+1.6.18 and SPAdes 3.15.5). Tests are skipped when an environment is missing.
 """
 
 from __future__ import annotations
 
 import gzip
 import json
-import shutil
+import os
 from pathlib import Path
+from typing import Any
 
 import pytest
+from conftest import FIXTURES
 from make_fixture import DB_SUBSET, read_fasta, revcomp
 
-from argextender.legacy.harness import OUTPUT_SUFFIXES, LegacyRun, run_legacy
+from argextender.legacy.harness import BASELINE_VERSIONS, LEGACY_TOOLS, OUTPUT_SUFFIXES, LegacyRun, run_legacy
+
+DEV_VERSIONS = {"kma": "1.6.18", "spades.py": "3.15.5"}
+ITERATIONS = 2  # legacy iter: at most 1 + 2 iterations, keeps the suite short
+DATA = FIXTURES / "data" / "fixture1"
+READS = [DATA / "reads_1.fastq", DATA / "reads_2.fastq", DATA / "reads_singleton.fastq"]
+
+
+def env_from(var: str) -> Path | None:
+    value = os.environ.get(var)
+    if not value:
+        return None
+    prefix = Path(value)
+    return prefix if all((prefix / "bin" / tool).exists() for tool in LEGACY_TOOLS) else None
+
+
+BASELINE_ENV = env_from("ARGEXTENDER_LEGACY_ENV")
+DEV_ENV = env_from("ARGEXTENDER_DEV_ENV")
 
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.skipif(
-        not all(shutil.which(t) for t in ("perl", "kma", "spades.py")),
-        reason="needs perl, kma and spades.py on PATH (SPAdes 3.15.5 is not available on linux-aarch64)",
+        BASELINE_ENV is None,
+        reason="set ARGEXTENDER_LEGACY_ENV to an argextender-baseline prefix with perl, kma 1.4.9 and spades.py "
+        "3.15.5 (SPAdes 3.15.5 is not available on linux-aarch64)",
     ),
 ]
-
-ITERATIONS = 2  # legacy iter: at most 1 + 2 iterations, keeps the suite short
 
 
 def content(path: Path) -> bytes:
@@ -31,21 +52,18 @@ def content(path: Path) -> bytes:
 
 
 @pytest.fixture(scope="module")
-def runs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Path, dict]]:
-    from conftest import FIXTURES
-
-    data = FIXTURES / "data" / "fixture1"
-    reads = [data / "reads_1.fastq", data / "reads_2.fastq", data / "reads_singleton.fastq"]
+def runs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, tuple[Path, dict[str, Any]]]:
+    assert BASELINE_ENV is not None
     root = tmp_path_factory.mktemp("legacy")
     results = {}
     for name, instrumented in (("plain", False), ("instrumented", True)):
         prefix = root / name / "fixture1"
-        manifest = run_legacy(LegacyRun("human_microbiome", ITERATIONS, 1, DB_SUBSET, reads, prefix, instrumented))
-        results[name] = (prefix, manifest)
+        run = LegacyRun("human_microbiome", ITERATIONS, 1, DB_SUBSET, READS, prefix, BASELINE_ENV, instrumented)
+        results[name] = (prefix, run_legacy(run))
     return results
 
 
-def test_four_outputs_and_arg_recovered(runs: dict[str, tuple[Path, dict]]) -> None:
+def test_four_outputs_and_arg_recovered(runs: dict[str, tuple[Path, dict[str, Any]]]) -> None:
     prefix, manifest = runs["plain"]
     for suffix in OUTPUT_SUFFIXES:
         assert Path(f"{prefix}{suffix}").exists(), suffix
@@ -55,19 +73,21 @@ def test_four_outputs_and_arg_recovered(runs: dict[str, tuple[Path, dict]]) -> N
     assert manifest["exit_code"] == 0
 
 
-def test_instrumented_outputs_identical(runs: dict[str, tuple[Path, dict]]) -> None:
+def test_instrumented_outputs_identical(runs: dict[str, tuple[Path, dict[str, Any]]]) -> None:
     plain, _ = runs["plain"]
     instrumented, _ = runs["instrumented"]
     for suffix in OUTPUT_SUFFIXES:
         assert content(Path(f"{plain}{suffix}")) == content(Path(f"{instrumented}{suffix}")), suffix
 
 
-def test_manifest_and_rounds(runs: dict[str, tuple[Path, dict]]) -> None:
+def test_manifest_and_rounds(runs: dict[str, tuple[Path, dict[str, Any]]]) -> None:
+    assert BASELINE_ENV is not None
     prefix, manifest = runs["instrumented"]
     on_disk = json.loads(Path(f"{prefix}.run_manifest.json").read_text())
     assert on_disk == manifest
-    assert "KMA-1.4.9" in manifest["tools"]["kma"]
-    assert "3.15.5" in manifest["tools"]["spades.py"]
+    assert manifest["tools"]["kma"]["version"] == BASELINE_VERSIONS["kma"]
+    assert manifest["tools"]["spades.py"]["version"] == BASELINE_VERSIONS["spades.py"]
+    assert manifest["environment"]["prefix"] == str(BASELINE_ENV.resolve())
     assert manifest["inputs"]["db"]["sha256"] and manifest["script"]["sha256"]
     assert manifest["resources"]["wall_seconds"] > 0
     assert "peak_rss_kb" in manifest["resources"]
@@ -77,9 +97,31 @@ def test_manifest_and_rounds(runs: dict[str, tuple[Path, dict]]) -> None:
 
 
 def test_empty_singletons_file(tmp_path: Path) -> None:
-    from conftest import FIXTURES
-
-    data = FIXTURES / "data" / "fixture1"
-    reads = [data / "reads_1.fastq", data / "reads_2.fastq", data / "reads_singleton_empty.fastq"]
-    manifest = run_legacy(LegacyRun("human_microbiome", 1, 1, DB_SUBSET, reads, tmp_path / "empty_s"))
+    assert BASELINE_ENV is not None
+    reads = [DATA / "reads_1.fastq", DATA / "reads_2.fastq", DATA / "reads_singleton_empty.fastq"]
+    manifest = run_legacy(LegacyRun("human_microbiome", 1, 1, DB_SUBSET, reads, tmp_path / "empty_s", BASELINE_ENV))
     assert manifest["exit_code"] == 0
+
+
+@pytest.mark.skipif(DEV_ENV is None, reason="set ARGEXTENDER_DEV_ENV to argextender-dev with spades.py 3.15.5")
+def test_kma_version_control(runs: dict[str, tuple[Path, dict[str, Any]]], tmp_path: Path) -> None:
+    """Perl with KMA 1.6.18 on the same inputs as the KMA 1.4.9 baseline (plan §10.5, control 5).
+
+    Output differences are a finding to report, not a failure; the test checks
+    that the control runs and is recorded with the intended versions.
+    """
+    assert DEV_ENV is not None
+    run = LegacyRun(
+        "human_microbiome",
+        ITERATIONS,
+        1,
+        DB_SUBSET,
+        READS,
+        tmp_path / "kma1618",
+        DEV_ENV,
+        instrumented=True,
+        expected_versions=dict(DEV_VERSIONS),
+    )
+    manifest = run_legacy(run)
+    assert manifest["tools"]["kma"]["version"] == DEV_VERSIONS["kma"]
+    assert runs["instrumented"][1]["tools"]["kma"]["version"] == BASELINE_VERSIONS["kma"]

@@ -1,0 +1,13 @@
+# Historical baseline: the original Perl ARGextender with the tool versions
+# pinned by ARGprofiler (env/argextender.yaml). Used only by
+# `argextender legacy run` (plan D7, D44). linux-64 only: bioconda has no
+# linux-aarch64 builds of these versions; see argextender-baseline.linux-aarch64.yml.
+name: argextender-baseline
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - perl
+  - kma=1.4.9
+  - spades=3.15.5

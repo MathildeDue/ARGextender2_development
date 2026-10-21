@@ -4,6 +4,11 @@ The vendored scripts are never modified. Each run copies the selected script
 into a fresh work directory (applying the instrumentation patch there when
 requested), runs it with the given inputs, copies the four legacy outputs to
 the requested prefix, and writes a run manifest.
+
+The tools come from one explicitly named conda environment (`env_prefix`):
+perl, kma and spades.py must be in its `bin/`, they are checked against the
+expected versions (by default the baseline pins, KMA 1.4.9 and SPAdes 3.15.5)
+before the run, and their paths, versions and checksums go into the manifest.
 """
 
 from __future__ import annotations
@@ -21,9 +26,9 @@ from pathlib import Path
 from typing import Any
 
 from argextender import __version__
-from argextender.errors import InputError, IntegrityError, ToolError
+from argextender.errors import ConfigError, InputError, IntegrityError, ToolError
 from argextender.legacy.trace import parse_trace, write_rounds_tsv
-from argextender.tools import require_tool, sha256_file, tool_version
+from argextender.tools import parse_version, require_tool, sha256_file, tool_version
 
 SCRIPTS = {
     "human_microbiome": Path("human_microbiome/targetAsm.pl"),
@@ -32,7 +37,11 @@ SCRIPTS = {
 PATCH = Path("patches/keep_intermediates.patch")
 OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz")
 GNU_TIME = Path("/usr/bin/time")
-MANIFEST_SCHEMA = 1
+MANIFEST_SCHEMA = 2
+LEGACY_TOOLS = ("perl", "kma", "spades.py")
+# Versions pinned by ARGprofiler's env/argextender.yaml (plan D7, D44).
+BASELINE_VERSIONS = {"kma": "1.4.9", "spades.py": "3.15.5"}
+ENV_PREFIX_VAR = "ARGEXTENDER_LEGACY_ENV"
 
 
 def default_legacy_dir() -> Path:
@@ -67,11 +76,40 @@ def verify_script(legacy_dir: Path, script: str) -> Path:
     return path
 
 
-def build_command(script: Path, iterations: int, threads: int, output: Path, db: Path, reads: list[Path]) -> list[str]:
+def build_command(
+    perl: str, script: Path, iterations: int, threads: int, output: Path, db: Path, reads: list[Path]
+) -> list[str]:
     """The legacy command line: targetAsm.pl iter processes output target read(s)."""
     if not 1 <= len(reads) <= 3:
         raise InputError(f"Expected 1-3 read files (R1 [R2 [singletons]]), got {len(reads)}")
-    return ["perl", str(script), str(iterations), str(threads), str(output), str(db), *map(str, reads)]
+    return [perl, str(script), str(iterations), str(threads), str(output), str(db), *map(str, reads)]
+
+
+def resolve_toolset(env_prefix: Path, expected: dict[str, str]) -> dict[str, dict[str, Any]]:
+    """Locate the legacy tools in `env_prefix/bin` and check their versions.
+
+    Raises ToolNotFoundError if a tool is missing from that environment and
+    ConfigError if a version differs from `expected`.
+    """
+    bin_dir = env_prefix / "bin"
+    tools: dict[str, dict[str, Any]] = {}
+    for name in LEGACY_TOOLS:
+        path = require_tool(name, bin_dir)
+        line = tool_version(name, path)
+        tools[name] = {
+            "path": path,
+            "version_line": line,
+            "version": parse_version(line),
+            "sha256": sha256_file(Path(path).resolve()),
+        }
+    mismatches = [
+        f"{name} {tools[name]['version']} (expected {version})"
+        for name, version in expected.items()
+        if tools[name]["version"] != version
+    ]
+    if mismatches:
+        raise ConfigError(f"Environment {env_prefix} has " + ", ".join(mismatches))
+    return tools
 
 
 @dataclass
@@ -82,9 +120,11 @@ class LegacyRun:
     db: Path
     reads: list[Path]
     out_prefix: Path
+    env_prefix: Path
     instrumented: bool = False
     work_dir: Path | None = None
     legacy_dir: Path = field(default_factory=default_legacy_dir)
+    expected_versions: dict[str, str] = field(default_factory=lambda: dict(BASELINE_VERSIONS))
 
     def resolved_work_dir(self) -> Path:
         return self.work_dir or self.out_prefix.parent / f"{self.out_prefix.name}.legacy_work"
@@ -130,8 +170,8 @@ def file_record(path: Path) -> dict[str, Any]:
 
 def run_legacy(run: LegacyRun) -> dict[str, Any]:
     """Execute one legacy run; return the manifest (also written next to the outputs)."""
-    for tool in ("perl", "kma", "spades.py"):
-        require_tool(tool)
+    env_prefix = run.env_prefix.resolve()
+    tools = resolve_toolset(env_prefix, run.expected_versions)
     db = run.db.resolve()
     reads = [r.resolve() for r in run.reads]
     for path in [db, *reads]:
@@ -148,7 +188,7 @@ def run_legacy(run: LegacyRun) -> dict[str, Any]:
 
     script, patch_sha = prepare_script(run, work_dir)
     output = work_dir / "out"
-    cmd = build_command(script, run.iterations, run.threads, output, db, reads)
+    cmd = build_command(tools["perl"]["path"], script, run.iterations, run.threads, output, db, reads)
     log_path = work_dir / "targetAsm.log"
     time_path = work_dir / "time.txt"
     wrapped = [str(GNU_TIME), "-v", "-o", str(time_path), *cmd] if GNU_TIME.exists() else cmd
@@ -156,7 +196,9 @@ def run_legacy(run: LegacyRun) -> dict[str, Any]:
     started = dt.datetime.now(dt.UTC)
     t0 = time.perf_counter()
     with log_path.open("w") as log:
-        proc = subprocess.run(wrapped, cwd=work_dir, stdout=log, stderr=subprocess.STDOUT, check=False)
+        # The script calls kma and spades.py by name: put the chosen environment first.
+        env = {**os.environ, "PATH": f"{env_prefix / 'bin'}{os.pathsep}{os.environ.get('PATH', '')}"}
+        proc = subprocess.run(wrapped, cwd=work_dir, env=env, stdout=log, stderr=subprocess.STDOUT, check=False)
     wall = time.perf_counter() - t0
 
     log_text = log_path.read_text()
@@ -197,7 +239,8 @@ def run_legacy(run: LegacyRun) -> dict[str, Any]:
         },
         "parameters": {"iterations": run.iterations, "threads": run.threads},
         "inputs": {"db": file_record(db), "reads": [file_record(r) for r in reads]},
-        "tools": {name: tool_version(name) for name in ("kma", "spades.py", "perl")},
+        "environment": {"prefix": str(env_prefix), "expected_versions": run.expected_versions},
+        "tools": tools,
         "platform": {"machine": platform.machine(), "system": platform.platform(), "python": platform.python_version()},
         "resources": {"wall_seconds": round(wall, 3), **parse_gnu_time(time_path)},
         "legacy_reported_iterations": int(reported.group(1)) if reported else None,

@@ -1,0 +1,13 @@
+# Historical baseline on linux-aarch64 (the development VM). bioconda has no
+# aarch64 builds of KMA 1.4.9 or SPAdes 3.15.5: KMA 1.4.9 is built from source
+# by build_pinned_tools.sh; SPAdes 3.15.5 does not build on aarch64, so this
+# environment cannot run the full baseline (see README.md).
+name: argextender-baseline
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - perl
+  - c-compiler
+  - make
+  - zlib

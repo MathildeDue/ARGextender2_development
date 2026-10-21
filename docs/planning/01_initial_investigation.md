@@ -4,7 +4,7 @@ Session 1 · 2026-10-09 · Status: **planning only, no implementation**
 
 > **Superseded for decisions and roadmap by [`02_development_plan.md`](02_development_plan.md).** This file remains the evidence record (code analysis, bugs, literature).
 >
-> **2026-10-21:** the plan is now at version 3 (narrowed scope). Proposals in §3–10 of this file that v3 postpones or leaves pending (k-mer recruitment, strict pair policies, standalone detection, strain-graph work) are kept here unchanged as the record of earlier proposals; their current status is in 02 §13 and §16. New evidence from session 3 is in §12.
+> **2026-10-21:** the plan is now at version 3 (narrowed scope). Proposals in §3–10 of this file that v3 postpones or leaves pending (k-mer recruitment, strict pair policies, standalone detection, strain-graph work) are kept here unchanged as the record of earlier proposals; their current status is in 02 §13 and §16. New evidence from session 3 is in §12 (frag files, KMA) and §13 (SPAdes 4.3.0 compatibility).
 >
 > **Read §9 first.** It holds the current status: §9.1 confirmed findings, §9.2 provisional decisions, §9.3 unresolved questions. §10 contains the refined architecture, the A/B/C feasibility assessment, the dataset evaluation and the proposed first milestones. §1–8 are the original investigation, annotated where superseded.
 
@@ -721,3 +721,39 @@ In the abnormal cases, `.frag.gz` changes meaning (reads instead of contigs) and
 - **Names:** the recruitment step uses query names (`.frag` column 7, first whitespace token); template names are only provenance.
 - **Not determined from source:** index time and memory as a function of the number of templates.
 
+
+## 13. SPAdes 4.3.0 compatibility check (2026-10-21)
+
+A limited compatibility investigation requested by the user, not an assembler benchmark. Decisions are in `02_development_plan.md` (D38, D43). Sources: SPAdes 3.15.5 and 4.3.0 release tarballs (source reading); SPAdes 4.3.0 from bioconda (linux-aarch64) in a separate probe environment, run on synthetic data only.
+
+### 13.1 Releases [CONFIRMED: git tags, bioconda, changelog]
+- Latest stable release: **4.3.0** (15 June 2026). Releases since 3.15.5: 4.0.0 (2024-06-03), 4.1.0 (2025-02-21), 4.2.0 (2025-05-02), 4.3.0.
+- bioconda has linux-64 **and linux-aarch64** builds of every 4.x release; 3.15.5 only linux-64.
+- Changelog items relevant here: native aarch64 support and "faster graph simplification" (4.0.0); GFA v1.2 as the default graph format (4.0.0); reduced RAM in distance estimation and repeat resolution (4.1.0); a `--frugal` memory-saving mode, new exit codes, "fixed GFA reading for ARM" (4.3.0).
+
+### 13.2 Strain graph [CONFIRMED: source; probe run]
+- `strain_graph.gfa` is still produced by `GetPreliminaryStageOutput()` in `projects/spades/pipeline.cpp`, in the same stage order as 3.15.5: raw simplification → preliminary simplification → preliminary pair-info, distance estimation and repeat resolution → output (strain graph + preliminary contigs) → second-phase setup → full simplification → final repeat resolution. The only code differences in that function are stage-registration style, a new wastewater stage, and mismatch correction being skipped in `--frugal` mode.
+- `meta_mode.info` and `simplification.info` are **byte-identical** between 3.15.5 and 4.3.0. `config.info` only adds new switches (`sewage`, `gfa11`, `frugal`) and comments out PacBio constants. The simplification *parameters* are therefore unchanged; the *implementation* changed ("faster graph simplification"), so identical graphs are not guaranteed.
+- `spades.py` still copies `strain_graph.gfa` from the last k iteration. The probe log shows two-step repeat resolution enabled only in the last iteration (K87), as in 3.15.5.
+- The strain graph contains only `S` and `L` records in both versions (no paths), so the GFA v1.2 change does not affect it apart from the new `H` header line.
+
+### 13.3 Output and CLI compatibility [CONFIRMED: source; probe run]
+- Every option of the legacy SPAdes command (`--only-assembler`, `-k 21,33,55,87`, `-t`, `-o`, `--meta`, `-1`, `-2`, `-s`, `--sc`) exists in 4.3.0. `--meta` with a singletons file runs. Output names (`scaffolds.fasta`, `contigs.fasta`, `assembly_graph_with_scaffolds.gfa`, `strain_graph.gfa`, `spades.log`) are unchanged. `--stop-after` still accepts only `ec`, `as`, `k<int>`, `mc`.
+- **Final graph format changes by default.** 4.3.0 writes GFA v1.2: an `H VN:Z:1.2` header, jump links for scaffold gaps, and `P` lines with `;` between gapped steps. 3.15.5 writes no `H` line and splits gapped paths into segments (v1.1 behaviour). `--gfa11` restores v1.1 path writing, but with an added `H VN:Z:1.1` line. On the probe case, scaffolds were identical with and without `--gfa11`.
+- Python ≥ 3.8 is required; the pipeline env is unaffected unless its SPAdes pin changes.
+
+### 13.4 Probe runs (synthetic, SPAdes 4.3.0, aarch64, 1 thread) [CONFIRMED: run]
+- Fixture #1 (one ARG context, 3,000 pairs): runs in about a second; strain graph, simplified graph and final graph are each one 29,998 bp segment. A single error-free context cannot show differences between graph stages.
+- Scratch two-context case (the same `pan_27` in two random 17 kb replicons, 30×, error-free; not committed): all three graphs have **5 segments and 4 links**: the 876 bp ARG segment linked to four flank segments (6.1–9.1 kb). The final scaffolds are **5 separate sequences**, and only the 876 bp ARG scaffold contains the ARG.
+  - **This reproduces B4 on synthetic data:** the legacy rule (keep scaffolds with a hit to an ARG) would keep only the ARG scaffold and drop both contexts' flanks, so the next round recruits against the bare ARG.
+  - A one-link graph neighbourhood recovers both contexts. In this error-free case the strain graph equals the final graph, so the benefit here comes from **using the graph neighbourhood at all**, not from the strain graph specifically. Differences between the strain graph and the final graph should appear only with sequencing errors, variants or repeats; that is for M-sg.
+- No runtime or memory comparison with 3.15.5 was possible: 3.15.5 does not run on this VM, and toy assemblies are too small to measure.
+
+## 14. KMA 1.4.9 vs newer releases (2026-10-21)
+
+Basis for D7/D44 (KMA 1.6.18 for ARGextender 2.0, 1.4.9 for the baseline). Sources: bioconda file listing, Bitbucket tags and commits, KMA source at 1.4.9 and 1.6.19 (`master`).
+
+- **Releases:** 1.6.19 tagged 2026-10-20 ("Fixed error in overlapping hits"), not yet on bioconda; 1.6.18 (2026-10-02, "Fixed inconsistent results with soft proxi and mem_mode") on bioconda for linux-64 and linux-aarch64 since 2026-10-04. Eight releases between May and October 2026.
+- **Changes since 1.4.9 that may affect legacy commands** (commit messages): soft `-proxi` together with `-mem_mode` (2026-06-26 and 2026-10-02; the legacy selection uses `-proxi -0.7`), separating multiple hits from one query (2026-09-18), overlapping hits (1.6.19), empty input sequences (2026-09-01), `bpTotal` added to the mapstat (2025-11-25).
+- **Interface [CODE, 1.4.9 vs 1.6.19]:** every flag of the legacy commands exists in both (`-i -o -tmp -t_db -mem_mode -1t1 -mrc -ID -na -nc -ef -a -proxi -t`, `kma index -m`). The `.frag.gz` record (`updateFrags` in `assembly.c`) and the `-ef` mapstat header and row format (`ef.c`) are identical; column 14 is still `readCountAln`, so the Perl stop rule works unchanged.
+- **Smoke test [RUN, aarch64, synthetic]:** the legacy recruitment command on fixture #1 against the 20-gene subset gave the same 218 recruited read IDs and the same Σ `readCountAln` (218) with 1.4.9 and 1.6.19. A single-context, error-free fixture cannot show the changed behaviours; an ambiguous/overlapping-hit fixture is planned for the KMA-version control (02 §10.5 control 5).

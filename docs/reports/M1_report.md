@@ -79,3 +79,12 @@ Decided meanwhile: the pinned SPAdes 3.15.5 stays (D7, D41), and confidential da
 **Fallback if no external remote is allowed:** transfer the repository to the HPC with `git bundle` and run the integration tests there by hand. This works, but every check needs a manual round trip.
 
 **Not recommended:** patching SPAdes 3.15.5 for ARM (it modifies the baseline and still needs x86-64 validation), SPAdes 4.x (changes the pinned version), x86 emulation on the VM (needs `sudo`, slow).
+
+## Update (2026-10-21): two environments
+
+Per decisions D7 and D44 (plan v3.3), the single development environment was replaced by two:
+
+- `argextender-baseline` (KMA 1.4.9 built from source on aarch64; Perl; SPAdes 3.15.5 on linux-64 only), used only by the legacy harness;
+- `argextender-dev` (KMA 1.6.18 from bioconda; the Python tooling), recreated from scratch so that the earlier source-built KMA 1.4.9 is no longer in it.
+
+The harness now requires `--env-prefix` (or `ARGEXTENDER_LEGACY_ENV`), takes `perl`, `kma` and `spades.py` only from that environment's `bin/`, checks their versions before running (default 1.4.9 / 3.15.5; `--expect-kma 1.6.18` for the KMA-version control) and records each executable's path, version and SHA-256 in the manifest (schema 2). Tests: 28 passed, 5 integration tests skipped (no SPAdes 3.15.5 on aarch64).
