@@ -1,6 +1,6 @@
 # ARGextender 2.0: development plan
 
-Version 3.3 · 2026-10-21 · Status: **approved plan; SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
+Version 3.5 · 2026-10-21 · Status: **approved plan; V1 done: qualified GO (read templates), GO (short segments); M2 started (SPAdes-independent parts); SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
 
 This document is the **single source of truth** for scope, decisions and the roadmap. `01_initial_investigation.md` is the evidence record (code analysis, bugs, source notes). Version 2 of this plan is archived unchanged in [`archive/02_development_plan_v2.md`](archive/02_development_plan_v2.md); §16 lists what v3 supersedes.
 
@@ -146,6 +146,7 @@ Decisions carried over from v2 keep their numbers. Changed ones are marked **(ch
 | D41 | **Platform.** The development VM is linux-aarch64, where SPAdes 3.15.5 is unavailable. Tests that run SPAdes run on an authorised x86-64 environment (§14, proposal pending). Pinned versions are not changed for the VM without discussion |
 | D43 | **SPAdes version (v3.2).** 3.15.5 stays pinned for the Perl baseline, `compat` and the initial Python implementation. A newer version (candidate: 4.3.0, the latest stable release; findings in 01 §13 and §7.3) is **pending explicit user approval**. If adopted, one version is used consistently for A, B, C and the A-scaffold arm, and the Perl baseline remains reproducible with 3.15.5 |
 | D44 | **(new v3.3) Two environments.** `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl) only for reproducing the original; `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5) for the Python implementation and strategy comparison. The legacy harness takes its tools only from an explicitly named environment (`--env-prefix` / `ARGEXTENDER_LEGACY_ENV`), checks their versions before running (default 1.4.9 / 3.15.5) and records each executable's path, version and SHA-256 in the manifest. The same KMA version and settings are used for A, B, C and the A-scaffold arm |
+| D45 | **(new v3.5) Mate identification for D31.** Internal, reversible, mate-specific read identifiers before KMA, so direct recruitment of R1 and R2 is distinguishable from mate rescue; original identifiers and mate relationships are preserved and restored in all outputs. Verified first (KMA preserves the identifiers in `.frag.gz`; exact mapping back); fallback: map R1 and R2 in separate KMA runs. Implemented in M3 |
 | D42 | **Confidential data.** No development dependency on existing (confidential) graph files: graph processing is developed and tested on synthetic data only; real-data validation is done later on the authorised HPC. v2 P12 and Q3 are withdrawn |
 
 ---
@@ -209,6 +210,10 @@ final outputs from the last valid assembly:
 - Recruitment uses query names (`.frag` column 7); template names only matter for provenance.
 
 ### 7.1 V1 feasibility milestone (D36)
+
+**Outcome (2026-10-21, `docs/reports/V1_report.md`, accepted by the user): qualified GO for read templates** (recall at ≥ 38 bp overlap was 98.9% with 1% errors, below the planned 99%; the threshold is not changed retrospectively and the misses stay reported) **and GO for short graph-segment templates**, with two findings carried forward: (1) KMA recruits reads from paralogous regions down to ~85–90% identity for every template type, legacy contigs included; (2) with Illumina-comment or SRA-style read names, KMA's output cannot tell which mate matched, so the direct/rescued counts (D31) need mate-specific handling in M3 (run R1 and R2 separately, or internal mate-specific names). Keep `-1t1` (recall drops without it). The significance gate and `-ID 50` never removed a supported read.
+
+Plan as approved:
 
 Before M4 and M-sg. Synthetic cases only, **KMA 1.6.18** (the development version, D7) with the legacy flags:
 1. Correctness: templates = reads from one region of a synthetic replicon; queries = all reads. Expected: reads overlapping a template by ≥ x bp are recruited (recall vs overlap length). Repeated without `-ID 50`, without `-1t1`, with 0.5–1% errors, with mixed templates (ARG reference + reads), and with one and two supporting reads per template (significance gate).
@@ -312,6 +317,7 @@ Unchanged from v2: selection = legacy rule (D16); v2 adds `arg_hits.tsv` (one ro
 ### 10.2 Metrics
 - **Accuracy (truth tiers):** correct flank length per ARG instance (bp aligning colinearly to the true context at ≥ 99% identity up to the first breakpoint), flank precision (correct / (correct + incorrect)), ARG instance recall, context recall, misassemblies.
 - **Recruitment (T-full):** precision/recall of recruited reads per round, **separately for direct and rescued reads** (D31).
+- **Paralog recruitment (explicit limitation, V1):** KMA recruits reads from homologous regions down to ~85–90% identity for every template type. Measured per strategy: recruited reads originating from annotated paralogous regions (recruitment specificity), and flank bp that align to a paralog instead of the true context (part of incorrect flank length / flank precision).
 - **Without truth:** descriptive and consistency metrics only (pool growth, ARG contigs by class, read-pair support of ARG–flank junctions, agreement between strategies). Never read as correctness.
 - **Cost:** wall and CPU time per stage, peak memory, peak disk, KMA passes, assembly time, safety-limit triggers.
 
@@ -395,8 +401,8 @@ Every milestone needs user approval before it starts and ends with a short repor
 - **Ground truth:** how many of the 5 datasets have truth. Open until dataset selection.
 - **Containerisation:** Docker vs Apptainer, one vs several images; after checking the target environment and Snakemake setup. Needed before M6.
 - **SPAdes version upgrade (D43):** pending explicit approval; recommendation in §7.3.
-- **x86-64 test environment (D41):** proposal in `docs/reports/M1_report.md` (follow-up section): CI on x86-64 runners of a private Git remote for synthetic tests, the HPC for real data. Needs the user's choice of remote and the HPC architecture. Needed before M1's integration tests, M2 and M3.
-- **V1 outcome:** blocks M4.
+- **x86-64 test environment (D41):** the user prefers to test SPAdes-dependent steps on the existing HPC first; no external Git remote or CI for now. Read-only check script: `docs/hpc/check_hpc_environment.sh`. Needed before M1's integration tests, M2 and M3.
+- **V1:** done (§7.1): qualified GO / GO, accepted. Mate identification decided as D45.
 
 **To check when the relevant step is approved:** PanRes v2.1.0 vs v2.0 FASTA identity (SHA-256); `pan_N` name stability; `is_discarded` genes in the FASTA.
 
@@ -434,6 +440,8 @@ Every milestone needs user approval before it starts and ends with a short repor
 | 2026-10-09 | 1 | First consolidated plan |
 | 2026-10-12 | 1 | Dataset-specific benchmark source removed |
 | 2026-10-16 | 2 | Supervisor feedback: priorities, databases (D19), counters (D20), strain-graph PoC (D21), MEGAHIT deferred (D22), sylph optional (D23), Geneious optional (D24). Archived in `archive/02_development_plan_v2.md` |
+| 2026-10-21 | 3.5 | V1 accepted as qualified GO (read templates) and GO (segments); paralog recruitment kept as an explicit limitation measured in A/B/C (§10.2); mate identification by internal reversible identifiers (D45); M2 started without SPAdes |
+| 2026-10-21 | 3.4 | V1 completed on the VM with KMA 1.6.18 and synthetic data: GO for read templates and short segments; findings on paralog recruitment and shared mate names (§7.1); HPC check script `docs/hpc/check_hpc_environment.sh` (D41) |
 | 2026-10-21 | 3.3 | KMA 1.6.18 (bioconda) for ARGextender 2.0, KMA 1.4.9 kept for the Perl baseline (D7); two environments and explicit environment selection in the harness (D44); parity on the same KMA version (P7); KMA-version control with an ambiguous/overlapping-hit fixture (§10.5 control 5, M2); V1 on KMA 1.6.18 |
 | 2026-10-21 | 3.2 | SPAdes confirmed over MEGAHIT (MEGAHIT not implemented or benchmarked; fallback only); SPAdes 3.15.5 stays pinned; version upgrade pending (D43); SPAdes 4.3.0 compatibility findings (§7.3, 01 §13); proposed final-graph control for M-sg |
 | 2026-10-21 | 3.1 | Assembler instructions: SPAdes 3.15.5 `--meta` with strain-graph intermediate targets, MEGAHIT fallback (D38, D39); A-scaffold reference arm (D40); platform rule (D41); synthetic-only graph development, P12/Q3 withdrawn (D42); V1 extended to short segments; new milestone M-sg (§7.2) |
