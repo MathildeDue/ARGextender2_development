@@ -1,0 +1,434 @@
+# ARGextender 2.0: development plan
+
+Version 3.1 · 2026-10-21 · Status: **approved plan; assembler decided (SPAdes strain graphs); M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
+
+This document is the **single source of truth** for scope, decisions and the roadmap. `01_initial_investigation.md` is the evidence record (code analysis, bugs, source notes). Version 2 of this plan is archived unchanged in [`archive/02_development_plan_v2.md`](archive/02_development_plan_v2.md); §16 lists what v3 supersedes.
+
+**Labels used throughout:**
+
+| Label | Meaning |
+|---|---|
+| **[CONFIRMED]** | Verified by inspecting code or the environment (evidence in 01) |
+| **[DECIDED]** | Decision agreed with the user. Revisable on evidence |
+| **[DEFAULT]** | Recommended engineering default, approved or pending as stated |
+| **[PROPOSAL]** | Proposed by Claude, **awaiting a decision** |
+| **[LATER]** | Phase 2: planned, but only after the main strategy comparison |
+| **[POSTPONED]** | Not part of the current project scope |
+
+---
+
+## 1. Objective and scope
+
+**Main scientific objective [DECIDED, 2026-10-21].** Compare recruitment and assembly strategies to identify the most effective approach for extending ARGs, judged first by **correct genomic-context recovery** and second by **computational cost**. The three strategies:
+
+- **A:** assembly after every recruitment round
+- **B:** assembly after every *N* recruitment rounds (N ∈ {2, 3, 5}; N = 3 during development)
+- **C:** assembly only at the end
+
+In rounds without assembly, previously recruited reads are used (with KMA) to recruit further reads (§7).
+
+**Secondary analysis [LATER].** After the strategy is selected: how ARG extension develops over successive rounds, and a comparison of stopping rules (§8.3).
+
+**Scope [DECIDED].**
+- ARGextender remains **part of ARGprofiler** and depends on KMA. It is **not** developed as a standalone tool at this stage.
+- Initial targets are the **ARGs already detected by ARGprofiler's upstream KMA analysis** (`mapstat.filtered`); their reference sequences are taken from PanRes.
+- The **original Perl implementation is the baseline** for every comparison.
+- The **paired-end mate-rescue approach is preserved**, with robust handling of paired-read identifiers.
+- **Paired-end data is the Phase 1 priority.** Single-end support is deferred unless the selected datasets or the existing ARGprofiler integration need it.
+- The ARGprofiler pipeline will be updated and containerised; integration is planned with that in mind (§12, M6).
+
+**Development priorities [DECIDED], in order:**
+1. Reproduce and validate the original Perl baseline.
+2. Implement the core Python ARGextender workflow.
+3. Develop and compare strategies A, B and C.
+4. Select the most suitable strategy (accuracy first, then cost).
+5. Only then: extension behaviour and stopping rules.
+6. Throughout: compatibility with ARGprofiler.
+
+**Not now:** standalone functionality, sylph, additional recruitment backends, extensive parameter optimisation, and experiments not essential to the main analysis (§13).
+
+**Assembler and graph targets [DECIDED, 2026-10-21, v3.1].** SPAdes 3.15.5 in `--meta` mode is the assembler. After an intermediate assembly, ARG-associated sequences from SPAdes' `strain_graph.gfa` are the next recruitment targets. MEGAHIT remains a fallback if strain graphs prove unsuitable (§7.2). Strain graphs are **intermediate targets only**; the final outputs come from the final SPAdes scaffolds (D4, D34). Strain graphs affect strategies A and B, not C, which has no intermediate assembly.
+
+**Data [DECIDED].** All development and testing of graph processing uses **synthetic datasets and synthetic SPAdes assemblies**. Existing assembly graphs, scaffolds, logs and reads from confidential metagenomes stay on the authorised HPC; they are never accessed or copied from the development VM. Validation on real data happens later, inside the HPC environment.
+
+---
+
+## 2. Terminology
+
+| Term | Definition |
+|---|---|
+| **Recruitment round** | One KMA pass over the full input read set against the current templates, followed by mate rescue. The unit of "number of rounds" |
+| **Assembly cycle** | One assembly of the active pool, followed by contig selection and a target update. Runs after a round when the schedule says so |
+| **Schedule** | A, B(N) or C (§1). Every schedule ends with an assembly after its final round |
+| **Seeds** | The detected ARG reference sequences from PanRes |
+| **Cycle-start targets** | The sequences recruitment starts from after a cycle: the seeds before the first cycle, afterwards the selected ARG-associated contigs/graph sequences |
+| **Templates** | What KMA maps against in a round: cycle-start targets, plus the active pool's reads in rounds without assembly (§7) |
+| **Active pool** | The reads (both mates) recruited since the last cycle; reset after each cycle |
+| **Recruitment history** | Every read ever recruited, with provenance; never reset |
+| **Direct / rescued read** | Direct: the read itself appears in KMA's `.frag.gz`. Rescued: added only because its mate was direct |
+| **Profile** | `legacy` (Perl run as-is via the harness), `compat` (Python reproduction of legacy behaviour), `v2` (the redesign) |
+
+**Legacy mapping [CONFIRMED]:** the Perl script assembles after every round (schedule A). Its `iter = N > 0` allows 1 + N cycles; the human-microbiome pipeline uses `iter = 25`.
+
+---
+
+## 3. The baseline
+
+**Baseline [DECIDED]:** `prerequisites/ARGextender/targetAsm.pl` from `MathildeDue/ARGprofiler_human_microbiome` (commit `d1b6a152`). The original `genomicepidemiology/ARGprofiler` script is a secondary reference. Both are vendored **unmodified** (M1).
+
+**Legacy behaviour that matters [CONFIRMED], details in 01 §1–2 and §12:**
+1. Recruits against the whole database it is given (in the pipeline: all of `panres2_filtered`, as `panres_genes.fa`). `mapstat.filtered` only gates the run.
+2. KMA recruitment `-mem_mode -1t1 -mrc 0.25 -ID 50 -na -nc -ef`; mates are mapped as independent reads.
+3. Mate rescue by name-based extraction; the human-microbiome version filters R1 and R2 independently and can desynchronise them.
+4. SPAdes 3.15.5 `--only-assembler -k 21,33,55,87`; `--meta` for paired-end, `--sc` for single-end; from scratch each cycle.
+5. Selection: every scaffold with a KMA hit (`-ID 50 -a -proxi -0.7`) **against the initial database index** becomes the next target and the output.
+6. Stop: Σ `readCountAln` not strictly increasing, empty target, or the `iter` cap.
+7. **Outputs (clarified 2026-10-21, 01 §12.1):**
+   - `<prefix>.fasta`: the selected scaffolds of the last cycle.
+   - `<prefix>.gfa`: the whole last SPAdes assembly graph.
+   - **`<prefix>.frag.gz` and `<prefix>.frag_raw.gz` describe mappings between the output contigs and the ARG reference database, not the recruited reads.** Both come from the final selection run (contigs mapped against the database with `-a`): `.frag.gz` holds each contig's assigned best hit, `.frag_raw.gz` all of its hits. KMA writes `.frag_raw.gz` only with `-a`, which only the selection run uses.
+   - Edge case: if the last round recruits nothing or SPAdes yields no scaffolds, the four files come from **different iterations** (B13 in 01 §12.2).
+8. **No ARGprofiler rule consumes the four files** [CONFIRMED, 01 §12.3]. They are final outputs; the rule gzips `.fasta` and `.gfa` and touches a `_check_file_ARG.txt`.
+
+**Databases [DECIDED, unchanged from v2 D19]:** `panres2_filtered` (PanRes v2.0 without E. coli homologs, 11,478 genes) for comparisons with the original behaviour; PanRes v2.1.0, filtered the same way and keeping all resistance types, for new analyses. Every run records database version and SHA-256.
+
+**How it is run [DECIDED]:** a legacy harness runs an unmodified, vendored copy in an isolated work directory with pinned tools, capturing logs, runtime, memory and versions. An instrumented variant (keeping per-iteration intermediates) is produced at run time from a documented patch; the vendored file stays pristine.
+
+---
+
+## 4. Decisions
+
+### 4.1 Decided
+
+Decisions carried over from v2 keep their numbers. Changed ones are marked **(changed v3)**; new ones **(new v3)**.
+
+| ID | Decision |
+|---|---|
+| D1 | Baseline = the human-microbiome `targetAsm.pl` (§3) |
+| D2 | **(changed v3)** **Targets = detected references.** Production input: ARGprofiler's upstream `mapstat.filtered` plus the PanRes FASTA; the reference sequences of the listed genes are the seeds. Every listed ID must exist in the FASTA, or the run stops with a clear error. A plain `--targets FASTA` input remains for fixtures and for the parity test against Perl (where the target is the whole database). The built-in `detect` step, gene-ID-list input and `detected-consensus` are postponed |
+| D4 | **Output contract:** the same four files as legacy with the same formats and meaning (§3 point 7, D34). New information goes in additional files |
+| D5 | **(changed v3)** Short reads. **Paired-end (R1, R2, optional singletons) is the Phase 1 priority.** Single-end is deferred unless required by the selected datasets or by the ARGprofiler integration |
+| D6 | Benchmark: 5 datasets × 5 samples = 25. Datasets not yet selected |
+| D7 | **(changed v3.1)** KMA 1.4.9 and SPAdes 3.15.5, as pinned in the pipeline env, for every profile. The pinned versions are not changed to suit a development platform without discussion (D41) |
+| D8 | Reads arrive preprocessed (trimmed, deduplicated). ARGextender validates inputs and pair consistency and records provenance |
+| D10 | **(changed v3)** **Part of ARGprofiler, depends on KMA.** Not a standalone tool. The CLI exists to serve the Snakemake rule and the benchmark harness. No `targetAsm.pl`-compatible CLI |
+| D11 | Keep all valid ARG-containing contigs; no allele merging |
+| D12 | All thresholds configurable; documented defaults = legacy values. No parameter optimisation in Phase 1 |
+| D13 | Keep the complete final assembly graph |
+| D14 | Develop on the VM (8 vCPU, 7.7 GiB RAM, 80 GB disk). Portable Linux; no hard-coded paths or scheduler assumptions |
+| D15 | Synthetic fixtures are for development only, never for scientific claims |
+| D16 | Selection stays the legacy KMA rule (any hit to a seed). v2 adds annotation (identity, coverage, complete/partial) in additional files |
+| D17 | v2 preserves the last valid assembly |
+| D18 | Incremental milestones; user approval before each one starts |
+| D19 | Databases: two roles (§3) |
+| D20 | Per-round counters are logged in every profile (§8.2). `compat` keeps the Σ `readCountAln` stop rule |
+| D25 | **(new v3)** **KMA is the only recruitment tool** in the main analysis, including rounds without assembly |
+| D26 | **(new v3)** **Pair policy fixed: mate rescue.** Robust pair handling in every profile: mate names normalised (`/1` `/2`, Illumina comments after whitespace), R1/R2 consistency checked at input, both mates extracted together. Parity fixtures use clean mate names; the Perl desync is documented by a separate test, not reproduced |
+| D27 | **(new v3)** **The scheduler does not depend on the assembler.** It receives the next targets as FASTA from two pluggable slots, `Assembler` and `TargetExtractor` (§6) |
+| D28 | **(new v3)** Integration includes the ARGprofiler pipeline update and containerisation. ARGextender ships as a package with a pinned lock file. **The container approach (Docker or Apptainer, one or several images) is open** until the target execution environment and the Snakemake setup are checked (§14) |
+| D29 | **(new v3, T1–T3)** **Templates in a round without assembly** = cycle-start targets + the **whole active pool** (direct reads and rescued mates, R1 and R2). Frontier-only templates are a [LATER] experiment |
+| D30 | **(new v3, T3–T4)** **After an assembly cycle** the active pool is reset, as in the original; the newly selected ARG-associated sequences become the cycle-start targets. Intermediate assembly thereby filters unrelated reads |
+| D31 | **(new v3, T2, T4)** **Provenance and history.** Every recruited read is recorded with its normalised ID, the round and cycle it was first recruited in, and `direct`/`rescued`. History and statistics survive pool resets. Direct and rescued reads are counted separately in every round, so off-target recruitment through mate rescue can be measured (§8.2, §10) |
+| D32 | **(new v3, T5)** **No sequence-level deduplication or clustering** (reads are already deduplicated upstream). Reads are tracked by normalised ID; a read enters the pool once. Original read IDs and pairing are preserved exactly |
+| D33 | **(new v3, T7)** **Stopping in the main comparison:** the same fixed maximum number of recruitment rounds (R) for A, B and C, plus the same safety limits. R is informed by the Perl baseline's stopping rounds (M2). The legacy stop rule stays available for reproducing the baseline (`compat`). Comparing stop rules is [LATER] |
+| D34 | **(new v3, T8 + U2)** **Final `.frag.gz` and `.frag_raw.gz`:** for every schedule, they describe mappings between the **final selected contigs and ARG references**, not intermediate recruited reads. Seeds (detected references) are used for recruitment and selection; the selected contigs are then mapped against the **complete PanRes database** (legacy flags `-ID 50 -a -proxi -0.7`) to write these files, so further ARGs in the recovered context are annotated, as in the original. No frag files from read-to-read rounds. In `compat` (parity) the selection database is whatever FASTA was given, as in Perl |
+| D35 | **(new v3, T9 + U3)** **Safety limits** apply identically to all strategies (§8.1). When one triggers, recruitment stops and the limit is recorded. A final assembly of the current pool runs only if it is judged safe; otherwise the last valid result is preserved. Such runs are **flagged in the benchmark results, never discarded** |
+| D36 | **(new v3, T6)** **Read-to-read recruitment is not assumed to work.** It must pass the V1 feasibility milestone before M4 |
+| D37 | **(new v3, U4)** No known external scripts depend on the four outputs. Compatibility with the ARGprofiler workflow is kept and checked by **downstream integration tests** (M6). The user will identify further scripts if needed |
+
+### 4.2 Decided in v3.1 (2026-10-21, assembler instructions)
+
+| ID | Decision |
+|---|---|
+| D38 | **Assembler and targets.** SPAdes 3.15.5 `--meta --only-assembler -k 21,33,55,87` (the legacy paired-end command). In v2, after each intermediate assembly the `TargetExtractor` takes the ARG-associated neighbourhood of `strain_graph.gfa` as the next targets. **MEGAHIT is the fallback** if the strain-graph go/no-go (§7.2) fails. Resolves v2 D21/D22 |
+| D39 | **Strain graphs are intermediate targets only.** The four final outputs keep their formats and meanings: `.fasta` = final selected SPAdes scaffolds, `.gfa` = final assembly graph, `.frag.gz`/`.frag_raw.gz` = final selected scaffolds mapped against the complete PanRes (D34) |
+| D40 | **Reference arm A-scaffold.** Strategy A with legacy scaffold targets (the parity extractor, with detected-reference seeds) runs alongside A with strain-graph targets, to separate the effect of strain graphs from the effect of assembly frequency. The main analysis remains A vs B vs C (§10.5) |
+| D41 | **Platform.** The development VM is linux-aarch64, where SPAdes 3.15.5 is unavailable. Tests that run SPAdes run on an authorised x86-64 environment (§14, proposal pending). Pinned versions are not changed for the VM without discussion |
+| D42 | **Confidential data.** No development dependency on existing (confidential) graph files: graph processing is developed and tested on synthetic data only; real-data validation is done later on the authorised HPC. v2 P12 and Q3 are withdrawn |
+
+---
+
+## 5. Engineering defaults (approved for M1, 2026-10-21)
+
+| ID | Default |
+|---|---|
+| P1 | User-space **micromamba** env pinning KMA 1.4.9, SPAdes 3.15.5, Perl, Python 3.12, pytest, git (conda-forge/bioconda). No sudo |
+| P2 | Python ≥ 3.11; `click`, `pydantic` v2, `PyYAML`; dev: `pytest`, `ruff`, `mypy`. `pyproject.toml`, `src/` layout, package and command `argextender` |
+| P5 | Both Perl scripts vendored **unmodified** under `legacy/` with LICENSE (Apache-2.0), source and SHA-256. Instrumentation applied at run time in the work dir |
+
+Still open, needed by the listed milestone (recommendations from v2 unchanged unless noted):
+
+| ID | Question | Recommendation | Needed by |
+|---|---|---|---|
+| P7 | Parity definition | Identical recruited read-ID sets per round; contig sets equal after alignment; `threads = 1` in integration tests | M3 |
+| P8 | Contig annotation aligner (identity/coverage for `arg_hits.tsv` and evaluation) | BLASTn | M3/M5 |
+| P9 | Truth definitions | Fixed in the evaluation spec before M2 ends (§10.3) | M2 |
+| P10 | Safety-limit values | Set from M2 baseline pool sizes and VM memory, not tuned (§8.1) | M4 |
+
+---
+
+## 6. Workflow structure (assembler-independent)
+
+```
+active_pool ← ∅ ; targets ← seeds
+for r in 1..R:
+    templates  = targets ∪ active_pool        # D29; active_pool is ∅ right after a cycle
+    hits       = KMA(all input reads → templates)                           # legacy flags
+    new        = (hits ∪ mates(hits)) − active_pool                         # normalised IDs, D26/D32
+    active_pool ← active_pool ∪ new ; history.record(r, direct/rescued)     # D31
+    check safety limits → may end recruitment                               # D35
+    if schedule.assemble_after(r) or r == last round:
+        asm      = spades_meta(active_pool)                                 # D38
+        targets  = target_extractor.extract(asm, seeds)                     # strain-graph neighbourhood (v2) | selected scaffolds (compat, A-scaffold)
+        active_pool ← ∅                                                     # D30
+final outputs from the last valid assembly:
+    .fasta = selected sequences ; .gfa = full graph
+    .frag.gz / .frag_raw.gz = KMA(selected contigs → complete PanRes, -a)  # D34
+```
+
+- **Two slots:** `Assembler` (SPAdes 3.15.5 `--meta`; MEGAHIT only as fallback) and `TargetExtractor` (`strain-graph` for v2, `scaffolds` for `compat` and the A-scaffold arm). The interfaces stay, so the fallback does not change the scheduling logic. The config validator rejects combinations that cannot work (e.g. `strain-graph` without `--meta`, i.e. single-end data).
+- Schedule A with the legacy extractor and the legacy stop rule is `compat`.
+- Under A the pool is reset after every round, so each round recruits against the current targets only, exactly as in the legacy script. Under B and C the reads recruited since the last cycle are added to the templates of every following round until the next cycle.
+
+---
+
+## 7. Recruitment between assembly cycles (rounds without assembly)
+
+**Decided (D29–D32):** templates = cycle-start targets + whole active pool (direct and rescued, both mates); pool reset after each cycle; history kept; no sequence deduplication; reads tracked by normalised ID.
+
+**Why mate rescue matters here:** read templates extend by up to about one read length per round through overhang (`-mrc 0.25`), plus about one insert through rescued mates. Rescued mates are also the most likely route into repeats, hence D31's separate counts.
+
+**Cost note [inference, to be measured]:** every round, in every schedule, is a full KMA pass over all reads. B and C save assembly time only; their template sets grow between cycles, and C's final assembly can be larger than any of A's. Efficiency gains are therefore measured, not assumed.
+
+**What KMA source reading suggests [01 §12.4; not yet tested]:**
+- `-ID 50` gates `.res`/`.mapstat`, not `.frag.gz`, so it should not drop recruited reads.
+- `.frag.gz` lines for a template are written only after the template passes KMA's significance test (p ≤ `-e` and score > expected). Short read templates with few overlapping reads might fail it, silently losing reads. **Main risk.**
+- With `-1t1` a pool read maps to its own copy and stays in the pool; a new read needs one passing template.
+- Recruitment uses query names (`.frag` column 7); template names only matter for provenance.
+
+### 7.1 V1 feasibility milestone (D36)
+
+Before M4 and M-sg. Synthetic cases only, KMA 1.4.9 with the legacy flags:
+1. Correctness: templates = reads from one region of a synthetic replicon; queries = all reads. Expected: reads overlapping a template by ≥ x bp are recruited (recall vs overlap length). Repeated without `-ID 50`, without `-1t1`, with 0.5–1% errors, with mixed templates (ARG reference + reads), and with one and two supporting reads per template (significance gate).
+2. Names: Illumina-style headers (spaces, comments, `/1` `/2`) as templates and queries.
+3. Scaling: 10³–10⁶ templates; index time, mapping time, peak memory on the VM.
+4. **Short graph-segment templates (added v3.1):** synthetic segment-like templates of about 50–500 bp, alone and mixed with longer sequences. Same measurements as point 1: recall of overlapping reads, off-target reads, and whether short templates fail KMA's significance gate.
+5. Report with a go/no-go recommendation, separately for read templates and for short segment templates. Go: recall ≥ 99% for reads with sufficient overlap, no unexplained failures, memory compatible with M2 pool sizes. No-go: reported to the user; no switch of recruitment method without a decision (D25).
+
+### 7.2 Strain-graph targets (D38) and their feasibility test
+
+**What is known [CONFIRMED, 01 §11.3]:** SPAdes writes `strain_graph.gfa` only in `--meta` mode (paired-end), after preliminary simplification and repeat resolution and before the second-phase simplification, from the last k iteration. The user observed on real data that it contains more segments than the final graph. **More segments do not by themselves mean more useful information:** extra segments can be preserved alternative contexts (wanted) or unremoved error branches and bulges (which make recruitment less specific).
+
+**Target extraction, initial rule (deliberately simple):**
+1. Parse the GFA segments and links (with segment coverage where present).
+2. ARG segments: segments to which a seed aligns.
+3. Neighbourhood: the ARG segments plus segments within *d* links of them (starting point *d* = 1), optionally only segments ≥ a minimum length.
+4. Write the neighbourhood as FASTA; it is the next round's KMA templates.
+
+The rule and its few values (*d*, minimum length, whether non-branching chains are joined) are set **once on synthetic fixtures** and then frozen before the main comparison. No broader parameter search.
+
+**Feasibility milestone (M-sg), synthetic only (D42):**
+- Fixtures: the same ARG in **two different genomic contexts** (main case), a single context, and an ARG flanked by a repeat; generated by the M2 fixture generator, assembled with the pinned SPAdes.
+- **Flank preservation:** are both contexts' flanks represented in the strain graph and connected to the ARG segments, compared with what the final selected scaffolds keep?
+- **Recruitment specificity:** one recruitment round with strain-graph targets vs scaffold targets on the same pool: recall of reads from the true flanks and off-target reads (fixtures have per-read origin).
+- **Go/no-go** considers both flank preservation and specificity. No-go → report, then decide on the MEGAHIT fallback with the user.
+- Validation on real data later, on the HPC (D42).
+
+**Known risks:** short segments make KMA permissive (25% of the read *or the template* must align) and may fail KMA's significance gate (tested in V1 point 4); ARGs split across segments; branches into repeats.
+
+---
+
+## 8. Stopping and safety
+
+### 8.1 Phase 1 (main comparison)
+
+| Rule | Use |
+|---|---|
+| `fixed-rounds` (R) | **The stop rule for A, B and C in the comparison** (D33). R is informed by the Perl baseline's stopping rounds |
+| `saturation:legacy-readcount` + `fixed-cycles` | `compat` only, for reproducing the baseline |
+| Safety limits | Always on, identical for all strategies (D35) |
+
+**Safety limits and actions (D35).** Values per P10 (from M2 pool sizes and VM memory, not tuned):
+
+| Limit type | Examples | Action when triggered |
+|---|---|---|
+| Recruitment growth | active pool reads, template bp, growth ratio per round | Stop recruitment; record `stopped_by = safety:<limit>`; run the final assembly **if** the pool is within the assembly-safe size; otherwise skip it and keep the last valid result |
+| Assembly-safe size | max reads/bp passed to the assembler, derived from measured assembler memory | Decides whether the final assembly is attempted |
+| Run resources | wall time, assembler memory failure | Abort the step; keep the last valid result; record the cause |
+
+Flagged runs stay in the results. Every analysis reports how often each limit triggered per strategy.
+
+**Saved pools for several R from one run [PROPOSAL, approved in principle with D33].** Recruitment up to round r does not depend on the final R. Pools are saved at selected rounds (e.g. r = 5, 10, 15, …) and assembled afterwards, giving B(R) and C(R) at several R from one run per sample. A produces its trajectory anyway.
+
+### 8.2 Per-round counters (every profile, written to `rounds.tsv`)
+
+| Counter | Definition |
+|---|---|
+| `direct`, `rescued` | reads recruited in the round, by provenance (D31) |
+| `new_direct`, `new_rescued` | of these, reads not in the active pool before the round |
+| `active_pool` | reads in the active pool after the round |
+| `history_total` | distinct reads ever recruited |
+| `n_templates`, `template_bp` | size of the KMA template set |
+| `matched_frag_ids` | unique query IDs in `.frag.gz` |
+| `readcount_aln` | Σ `readCountAln` (`compat`, with `-ef`) |
+| `cycle`, `assembled`, `stopped_by` | schedule state |
+| timings, peak memory | per step |
+
+### 8.3 Phase 2 [LATER]
+
+After the strategy is selected: extension behaviour over successive rounds, and stop rules (alternative saturation metrics, flank-length stopping with its aggregation rule, flank-gain), reusing the counters and saved pools from Phase 1. Planned when Phase 1 is complete; not developed before.
+
+---
+
+## 9. ARG-containing contig validation
+
+Unchanged from v2: selection = legacy rule (D16); v2 adds `arg_hits.tsv` (one row per contig–seed hit: identity, seed coverage, coordinates, strand, truncation, flank lengths) with classes `complete`, `partial-truncated`, `partial-internal`, `low-identity` (thresholds 0.9/0.9 as defaults; their predictive value is a [LATER] question). All classes are kept.
+
+---
+
+## 10. Evaluation
+
+### 10.1 Truth tiers
+**T-full** (references + read origin), **T-ref** (references only), **T-none** (reads only). The number of benchmark datasets with truth is **unknown until dataset selection** (open, §14).
+
+### 10.2 Metrics
+- **Accuracy (truth tiers):** correct flank length per ARG instance (bp aligning colinearly to the true context at ≥ 99% identity up to the first breakpoint), flank precision (correct / (correct + incorrect)), ARG instance recall, context recall, misassemblies.
+- **Recruitment (T-full):** precision/recall of recruited reads per round, **separately for direct and rescued reads** (D31).
+- **Without truth:** descriptive and consistency metrics only (pool growth, ARG contigs by class, read-pair support of ARG–flank junctions, agreement between strategies). Never read as correctness.
+- **Cost:** wall and CPU time per stage, peak memory, peak disk, KMA passes, assembly time, safety-limit triggers.
+
+### 10.3 Truth definitions (P9, fixed before M2 ends)
+Coverage floor for recoverable instances, the 99% identity and breakpoint rule, context-distinctness rule, circular replicons, allele matching.
+
+### 10.4 Strategy selection [PROPOSAL, awaiting decision]
+The user prioritises correct flank recovery, then cost, with a non-inferiority approach. Proposal for discussion:
+
+- **Primary metric:** per sample, the mean over recoverable ARG instances of **correct flank length (upstream + downstream), each side capped at 5 kb**. The cap keeps a few long contexts from dominating; 5 kb is a proposal.
+- **Guard metric:** flank precision. A strategy must not be lower than A by more than 2 percentage points (proposal).
+- **Comparison:** per-sample ratio strategy / A on the primary metric, paired, dataset as a blocking factor; 95% bootstrap CI over samples.
+- **Non-inferiority:** lower CI bound of the ratio > 1 − δ. **Candidate δ: 0.05, 0.10, 0.15**, to be chosen before the benchmark runs. Smaller δ needs more samples to show non-inferiority; with 25 samples, 0.10 is the likely practical choice, but this depends on the observed variance in M2.
+- **Decision rule:** among strategies non-inferior to A and passing the guard, choose the one with the lowest total CPU time; if none, A.
+- Runs flagged by safety limits count with whatever result they produced (no discarding).
+
+### 10.5 Controls
+1. Perl baseline on `panres2_filtered` (whole database).
+2. **Perl given only the detected-reference FASTA.**
+   **Limitation (documented, 2026-10-21):** this does not isolate the effect of initial recruitment. In the Perl script the same FASTA is the recruitment target, the selection database and the annotation database, so restricting it changes recruitment, contig selection and the `.frag` annotation at once. Differences against control 1 are the combined effect of all three.
+3. Python schedule A in `compat`, to prove parity.
+4. **Reference arm A-scaffold (D40):** strategy A with detected-reference seeds and legacy scaffold targets, alongside A with strain-graph targets. It separates the effect of strain graphs from the effect of assembly frequency; it is not a fourth strategy in the selection rule (§10.4).
+
+### 10.6 Statistics
+Paired per sample; dataset as blocking factor; per-dataset results descriptive (n = 5 is underpowered); primary metrics fixed in advance.
+
+---
+
+## 11. Software engineering specification
+
+Unchanged in substance from v2 §11, with these changes:
+- **Package layout:** `src/argextender/`: `cli.py`, `config/`, `orchestrator.py`, `targets/` (mapstat.filtered → seeds), `recruit/` (`kma.py`, `mates.py`, `templates.py`), `assemble/` (interface + legacy SPAdes reference), `extract/` (interface + legacy selection), `stop/`, `outputs/`, `runio/` (run dir, manifest, checkpoint, history), `tools/` (subprocess runner, version capture), `validate_inputs.py`. Plus `legacy/` (vendored baseline + harness), `eval/`, `tests/fixtures/`. No `kmer`, `bbduk`, `detect` or sylph modules.
+- **CLI (sketch):** `argextender run --reads-1 R1 --reads-2 R2 [--singletons S] --db panres.fa (--mapstat-filtered F | --targets FASTA) --schedule A|B|C [--every N] --max-rounds R --profile compat|v2 --out-prefix P --threads T --memory-gb M --tmp-dir D`; `argextender legacy run`; `argextender resume`; `argextender validate-inputs`.
+- **Logging, error handling, debug options, checkpointing/resume, reproducibility:** as in v2 §11.
+- **Outputs:** the four legacy files (D4, D34) plus `arg_hits.tsv`, `rounds.tsv`, `reads_history.tsv.gz` (D31), `run_manifest.json`, `run.log`, `events.jsonl`.
+- **Version control:** git from M1.
+
+---
+
+## 12. Roadmap
+
+Every milestone needs user approval before it starts and ends with a short report (what was done, test results, deviations, decisions needed).
+
+| # | Milestone | Deliverables | Acceptance |
+|---|---|---|---|
+| **M1** | **Foundation + legacy harness** (§15) — *approved 2026-10-21* | repo, env, package skeleton, vendored scripts, harness, fixture #1 | §15 |
+| M2 | **Fixtures + evaluation v1 + baseline characterisation** | Fixture generator (single context; IS-flanked plasmid ARG; same ARG in two contexts; near-identical alleles; decoy; coverage levels; paired-end). Truth files. Evaluation spec (P9). Metrics. Perl baseline on `panres2_filtered` and controls 1–2 (§10.5); PanRes v2.1.0 once approved for download. Observed stopping rounds → proposal for R. Pool sizes → proposal for safety limits | Metric unit tests on hand-built contigs. Baseline scored on every fixture. Legacy bug hypotheses confirmed or refuted (incl. B13) |
+| **V1** | **KMA read-template and short-segment feasibility** (§7) | Synthetic tests (incl. 50–500 bp segment templates) and scaling measurements | Report + go/no-go for each template type. Can run alongside M2/M3 after M1 |
+| M3 | **Python core, `compat` profile** | Config/CLI, input validation, robust pairs (D26), run dir, logging, checkpoints, `KmaRecruiter` + mate rescue, provenance/history (D31), counters (§8.2), `Assembler`/`TargetExtractor` interfaces with legacy SPAdes reference, schedule A, legacy and fixed-round stop rules, detected-reference seeds from `mapstat.filtered` (D2), the four outputs incl. D34 annotation, `last-valid` | **Parity with Perl** on fixtures (P7). Kill/resume gives the same result. Input-validation tests (desynced names, empty singletons, gzip) |
+| **M-sg** | **Strain-graph targets** (§7.2; needs M3 and V1 point 4) | GFA parser, ARG-neighbourhood extractor, two-context and repeat fixtures, A-strain-graph vs A-scaffold on fixtures, frozen neighbourhood rule | Parser tests on hand-made GFA; flank preservation and specificity reported; go/no-go (no-go → MEGAHIT fallback decision) |
+| M4 | **Schedules B and C** (needs V1 = go) | Read-template rounds (D29–D32), pool reset (D30), final assembly, saved pools at selected rounds, safety limits and actions (D35) | B and C run on fixtures within limits; limit-trigger tests; A unchanged (regression) |
+| M5 | **Strategy comparison** | Benchmark harness; fixtures, then the 25 samples; A vs B(2, 3, 5) vs C at the same R; selection report using the agreed rule (§10.4) | Pre-agreed primary metric, δ and decision rule applied as written |
+| M6 | **ARGprofiler integration + containerisation** | Updated Snakemake rule using the new CLI and upstream `mapstat.filtered`; container approach chosen after checking the target environment (D28); **downstream integration tests** (D37) | The rule runs on a fixture inside a pipeline checkout; outputs match the existing rule's file set (`.fasta.gz`, `.gfa.gz`, `.frag.gz`, `.frag_raw.gz`, `_check_file_ARG.txt`) and meaning |
+| Phase 2 | **Extension behaviour + stopping rules** [LATER] | Planned after M5 | Separate approval |
+
+**Dependencies:** M1 → M2 → M3 → M-sg → M4 → M5 → M6. V1 after M1 and before M-sg/M4. Every milestone that runs SPAdes needs the x86-64 environment (D41). Benchmark samples (M5) need dataset selection.
+
+---
+
+## 13. Later experiments and postponed features
+
+**[LATER] Phase 2 (after strategy selection):** extension behaviour over rounds; stop-rule comparison (Σ `readCountAln` vs unique `.frag` IDs vs newly recruited reads; flank-length stopping and its aggregation; flank gain); validation thresholds; output policy (`last-valid` vs best); frontier-only templates (D29).
+
+**[POSTPONED]:** standalone functionality (built-in `detect`, gene-ID lists, `detected-consensus`); k-mer recruitment and BBDuk; strict pair policies; sylph screening; graph-aware flank retention; extensive parameter sweeps (incl. KMA thresholds, k, N beyond {2, 3, 5}); full-assembly comparator; Geneious (stays an optional manual-inspection tool, not a dependency); single-end assembler modes (unless datasets require single-end).
+
+**[FALLBACK]:** MEGAHIT with reduced graph simplification, only if the strain-graph go/no-go fails (D38).
+
+**[WITHDRAWN]:** v2 P12/Q3 (existing confidential strain-graph files); replaced by synthetic assemblies (D42).
+
+---
+
+## 14. Open questions
+
+**Answered 2026-10-21:** v3 scope, D29–D36, M1 approvals, U2 (option b), U3 (safety actions), U4 (no known external scripts), N values, R from the baseline, Phase 1 paired-end priority.
+
+**Open:**
+- **Strategy selection:** primary metric, guard and δ (proposal §10.4). Needed before M5.
+- **Ground truth:** how many of the 5 datasets have truth. Open until dataset selection.
+- **Containerisation:** Docker vs Apptainer, one vs several images; after checking the target environment and Snakemake setup. Needed before M6.
+- **x86-64 test environment (D41):** proposal in `docs/reports/M1_report.md` (follow-up section): CI on x86-64 runners of a private Git remote for synthetic tests, the HPC for real data. Needs the user's choice of remote and the HPC architecture. Needed before M1's integration tests, M2 and M3.
+- **V1 outcome:** blocks M4.
+
+**To check when the relevant step is approved:** PanRes v2.1.0 vs v2.0 FASTA identity (SHA-256); `pan_N` name stability; `is_discarded` genes in the FASTA.
+
+---
+
+## 15. M1: foundation + legacy baseline harness (approved 2026-10-21)
+
+**Goal:** project foundation and a reproducible, instrumented runner for the legacy baseline, verified on one tiny synthetic fixture.
+
+**Deliverables:**
+1. Repository: `git init` (only if not already a repository); `pyproject.toml` (`src/argextender`, CLI `argextender`); `README.md`; `.gitignore`; ruff/mypy/pytest config.
+2. Environment: `envs/argextender-dev.yml` pinning `kma=1.4.9`, `spades=3.15.5`, `perl`, `python=3.12`, test tools, `git`; exported lock file; user-space micromamba.
+3. Vendored baseline: `legacy/human_microbiome/targetAsm.pl` and `legacy/original/targetAsm.pl`, unmodified, with `LICENSE`, `SOURCE.md` (URL, commit, SHA-256) and a checksum test.
+4. Instrumentation patch applied at run time in the work dir; its only effect is to keep per-iteration intermediates.
+5. Harness `argextender legacy run`: isolated work dir, `run_manifest.json` (command, tool versions, checksums, wall/CPU time, peak RSS), `rounds.tsv` from the instrumented trace.
+6. Fixture #1: seeded generator; ~30 kb synthetic replicon containing one ARG from `panres2_filtered`; a 20-gene subset DB including it plus decoys; error-free paired-end 2 × 150 reads at ~30× with a singletons file (and an empty-singletons variant); `truth.tsv`. Small enough to commit.
+
+**Acceptance:**
+- [ ] `pytest` passes: fixture determinism; truth coordinates; harness command construction; vendored-script checksums; clear error for a missing tool.
+- [ ] The human-microbiome script on fixture #1 produces the four files; the ARG appears in ≥ 1 output contig.
+- [ ] The instrumented run's final outputs equal the unmodified run's (`threads = 1`).
+- [ ] Manifest complete; `rounds.tsv` has one row per legacy iteration.
+- [ ] Empty-singletons run completes, or its failure is documented as legacy behaviour.
+- [ ] Test suite < 5 minutes on the VM.
+- [ ] M1 report.
+
+**Out of scope for M1:** any v2 algorithm, V1, benchmark data, PanRes v2.1.0 download, running the original script (vendored only; it needs the DTU `fqgrep`).
+
+---
+
+## 16. Change log and superseded content
+
+| Date | Version | Change |
+|---|---|---|
+| 2026-10-09 | 1 | First consolidated plan |
+| 2026-10-12 | 1 | Dataset-specific benchmark source removed |
+| 2026-10-16 | 2 | Supervisor feedback: priorities, databases (D19), counters (D20), strain-graph PoC (D21), MEGAHIT deferred (D22), sylph optional (D23), Geneious optional (D24). Archived in `archive/02_development_plan_v2.md` |
+| 2026-10-21 | 3.1 | Assembler instructions: SPAdes 3.15.5 `--meta` with strain-graph intermediate targets, MEGAHIT fallback (D38, D39); A-scaffold reference arm (D40); platform rule (D41); synthetic-only graph development, P12/Q3 withdrawn (D42); V1 extended to short segments; new milestone M-sg (§7.2) |
+| 2026-10-21 | 3 | M1 executed: KMA 1.4.9 built from source on aarch64; SPAdes 3.15.5 unavailable on aarch64 (open decision, §14) |
+| 2026-10-21 | 3 | **Narrowed scope** (supervisor meeting): main analysis = strategies A/B/C with KMA; stopping rules moved to Phase 2; part of ARGprofiler, not standalone; detected references as targets; mate rescue fixed with robust pair IDs; paired-end priority; assembler/graph strategy pending; decisions D25–D37 (T1–T9, U2–U4); V1 milestone; roadmap M1–M6 + Phase 2; `.frag` files clarified as contig↔ARG mappings |
+
+**What v3 supersedes from v2 (earlier proposals, kept in the archive):**
+
+| v2 item | v3 status |
+|---|---|
+| Priorities 3–7 (whole-db vs detected as a main experiment, strain-graph PoC next, alternative recruitment/stopping, sylph, optimisations) | Replaced by §1 priorities. Whole-db vs detected → control 2 with documented limitation (§10.5) |
+| D2 three detection inputs incl. built-in `detect` | D2 changed: `mapstat.filtered` (+ `--targets` for fixtures/parity) |
+| D3 flank-length stopping option | [LATER] Phase 2 |
+| D9 k-mer recruitment, BBDuk | [POSTPONED] |
+| D10 standalone-capable modern CLI | D10 changed: serves ARGprofiler |
+| D21 strain-graph PoC, D22 MEGAHIT deferred | Decided in v3.1: D38 (strain graphs, synthetic feasibility test M-sg), MEGAHIT fallback |
+| D23 sylph, D24 Geneious | [POSTPONED] / optional tool |
+| P3 detection, P6 pool semantics, P11 flank-length aggregation, P12 strain-graph inputs | P3 postponed; P6 decided as D29/D30; P11 [LATER]; P12 withdrawn (D42) |
+| E1–E15 experiment list | E4 (schedules) is the main experiment (M5); E6, E7, E8, E11 [LATER]; E2, E3, E5, E9, E12, E13, E15 [POSTPONED]; E14 → M-sg (§7.2); E10 [POSTPONED] (single-end) |
+| §7.1 KMA vs k-mer, §7.3 pair policies, §7.5 strain graph, §7.6 sylph | Archived; see §13 |
+| v2 T8 interpretation ("reads mapped to the output contigs") | **Corrected:** the files are contig↔ARG mappings (§3, D34) |
+| Roadmap M1–M10 | Replaced by M1, M2, V1, M3, M-sg, M4, M5, M6, Phase 2 |

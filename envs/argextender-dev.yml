@@ -1,0 +1,34 @@
+# ARGextender 2.0 development environment.
+#
+# KMA 1.4.9 and SPAdes 3.15.5 (the versions pinned in ARGprofiler's
+# env/argextender.yaml) are not in this file: bioconda has no linux-aarch64
+# builds of them, and the development VM is aarch64. They are built from
+# source into this environment by envs/build_pinned_tools.sh. On linux-64 the
+# same versions can be taken from bioconda instead (see envs/README.md).
+name: argextender-dev
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - setuptools
+  - perl=5.32
+  - git
+  - patch
+  # runtime Python dependencies
+  - click
+  - pydantic>=2
+  - pyyaml
+  # development tools
+  - pytest
+  - ruff
+  - mypy
+  - types-pyyaml
+  # toolchain for building KMA and SPAdes from source
+  - c-compiler
+  - cxx-compiler
+  - make
+  - cmake<4   # SPAdes 3.15.5's bundled libraries need CMake 3.x
+  - zlib
+  - bzip2

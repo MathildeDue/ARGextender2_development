@@ -1,0 +1,81 @@
+# M1 report: foundation and legacy baseline harness
+
+2026-10-21 · Plan reference: `docs/planning/02_development_plan.md` §15
+
+**Result: M1 is complete except for every acceptance criterion that needs SPAdes.** The development VM is **linux-aarch64**. SPAdes 3.15.5, the version the baseline uses, is not available for that platform and does not build there without source changes. The integration tests are written but skipped. A decision is needed (below).
+
+## What was done
+
+| Deliverable | Status | Where |
+|---|---|---|
+| Repository | Done. `git init` on branch `main`; **nothing committed yet** | project root |
+| Packaging | `pyproject.toml` (`src/argextender`, CLI `argextender`), README, `.gitignore`, ruff/mypy/pytest config | root |
+| Environment | micromamba 2.9.0 in `~/.local/bin`; env `argextender-dev` (2.3 GB) from `envs/argextender-dev.yml`; exact lock file `envs/argextender-dev.linux-aarch64.lock.txt` | `envs/` |
+| KMA 1.4.9 | **Built from source** (bioconda has no aarch64 build of 1.4.9) by `envs/build_pinned_tools.sh`, source SHA-256 checked | env `bin/kma` |
+| SPAdes 3.15.5 | **Not installed**: no aarch64 build, and the source build fails (see Issues) | — |
+| Vendored baseline | Both `targetAsm.pl` files, unmodified and read-only, with `LICENSE` (Apache-2.0), `SOURCE.md` (repository, commit, SHA-256) and `checksums.sha256` | `legacy/` |
+| Instrumentation patch | `legacy/patches/keep_intermediates.patch`: only **adds** lines (checked by a test). It copies each iteration's target, recruitment KMA output, read-ID list, selection KMA output, SPAdes scaffolds, graphs and log to `<output>.iters/iter_NNN/`. No command, control flow or output changes | `legacy/patches/` |
+| Harness | `argextender legacy run`: verifies the script checksum, copies it (patched if `--instrumented`) into a fresh work directory, runs it under `/usr/bin/time -v` (as the pipeline does), copies the four outputs, writes `<prefix>.run_manifest.json`, and with `--instrumented` `<prefix>.rounds.tsv` | `src/argextender/legacy/` |
+| Fixture #1 | Seeded generator; 30 kb replicon with `pan_27` (blaCTX-M-15) at 14,001–14,876 (+); 20-gene `panres2_filtered` subset (ARG + 19 decoys from other gene clusters); 3,000 error-free 2 × 150 bp pairs (insert 270 ± 20, 30×), 200 singletons, an empty singletons file, `truth.tsv`. 2.0 MB, committed | `tests/fixtures/` |
+
+## Test results
+
+`pytest`: **21 passed, 4 skipped** in 0.1 s. `ruff check`, `ruff format --check` and `mypy --strict` all pass.
+
+| Acceptance criterion (02 §15) | Result |
+|---|---|
+| `pytest` passes: fixture determinism, truth coordinates, command construction, vendored checksums, missing-tool error | **Pass** |
+| Human-microbiome script on fixture #1 produces the four files; ARG in ≥ 1 output contig | **Not run**: needs SPAdes (test written, skipped) |
+| Instrumented outputs identical to unmodified outputs (`threads = 1`) | **Not run**: needs SPAdes (test written, skipped). The patch is shown to add lines only and to compile (`perl -c`) |
+| Manifest complete; `rounds.tsv` one row per iteration | **Partly**: parsing is unit-tested on constructed snapshots; real run pending SPAdes |
+| Empty-singletons run completes or failure documented | **Not run**: needs SPAdes |
+| Suite < 5 minutes | Pass (0.1 s without integration tests; to be re-measured with them) |
+
+**KMA smoke test (manual, outside the test suite).** The legacy recruitment command (`kma index -m 14`, then `kma -mem_mode -1t1 -mrc 0.25 -ID 50 -na -nc -ef -t 1`) on fixture #1 against the 20-gene subset recruited **218 reads, all assigned to `pan_27`**. That is close to the ~220 expected from the fixture's read density over the gene plus the 25% overlap rule; no decoy recruited a read.
+
+## Issues needing decisions
+
+### 1. SPAdes 3.15.5 on linux-aarch64 (blocks M1 integration, M2 and M3)
+
+- bioconda's aarch64 builds start at **SPAdes 4.0.0** and **KMA 1.4.14**.
+- Building 3.15.5 from source fails. Its bundled SSW, BWA and ConsensusCore libraries use x86-only SSE intrinsics (`emmintrin.h`, `xmmintrin.h`), and bundled LLVM code fails with the current GCC 15 (`uintptr_t` undeclared).
+
+| Option | What it means | Assessment |
+|---|---|---|
+| **A. Run the baseline on an x86-64 machine** (recommended) | Bioconda `kma=1.4.9`, `spades=3.15.5`, exactly as the pipeline pins them. Python development continues on the VM; integration tests and baseline runs happen on x86-64 | Faithful baseline with no source changes. Needs access to an x86-64 Linux machine (Dune, if it is x86-64, or another VM) |
+| B. Port SPAdes 3.15.5 to ARM | Replace the SSE headers with a translation layer (e.g. SIMDe or sse2neon) and add a missing `#include` | A **modified build** of the baseline assembler. Output would still need checking against an x86-64 build, so it does not remove the need for x86 access |
+| C. Use SPAdes 4.x on ARM | Available from bioconda | Changes the baseline's assembler version. Not recommended for baseline comparisons |
+| D. x86 emulation on the VM | qemu user-mode emulation | Needs `sudo` (binfmt) and is several times slower |
+
+Whatever is chosen, **all benchmark runs should use one architecture**. KMA 1.4.9 built on ARM is expected to give the same results as the x86 build (plain C, no intrinsics), but this should be confirmed once on fixture data when an x86-64 build is available.
+
+### 2. Questions
+
+1. Which option above? If A: which x86-64 machine can be used, and what architecture is Dune?
+2. May I make the initial git commit of the M1 files? Git is initialised, but nothing is committed, because commits need your go-ahead.
+
+## Deviations from the M1 plan
+
+- KMA built from source instead of installed from bioconda (aarch64). Build script and source checksums are in `envs/`.
+- `cmake<4`, `patch`, `pip` and `setuptools` were added to the environment (needed for the source build, the instrumentation patch and the editable install).
+- Peak memory is taken from `/usr/bin/time -v`, the same tool the pipeline uses for its `.bench` files.
+- The integration tests use legacy `iter = 2` (at most 3 iterations) to keep the suite short; the pipeline uses 25.
+
+## Follow-up (2026-10-21): proposal for an x86-64 test environment
+
+Decided meanwhile: the pinned SPAdes 3.15.5 stays (D7, D41), and confidential data never leaves the HPC (D42). Everything SPAdes-dependent in M1–M4 uses synthetic data only, so the x86-64 environment for **development tests** does not have to be the HPC.
+
+| Tier | Where | What runs there | What leaves the VM |
+|---|---|---|---|
+| 1. Development tests (recommended now) | **CI on x86-64 runners** of a private Git remote, e.g. a private GitHub repository with GitHub Actions (`ubuntu-latest` is x86-64) or a DTU GitLab instance with x86-64 runners | On every push: create the environment with bioconda `kma=1.4.9`, `spades=3.15.5`, run the full `pytest` suite including the integration tests, keep the test logs | The repository only: code, vendored public scripts, synthetic fixtures, the 20-gene public PanRes subset |
+| 2. Real-data validation and benchmark (later, M-sg real-data check, M5) | **The authorised HPC** | Same pinned environment (later the container, M6); code fetched from the private remote; outputs stay on the HPC | Nothing confidential; summary tables only if you decide so |
+
+**Why:** both tiers use the exact pinned bioconda builds, with no change to the baseline. CI gives an automatic x86-64 check of every change without moving any data.
+
+**Needs from you:**
+1. Which private remote and CI service is permitted (GitHub private repository, DTU GitLab, or none). I cannot create accounts; you would create the empty repository and give this VM push access (for example a deploy key).
+2. The HPC's architecture (`uname -m`) and whether conda/bioconda environments are allowed there. Note that ARGprofiler's HPC rules load the module `kma/1.4.12a` while its conda env pins 1.4.9 (01 §0); baseline runs must use 1.4.9 explicitly.
+
+**Fallback if no external remote is allowed:** transfer the repository to the HPC with `git bundle` and run the integration tests there by hand. This works, but every check needs a manual round trip.
+
+**Not recommended:** patching SPAdes 3.15.5 for ARM (it modifies the baseline and still needs x86-64 validation), SPAdes 4.x (changes the pinned version), x86 emulation on the VM (needs `sudo`, slow).

@@ -1,0 +1,212 @@
+"""Run the vendored Perl ARGextender reproducibly and record what happened.
+
+The vendored scripts are never modified. Each run copies the selected script
+into a fresh work directory (applying the instrumentation patch there when
+requested), runs it with the given inputs, copies the four legacy outputs to
+the requested prefix, and writes a run manifest.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from argextender import __version__
+from argextender.errors import InputError, IntegrityError, ToolError
+from argextender.legacy.trace import parse_trace, write_rounds_tsv
+from argextender.tools import require_tool, sha256_file, tool_version
+
+SCRIPTS = {
+    "human_microbiome": Path("human_microbiome/targetAsm.pl"),
+    "original": Path("original/targetAsm.pl"),
+}
+PATCH = Path("patches/keep_intermediates.patch")
+OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz")
+GNU_TIME = Path("/usr/bin/time")
+MANIFEST_SCHEMA = 1
+
+
+def default_legacy_dir() -> Path:
+    """`ARGEXTENDER_LEGACY_DIR`, else `legacy/` at the repository root."""
+    env = os.environ.get("ARGEXTENDER_LEGACY_DIR")
+    if env:
+        return Path(env)
+    return Path(__file__).resolve().parents[3] / "legacy"
+
+
+def read_checksums(legacy_dir: Path) -> dict[str, str]:
+    checksums = {}
+    for line in (legacy_dir / "checksums.sha256").read_text().splitlines():
+        if line.strip():
+            digest, name = line.split(maxsplit=1)
+            checksums[name.strip()] = digest
+    return checksums
+
+
+def verify_script(legacy_dir: Path, script: str) -> Path:
+    """Return the vendored script's path after checking its SHA-256."""
+    if script not in SCRIPTS:
+        raise InputError(f"Unknown legacy script '{script}'; choose one of {sorted(SCRIPTS)}")
+    rel = SCRIPTS[script]
+    path = legacy_dir / rel
+    expected = read_checksums(legacy_dir).get(rel.as_posix())
+    if expected is None or not path.exists():
+        raise IntegrityError(f"Vendored script {path} or its checksum is missing")
+    actual = sha256_file(path)
+    if actual != expected:
+        raise IntegrityError(f"Vendored script {path} was modified: SHA-256 {actual}, expected {expected}")
+    return path
+
+
+def build_command(script: Path, iterations: int, threads: int, output: Path, db: Path, reads: list[Path]) -> list[str]:
+    """The legacy command line: targetAsm.pl iter processes output target read(s)."""
+    if not 1 <= len(reads) <= 3:
+        raise InputError(f"Expected 1-3 read files (R1 [R2 [singletons]]), got {len(reads)}")
+    return ["perl", str(script), str(iterations), str(threads), str(output), str(db), *map(str, reads)]
+
+
+@dataclass
+class LegacyRun:
+    script: str
+    iterations: int
+    threads: int
+    db: Path
+    reads: list[Path]
+    out_prefix: Path
+    instrumented: bool = False
+    work_dir: Path | None = None
+    legacy_dir: Path = field(default_factory=default_legacy_dir)
+
+    def resolved_work_dir(self) -> Path:
+        return self.work_dir or self.out_prefix.parent / f"{self.out_prefix.name}.legacy_work"
+
+
+def prepare_script(run: LegacyRun, work_dir: Path) -> tuple[Path, str | None]:
+    """Copy the verified script into work_dir and patch the copy if instrumented."""
+    source = verify_script(run.legacy_dir, run.script)
+    target = work_dir / "targetAsm.pl"
+    shutil.copyfile(source, target)
+    target.chmod(0o644)
+    if not run.instrumented:
+        return target, None
+    patch_file = run.legacy_dir / PATCH
+    require_tool("patch")
+    proc = subprocess.run(
+        ["patch", "--no-backup-if-mismatch", "-p1", "-d", str(work_dir), "-i", str(patch_file)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise ToolError(f"Instrumentation patch did not apply:\n{proc.stdout}{proc.stderr}")
+    return target, sha256_file(patch_file)
+
+
+def parse_gnu_time(path: Path) -> dict[str, float]:
+    """Wall time, CPU time and peak RSS from `/usr/bin/time -v` output."""
+    text = path.read_text() if path.exists() else ""
+    values: dict[str, float] = {}
+    if m := re.search(r"Maximum resident set size \(kbytes\): (\d+)", text):
+        values["peak_rss_kb"] = float(m.group(1))
+    user = re.search(r"User time \(seconds\): ([\d.]+)", text)
+    system = re.search(r"System time \(seconds\): ([\d.]+)", text)
+    if user and system:
+        values["cpu_seconds"] = float(user.group(1)) + float(system.group(1))
+    return values
+
+
+def file_record(path: Path) -> dict[str, Any]:
+    return {"path": str(path), "bytes": path.stat().st_size, "sha256": sha256_file(path)}
+
+
+def run_legacy(run: LegacyRun) -> dict[str, Any]:
+    """Execute one legacy run; return the manifest (also written next to the outputs)."""
+    for tool in ("perl", "kma", "spades.py"):
+        require_tool(tool)
+    db = run.db.resolve()
+    reads = [r.resolve() for r in run.reads]
+    for path in [db, *reads]:
+        if not path.is_file():
+            raise InputError(f"Input file not found: {path}")
+    if run.iterations == 0 or run.threads < 1:
+        raise InputError("iterations must be non-zero (-1 = unlimited) and threads >= 1")
+
+    work_dir = run.resolved_work_dir().resolve()
+    if work_dir.exists():
+        raise InputError(f"Work directory {work_dir} already exists; choose a new one")
+    work_dir.mkdir(parents=True)
+    run.out_prefix.parent.mkdir(parents=True, exist_ok=True)
+
+    script, patch_sha = prepare_script(run, work_dir)
+    output = work_dir / "out"
+    cmd = build_command(script, run.iterations, run.threads, output, db, reads)
+    log_path = work_dir / "targetAsm.log"
+    time_path = work_dir / "time.txt"
+    wrapped = [str(GNU_TIME), "-v", "-o", str(time_path), *cmd] if GNU_TIME.exists() else cmd
+
+    started = dt.datetime.now(dt.UTC)
+    t0 = time.perf_counter()
+    with log_path.open("w") as log:
+        proc = subprocess.run(wrapped, cwd=work_dir, stdout=log, stderr=subprocess.STDOUT, check=False)
+    wall = time.perf_counter() - t0
+
+    log_text = log_path.read_text()
+    reported = re.search(r"Total number of iterations:\s+(\d+)", log_text)
+    outputs: dict[str, Any] = {}
+    for suffix in OUTPUT_SUFFIXES:
+        produced = Path(f"{output}{suffix}")
+        if produced.exists():
+            dest = Path(f"{run.out_prefix}{suffix}")
+            shutil.copyfile(produced, dest)
+            outputs[suffix] = file_record(dest)
+        else:
+            outputs[suffix] = None
+
+    rounds_path = None
+    n_snapshots = None
+    if run.instrumented:
+        rows = parse_trace(Path(f"{output}.iters"))
+        rounds_path = Path(f"{run.out_prefix}.rounds.tsv")
+        write_rounds_tsv(rows, rounds_path)
+        n_snapshots = len(rows)
+
+    manifest: dict[str, Any] = {
+        "schema": MANIFEST_SCHEMA,
+        "argextender_version": __version__,
+        "kind": "legacy_run",
+        "started_utc": started.isoformat(),
+        "exit_code": proc.returncode,
+        "command": cmd,
+        "work_dir": str(work_dir),
+        "log": str(log_path),
+        "script": {
+            "name": run.script,
+            "vendored_path": str(run.legacy_dir / SCRIPTS[run.script]),
+            "sha256": sha256_file(run.legacy_dir / SCRIPTS[run.script]),
+            "instrumented": run.instrumented,
+            "patch_sha256": patch_sha,
+        },
+        "parameters": {"iterations": run.iterations, "threads": run.threads},
+        "inputs": {"db": file_record(db), "reads": [file_record(r) for r in reads]},
+        "tools": {name: tool_version(name) for name in ("kma", "spades.py", "perl")},
+        "platform": {"machine": platform.machine(), "system": platform.platform(), "python": platform.python_version()},
+        "resources": {"wall_seconds": round(wall, 3), **parse_gnu_time(time_path)},
+        "legacy_reported_iterations": int(reported.group(1)) if reported else None,
+        "iterations_run": n_snapshots,
+        "outputs": outputs,
+        "rounds_tsv": str(rounds_path) if rounds_path else None,
+    }
+    manifest_path = Path(f"{run.out_prefix}.run_manifest.json")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+    if proc.returncode != 0:
+        raise ToolError(f"targetAsm.pl exited with code {proc.returncode}; see {log_path}")
+    return manifest

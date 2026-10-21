@@ -1,0 +1,7 @@
+# Attribution
+
+`panres2_filtered_subset20.fasta` contains 20 unmodified gene sequences (`pan_27` and 19 decoys) from `panres2_filtered_gene_sequences.fasta` (11,478 genes; SHA-256 `c8dd6a93b1a479eb58e3bfcc2ade8368d6235ce8cd78fde5905cf29f556d12ab`). That file is in `prerequisites/manual_panres/` of https://github.com/MathildeDue/ARGprofiler_human_microbiome (Apache License 2.0; repository head `fcb575fba5e9e39ff0e6fcb378992e655acb4880`). It is PanRes v2.0 without E. coli homologs.
+
+PanRes is published on Zenodo (concept DOI [10.5281/zenodo.8055115](https://doi.org/10.5281/zenodo.8055115)) and described at https://panres.rambio.dk/. Its releases are distributed under CC BY 4.0.
+
+The selection rule is in `../make_db_subset.py`. The subset is used only for synthetic development fixtures, never for scientific claims.

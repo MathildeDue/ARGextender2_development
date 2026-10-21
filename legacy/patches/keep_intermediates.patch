@@ -1,0 +1,64 @@
+--- a/targetAsm.pl
++++ b/targetAsm.pl
+@@ -1,6 +1,27 @@
+ #!/usr/bin/perl -w
+ 
+ use strict;
++use File::Copy qw(copy);
++
++# ARGextender 2.0 instrumentation (keep_intermediates.patch): copies each
++# iteration's intermediate files to <output>.iters/iter_NNN/. It only copies
++# files; commands, control flow and final outputs are unchanged.
++our $SNAP_DIR = "";
++our $SNAP_ITER = -1;
++sub snapshot {
++	my ($stage, @files) = @_;
++	return if($SNAP_DIR eq "");
++	my $dir = sprintf("%s/iter_%03d", $SNAP_DIR, $SNAP_ITER);
++	mkdir($SNAP_DIR) unless(-d $SNAP_DIR);
++	mkdir($dir) unless(-d $dir);
++	foreach my $file (@files) {
++		if(-e $file) {
++			my $name = $file;
++			$name =~ s{.*/}{};
++			copy($file, sprintf("%s/%s.%s", $dir, $stage, $name));
++		}
++	}
++}
+ 
+ sub runCmd {
+ 	my ($cmd) = @_;
+@@ -123,6 +144,8 @@
+ 	
+ 	my ($output, $target, $db, $kma_out, $target_reads, $SPAdes_out, $processes, @reads) = @_;
+ 	my $se = scalar(@reads);
++	++$SNAP_ITER;
++	&snapshot("target", $target);
+ 	
+ 	######################
+ 	## get target reads ##
+@@ -137,6 +160,7 @@
+ 	# extract aligning reads
+ 	&runCmDie(sprintf("gunzip -c %s.frag.gz | cut -f 7 | cut -f 1 -d \" \" | sort | uniq > %s", $kma_out, $target_reads));
+ 	my $filename = sprintf("%s.target.reads", $output);
++	&snapshot("recruit", sprintf("%s.frag.gz", $kma_out), sprintf("%s.mapstat", $kma_out), sprintf("%s.res", $kma_out), $target_reads);
+ 
+ 	if(&checkTarget($target_reads) == 0) {
+ 		if($se == 1) {
+@@ -190,6 +214,8 @@
+ 		close(IN);
+ 	}
+ 	
++	&snapshot("select", sprintf("%s.frag.gz", $kma_out), sprintf("%s.frag_raw.gz", $kma_out), sprintf("%s.res", $kma_out), sprintf("%s.fasta", $db));
++	&snapshot("spades", sprintf("%s/scaffolds.fasta", $SPAdes_out), sprintf("%s/contigs.fasta", $SPAdes_out), sprintf("%s/assembly_graph_with_scaffolds.gfa", $SPAdes_out), sprintf("%s/strain_graph.gfa", $SPAdes_out), sprintf("%s/spades.log", $SPAdes_out));
+ 	# Set assembly as new target
+ 	return $target = sprintf("%s.fasta", $db);
+ }
+@@ -250,6 +276,7 @@
+ 	$target_reads = sprintf("%s.target.reads", $tmpoutput);
+ 	$SPAdes_out = sprintf("%s.target.SPAdes", $tmpoutput);
+ 	$mapstat = sprintf("%s.mapstat", $kma_out);
++	$SNAP_DIR = sprintf("%s.iters", $output);
+ 	
+ 	# Index target
+ 	&runCmDie(sprintf("kma index -i %s -o %s -m 14", $target, $db));
