@@ -1,6 +1,6 @@
 # ARGextender 2.0: evaluation specification
 
-Version 2 · 2026-10-21 · Status: **provisional** (values provisionally approved 2026-10-21; remain provisional until this specification is finalised, plan P9) · Implements plan `02_development_plan.md` §10
+Version 3 · 2026-10-21 · Status: **provisional** (values provisionally approved 2026-10-21; remain provisional until this specification is finalised during dataset preparation, before the benchmark; plan P9) · Implements plan `02_development_plan.md` §10
 
 This document fixes how truth is represented and how the metrics are computed, before any benchmark run. Every threshold is a constant in `src/argextender/eval/metrics.py`, changed in one place. Labels: **[APPROVED-P]** = provisionally approved by the user; **[PROPOSAL]** = not yet approved. Nothing here is tuned on results.
 
@@ -29,7 +29,9 @@ Two distinct levels, reported separately:
 | Level | Definition | Used for |
 |---|---|---|
 | **Candidate ARG hit** | an alignment of an ARG occurrence's sequence to a contig at **≥ 90% identity over ≥ 100 bp** [APPROVED-P] | finding contigs to assess; `candidate_rate` |
-| **Recovered ARG** | a candidate hit that covers **≥ 90% of the gene** [APPROVED-P] at **≥ 99% identity to its source occurrence** [PROPOSAL] | instance recall |
+| **Recovered ARG** | a candidate hit that covers **≥ 90% of the gene** [APPROVED-P] at **≥ 99% identity to its assigned source-genome occurrence** [APPROVED-P] | instance recall |
+
+The 99% identity is a measure of **assembly correctness** against the source occurrence. It is **not** a requirement that the recovered allele be ≥ 99% identical to the PanRes seed: an allele of the seed's cluster (e.g. a 97% allele) is fully recovered if the contig reproduces that allele at ≥ 99%.
 
 A candidate hit that is truncated or divergent is still assessed for flanks on the sides where it reaches the gene's end; it does not count as a recovered ARG.
 
@@ -37,7 +39,8 @@ A candidate hit that is truncated or divergent is still assessed for flanks on t
 
 - Occurrences are grouped into **gene families**: the same PanRes gene cluster (falling back to ≥ 90% sequence identity only where no cluster is known). A contig is assessed once **per family it carries**, so a contig with two different ARGs (F5, F7) is credited for both.
 - Within a family the contig is assigned to the occurrence whose context it reproduces best: largest total correct flank, ties broken by hit identity. The flank is always compared with **that occurrence's** true context, so correctness means colinearity with the appropriate source-genome occurrence.
-- **Ambiguous assignment:** if several occurrences score exactly the same (identical multi-copy contexts), the contig is credited once and the other occurrences are recorded as tied; the number of ambiguous assignments is reported. Two copies of the same family on one contig are credited once (limitation).
+- **Ambiguous assignment:** if several occurrences score exactly the same (identical multi-copy contexts), the contig is credited **once**, to the first tied occurrence in instance-id order, a fixed rule independent of the strategy; the other occurrences are recorded as tied and are **not** credited (no double counting). The number of ambiguous assignments is reported, and a sensitivity analysis repeats the comparison without tied contigs. Two copies of the same family on one contig are credited once (limitation).
+- The assignment rule is the same deterministic procedure for every strategy and is applied after all runs are finished; it is never tuned per strategy.
 
 ### 3.3 Correct and incorrect flank length
 
@@ -69,11 +72,16 @@ A run's **targets** are the ARG occurrences it should recover, given its seed AR
 
 ### 3.6 Ambiguous ARG occurrences in reference-based datasets [PROPOSAL]
 
-1. **Annotate the source genomes with the complete PanRes database**, not only the seeds, using the evaluation aligner (minimap2, §7): a gene hit needs ≥ 90% identity over ≥ 90% of the gene. Overlapping hits are merged into one **locus**.
-2. Each locus takes the PanRes gene and cluster of its **best hit** (highest identity × gene coverage).
-3. A locus is a **target** of a run if its best-hit cluster is a seed's cluster; a **non-target homolog** if its best hit is in another cluster or it has no qualifying PanRes hit.
-4. A locus is **ambiguous** if its best and second-best hits are in **different clusters and differ by < 1 percentage point** in identity × coverage, or if it lies in a region that cannot be resolved by the dataset's reference assemblies (e.g. a collapsed repeat). Ambiguous loci are **excluded from the primary metric**, reported separately, and a sensitivity analysis repeats the main comparison counting them as targets.
-5. The rule is fixed when the datasets are selected and before any benchmark run.
+Provisionally approved 2026-10-21; finalised during dataset preparation, before the scientific benchmark.
+
+1. **Independence from the outputs.** The truth annotation is built **only from the source genomes**, before any A/B/C (or baseline) assembly is evaluated, and is frozen with a checksum. ARG occurrences and their identities come from this annotation, never from assembly outputs.
+2. **Annotate the source genomes with the complete PanRes database**, not only the seeds, using the evaluation aligner (minimap2, §7). Overlapping hits are merged into one **locus**.
+3. **Coverage requirement for cluster assignment:** a locus is assigned to a PanRes gene (and so a cluster) only by a hit with **≥ 90% identity over ≥ 90% of the PanRes gene length**, and the hit must span the locus (no assignment from partial hits).
+4. Each assigned locus takes the PanRes gene and cluster of its **best hit** (highest identity × gene coverage).
+5. **Unassigned loci:** PanRes hits that fail the coverage requirement (e.g. fragments, truncated genes at contig or replicon ends) give **unassigned loci**. They are neither targets nor off-target homologs and are **reported separately**.
+6. A locus is a **target** of a run if its best-hit cluster is a seed's cluster; a **non-target homolog** if its best hit is in another cluster.
+7. A locus is **ambiguous** if its best and second-best hits are in **different clusters and differ by < 1 percentage point** in identity × coverage, or if it lies in a region the dataset's reference assemblies cannot resolve (e.g. a collapsed repeat). Ambiguous loci are **excluded from the primary metric**, reported separately, and a sensitivity analysis repeats the main comparison counting them as targets.
+8. **Ambiguous genomic contexts:** a contig compatible with several occurrences or contexts is credited at most once (§3.2, fixed tie rule); it never contributes to two occurrences, and the choice never depends on which strategy produced it.
 
 ## 4. Metrics
 
@@ -81,7 +89,10 @@ A run's **targets** are the ARG occurrences it should recover, given its seed AR
 Per sample: the **mean over recoverable targets of min(correct upstream, 5 kb) + min(correct downstream, 5 kb)** [APPROVED-P]. Unrecovered targets contribute 0.
 
 ### 4.2 Guard metric
-**Flank precision** (§3.3), compared with strategy A: no more than 2 percentage points lower [PROPOSAL, plan §10.4].
+**Flank precision** (§3.3), compared with strategy A: no more than 2 percentage points lower [PROPOSAL, open].
+
+### 4.2a Non-inferiority margin
+δ ∈ {0.05, 0.10, 0.15} for the primary metric (plan §10.4) [OPEN; 0.10 a candidate]. The guard margin and δ are agreed **before M5**, after reviewing the primary metric and evaluation design, and never after seeing A/B/C results.
 
 ### 4.3 Secondary metrics
 - **Instance recall:** fraction of recoverable targets with a **recovered ARG** (§3.1); **candidate rate**: fraction with at least a candidate hit.
@@ -104,7 +115,7 @@ Every evaluation report states: the truth tier; the target rule used (cluster / 
 | Backend | Use | Status |
 |---|---|---|
 | **Pure Python** (`src/argextender/eval/align.py`) | unit tests with hand-built contigs; synthetic fixtures | implemented |
-| **minimap2** | aligning assembled sequences against real source genomes (T-ref, T-full datasets); annotating source genomes with PanRes (§3.6) | **planned**; implemented before the first reference-based dataset is evaluated |
+| **minimap2** (approved, D46) | aligning assembled sequences against real source genomes (T-ref, T-full datasets); annotating source genomes with PanRes (§3.6) | **planned**; implemented with the agreement check, before the first reference-based dataset is evaluated |
 
 **Consistency.** Both backends produce, for each flank, the same intermediate representation: a per-contig-base list of "agrees with the source / differs / gap", in gene orientation and outwards from the ARG. Windows, breakpoints, gaps, assignment and all metrics (§3–5) are computed by the same code from that representation, so the scoring rules are identical; only the alignment step differs.
 
@@ -112,7 +123,7 @@ Every evaluation report states: the truth tier; the target rule used (cluster / 
 
 - A flank is scored along the alignment that contains both the contig's ARG hit and the assigned occurrence, in consistent orientation (colinear). The alignment's end on the contig is a join: contig bases beyond it are incorrect, even if another alignment continues elsewhere.
 - **Multimapping:** all primary and secondary alignments overlapping a target occurrence are considered. Each (contig, family) pair is assigned to the alignment/occurrence pair with the most correct flank; exact ties are ambiguous assignments (§3.2), credited once and counted.
-- **Agreement check:** on the synthetic fixtures (hand-built contigs, and assemblies once SPAdes runs), the two backends must give identical correct/incorrect counts on substitution-only cases and differ by at most the band on cases with indels; any other difference is investigated. This is a consistency test, not an aligner comparison.
+- **Agreement check and parameter validation** (approved 2026-10-21): the starting options (`-x asm5 -N 50 -p 0.8 --secondary=yes -c --cs=long`) are validated on synthetic fixtures with **repeated ARGs** (F2, F3), **indels** (an indel variant to be added to the suite with the check), **reverse-strand alignments** and **ambiguous contexts** (identical multi-copy contexts, F4/F5). The two backends must give identical correct/incorrect counts on substitution-only cases and differ by at most the band on cases with indels; any other difference is investigated, and parameters are changed only with a documented reason. This is a consistency test, not an aligner comparison. minimap2 is added to `argextender-dev` (pinned) when the first reference-based dataset is prepared or this check is run, whichever comes first.
 
 ## 8. Synthetic fixture suite (M2)
 

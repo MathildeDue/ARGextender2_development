@@ -17,7 +17,7 @@ MAX_DIFF = 1  # differences allowed per window (>= 99% identity)
 CANDIDATE_IDENTITY = 0.90  # a candidate ARG hit: >= 90% identity ...
 MIN_HIT_BP = 100  # ... over >= 100 bp
 COMPLETE_COVERAGE = 0.90  # a recovered ARG covers >= 90% of the gene ...
-RECOVERED_IDENTITY = 0.99  # ... at >= 99% identity to its source occurrence [PROPOSAL, not yet approved]
+RECOVERED_IDENTITY = 0.99  # ... at >= 99% identity to its assigned source occurrence (not to the PanRes seed)
 COVERAGE_FLOOR = 5.0  # replicon coverage for a recoverable instance
 FLANK_CAP_BP = 5_000  # per side, for the primary metric
 CONTEXT_FLANK_BP = 1_000  # distinct contexts differ within this distance of the gene
@@ -61,12 +61,14 @@ def assess_contig(name: str, seq: str, truth: Truth, instances: Iterable[Instanc
 
     Flanks are measured only on sides where the hit reaches the gene's end
     (a contig that ends inside the gene has no flank on that side). Instances
-    that score identically are recorded in `tied` (spec §3.2).
+    that score identically are recorded in `tied` (spec §3.2); the contig is
+    credited to the first of them in instance-id order, a fixed rule that does
+    not depend on the strategy being evaluated.
     """
     best: ContigAssessment | None = None
     best_key = (-1, -1.0)
     tied: list[str] = []
-    for inst in instances if instances is not None else truth.instances:
+    for inst in sorted(instances if instances is not None else truth.instances, key=lambda i: i.id):
         gene = truth.gene_sequence(inst)
         hit = find_gene(seq, gene, min_identity=CANDIDATE_IDENTITY, min_length=MIN_HIT_BP)
         if hit is None:
