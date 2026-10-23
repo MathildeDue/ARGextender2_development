@@ -1,6 +1,6 @@
 # ARGextender 2.0: development plan
 
-Version 3.9 · 2026-10-23 · Status: **approved plan; V1 done: qualified GO (read templates), GO (short segments); M2 partially complete: SPAdes-independent parts done (`docs/reports/M2_progress.md`), baseline runs prepared as Slurm jobs on the HPC (x86-64), awaiting approval; development moved to the HPC (`docs/hpc/README.md`); SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
+Version 3.10 · 2026-10-23 · Status: **approved plan; **M1 complete** (2026-10-23, Slurm job 179679; report `docs/reports/M1_report.md`); V1 done: qualified GO (read templates), GO (short segments); M2 partially complete: SPAdes-independent parts done (`docs/reports/M2_progress.md`), baseline runs prepared as Slurm jobs on the HPC (x86-64), awaiting approval; development moved to the HPC (`docs/hpc/README.md`); SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline**
 
 This document is the **single source of truth** for scope, decisions and the roadmap. `01_initial_investigation.md` is the evidence record (code analysis, bugs, source notes). Version 2 of this plan is archived unchanged in [`archive/02_development_plan_v2.md`](archive/02_development_plan_v2.md); §16 lists what v3 supersedes.
 
@@ -365,7 +365,7 @@ Every milestone needs user approval before it starts and ends with a short repor
 
 | # | Milestone | Deliverables | Acceptance |
 |---|---|---|---|
-| **M1** | **Foundation + legacy harness** (§15) — *approved 2026-10-21* | repo, env, package skeleton, vendored scripts, harness, fixture #1 | §15 |
+| **M1** | **Foundation + legacy harness** (§15) — *approved 2026-10-21; complete 2026-10-23 (job 179679)* | repo, env, package skeleton, vendored scripts, harness, fixture #1 | §15 |
 | M2 | **Fixtures + evaluation v1 + baseline characterisation** — *partially complete: fixtures, truth, evaluation spec and metric tests done; baseline runs and their tests wait for x86-64* | Fixture generator (single context; IS-flanked plasmid ARG; same ARG in two contexts; near-identical alleles; **ambiguous / overlapping ARG hits**; decoy; coverage levels; paired-end). Truth files. Evaluation spec (P9). Metrics. Perl baseline on `panres2_filtered` and controls 1, 2 and 5 (§10.5: KMA 1.4.9 vs 1.6.18 on identical inputs); PanRes v2.1.0 once approved for download. Observed stopping rounds → proposal for R. Pool sizes → proposal for safety limits | Metric unit tests on hand-built contigs. Baseline scored on every fixture. Legacy bug hypotheses confirmed or refuted (incl. B13). Targeted check, separate from the strategy comparison: does KMA 1.6.18 accept an empty singletons FASTQ (with KMA 1.4.9 the baseline fails, M1) |
 | **V1** | **KMA read-template and short-segment feasibility** (§7) | Synthetic tests (incl. 50–500 bp segment templates) and scaling measurements | Report + go/no-go for each template type. Can run alongside M2/M3 after M1 |
 | M3 | **Python core, `compat` profile** | Config/CLI, input validation, robust pairs (D26), run dir, logging, checkpoints, `KmaRecruiter` + mate rescue, provenance/history (D31), counters (§8.2), `Assembler`/`TargetExtractor` interfaces with legacy SPAdes reference, schedule A, legacy and fixed-round stop rules, detected-reference seeds from `mapstat.filtered` (D2), the four outputs incl. D34 annotation, `last-valid` | **Parity with Perl, both on KMA 1.6.18** on fixtures (P7). Kill/resume gives the same result. Input-validation tests (desynced names, empty singletons, gzip) |
@@ -409,7 +409,7 @@ Every milestone needs user approval before it starts and ends with a short repor
 
 ---
 
-## 15. M1: foundation + legacy baseline harness (approved 2026-10-21)
+## 15. M1: foundation + legacy baseline harness (approved 2026-10-21; complete 2026-10-23)
 
 **Goal:** project foundation and a reproducible, instrumented runner for the legacy baseline, verified on one tiny synthetic fixture.
 
@@ -422,13 +422,13 @@ Every milestone needs user approval before it starts and ends with a short repor
 6. Fixture #1: seeded generator; ~30 kb synthetic replicon containing one ARG from `panres2_filtered`; a 20-gene subset DB including it plus decoys; error-free paired-end 2 × 150 reads at ~30× with a singletons file (and an empty-singletons variant); `truth.tsv`. Small enough to commit.
 
 **Acceptance:**
-- [ ] `pytest` passes: fixture determinism; truth coordinates; harness command construction; vendored-script checksums; clear error for a missing tool.
-- [ ] The human-microbiome script on fixture #1 produces the four files; the ARG appears in ≥ 1 output contig.
-- [ ] The instrumented run's final outputs equal the unmodified run's (`threads = 1`).
-- [ ] Manifest complete; `rounds.tsv` has one row per legacy iteration.
-- [ ] Empty-singletons run completes, or its failure is documented as legacy behaviour.
-- [ ] Test suite < 5 minutes on the VM.
-- [ ] M1 report.
+- [x] `pytest` passes: fixture determinism; truth coordinates; harness command construction; vendored-script checksums; clear error for a missing tool.
+- [x] The human-microbiome script on fixture #1 produces the four files; the ARG appears in ≥ 1 output contig.
+- [x] The instrumented run's final outputs equal the unmodified run's (`threads = 1`).
+- [x] Manifest complete; `rounds.tsv` has one row per legacy iteration.
+- [x] Empty-singletons run completes, or its failure is documented as legacy behaviour. *(Fails with KMA 1.4.9 in the first recruitment call; documented in the M1 report, verified by the integration test.)*
+- [x] Test suite < 5 minutes (47 s on the HPC, job 179679).
+- [x] M1 report.
 
 **Out of scope for M1:** any v2 algorithm, V1, benchmark data, PanRes v2.1.0 download, running the original script (vendored only; it needs the DTU `fqgrep`).
 
@@ -438,6 +438,7 @@ Every milestone needs user approval before it starts and ends with a short repor
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-10-23 | 3.10 | **M1 complete** (Slurm job 179679: 96 tests passed, all acceptance criteria met; empty-singletons failure documented as legacy behaviour) |
 | 2026-10-23 | 3.9 | Control 2 on fixtures: `pan_27` as oracle seed approximation (§10.5). Moved to the HPC (D14, D41 changed): both pinned environments created (linux-64 locks); all computation through Slurm, batch jobs in `slurm/` (M1 integration, M2 fixtures, baseline controls 1–2, KMA control 5), not yet submitted; run manifest schema 3 records host, CPU model, Slurm job and git commit; HPC requirements in `docs/hpc/README.md` |
 | 2026-10-09 | 1 | First consolidated plan |
 | 2026-10-12 | 1 | Dataset-specific benchmark source removed |

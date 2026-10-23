@@ -2,7 +2,9 @@
 
 2026-10-21 · Plan reference: `docs/planning/02_development_plan.md` §15
 
-**Result: M1 is complete except for every acceptance criterion that needs SPAdes.** The development VM is **linux-aarch64**. SPAdes 3.15.5, the version the baseline uses, is not available for that platform and does not build there without source changes. The integration tests are written but skipped. A decision is needed (below).
+**Final status (2026-10-23): M1 complete.** All acceptance criteria are met on the HPC (Slurm job 179679; see the last section). The text below records the history.
+
+**Result on the VM (2026-10-21): M1 is complete except for every acceptance criterion that needs SPAdes.** The development VM is **linux-aarch64**. SPAdes 3.15.5, the version the baseline uses, is not available for that platform and does not build there without source changes. The integration tests are written but skipped. A decision is needed (below).
 
 ## What was done
 
@@ -122,3 +124,23 @@ This is behaviour of the original Perl ARGextender with KMA 1.4.9, not of the ha
 Consequence for real data: the ARGprofiler rule always passes the `_singleton.dedup.fastq` file, so a sample whose singletons file is empty would make the original ARGextender fail. Whether KMA 1.6.18 accepts an empty FASTQ is checked separately in M2 (`slurm/m2_empty_singletons.sbatch`), outside the strategy comparison.
 
 The checker's "source tree clean" line now reports `clean` / `uncommitted changes` instead of the raw `dirty` flag (cosmetic).
+
+## M1 rerun, job 179679 (2026-10-23): all acceptance criteria met
+
+Node `oldearth` (Intel Xeon E5-2683 v3), 2 CPUs / 8 GB requested, commit `84bd4f7` (clean tree), argextender-baseline (KMA 1.4.9, SPAdes 3.15.5). Log `runs/slurm/argx_m1_integration_179679.out`; results `runs/m1/179679/` (`m1_checks.json`, `pytest.xml`, `m1_resources.tsv`, `m1_outputs.sha256`).
+
+| Acceptance criterion (plan §15) | Result |
+|---|---|
+| `pytest` passes | **96 passed, 0 failed, 0 skipped**, incl. the five integration tests (four outputs and ARG, instrumented = plain, manifest + `rounds.tsv`, empty singletons, KMA 1.6.18 control) |
+| Four outputs; ARG in ≥ 1 output contig | Pass: `.fasta`, `.gfa`, `.frag.gz`, `.frag_raw.gz` (iter = 2 in the tests, iter = 25 in the pipeline-like runs); `pan_27` in 1 of 1 output contigs |
+| Instrumented = unmodified (`threads = 1`) | Pass: all four outputs byte-identical (iter = 25) |
+| Manifest complete; `rounds.tsv` one row per iteration | Pass: all 57 checks of `check_legacy_run.py` (tools and versions from the named environment, checksums, resources, host, Slurm job, commit, clean tree); `rounds.tsv` 26 rows = 25 reported iterations + the first call |
+| Empty-singletons run completes or failure documented | Pass: **documented legacy limitation** (above), verified by the test: KMA 1.4.9 format error in the first recruitment call, `Failed command`, no SPAdes call, no outputs |
+| Suite < 5 minutes | Pass: 47 s |
+| M1 report | this document |
+
+**Reproducibility.** The four iter = 25 outputs of job 179679 are byte-identical to those of job 179676 (separate jobs on the same node type; `m1_outputs.sha256`), and within each job the instrumented and unmodified outputs are identical.
+
+**Runtime and memory.** Per iter = 25 legacy run on fixture #1: about 100 s wall (99.0 s plain, 102.6 s instrumented), 66 s CPU, 43 MB peak RSS. pytest incl. integration tests: 48 s, 74 MB. Whole job: 4 min 15 s, peak 265 MB (Slurm `MaxRSS`) of 8 GB requested.
+
+**Limitation carried forward.** With KMA 1.4.9 the original ARGextender fails on an empty singletons FASTQ; whether KMA 1.6.18 accepts it is a separate M2 check (`slurm/m2_empty_singletons.sbatch`).
