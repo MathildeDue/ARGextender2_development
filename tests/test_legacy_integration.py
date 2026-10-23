@@ -91,6 +91,10 @@ def test_manifest_and_rounds(runs: dict[str, tuple[Path, dict[str, Any]]]) -> No
     assert manifest["inputs"]["db"]["sha256"] and manifest["script"]["sha256"]
     assert manifest["resources"]["wall_seconds"] > 0
     assert "peak_rss_kb" in manifest["resources"]
+    assert manifest["host"]["hostname"] and manifest["host"]["cpu_model"]
+    assert manifest["source"] is not None and len(manifest["source"]["commit"]) == 40
+    if os.environ.get("SLURM_JOB_ID"):
+        assert manifest["slurm"]["job_id"] == os.environ["SLURM_JOB_ID"]
     rows = Path(f"{prefix}.rounds.tsv").read_text().splitlines()[1:]
     # one row per runIteration call: the first call plus the loop iterations the script reports
     assert len(rows) == manifest["legacy_reported_iterations"] + 1 == manifest["iterations_run"]

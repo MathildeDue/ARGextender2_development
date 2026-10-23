@@ -19,8 +19,10 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -37,11 +39,23 @@ SCRIPTS = {
 PATCH = Path("patches/keep_intermediates.patch")
 OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz")
 GNU_TIME = Path("/usr/bin/time")
-MANIFEST_SCHEMA = 2
+MANIFEST_SCHEMA = 3
 LEGACY_TOOLS = ("perl", "kma", "spades.py")
 # Versions pinned by ARGprofiler's env/argextender.yaml (plan D7, D44).
 BASELINE_VERSIONS = {"kma": "1.4.9", "spades.py": "3.15.5"}
 ENV_PREFIX_VAR = "ARGEXTENDER_LEGACY_ENV"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+# Slurm variables recorded in the manifest (key in the manifest -> variable).
+SLURM_VARS = {
+    "job_id": "SLURM_JOB_ID",
+    "array_job_id": "SLURM_ARRAY_JOB_ID",
+    "array_task_id": "SLURM_ARRAY_TASK_ID",
+    "job_name": "SLURM_JOB_NAME",
+    "partition": "SLURM_JOB_PARTITION",
+    "nodelist": "SLURM_JOB_NODELIST",
+    "cpus_on_node": "SLURM_CPUS_ON_NODE",
+    "mem_per_node_mb": "SLURM_MEM_PER_NODE",
+}
 
 
 def default_legacy_dir() -> Path:
@@ -49,7 +63,61 @@ def default_legacy_dir() -> Path:
     env = os.environ.get("ARGEXTENDER_LEGACY_DIR")
     if env:
         return Path(env)
-    return Path(__file__).resolve().parents[3] / "legacy"
+    return REPO_ROOT / "legacy"
+
+
+def cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
+    """The first `model name` in /proc/cpuinfo (Linux), else platform.processor() or None."""
+    try:
+        for line in cpuinfo.read_text().splitlines():
+            key, _, value = line.partition(":")
+            if key.strip() == "model name" and value.strip():
+                return value.strip()
+    except OSError:
+        pass
+    return platform.processor() or None
+
+
+def host_info(cpuinfo: Path = Path("/proc/cpuinfo")) -> dict[str, Any]:
+    """Where the run executed: nodes differ in CPU model, so timings are compared within one node type."""
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except AttributeError:  # not available on every platform
+        cpus = os.cpu_count() or 0
+    return {"hostname": socket.gethostname(), "cpu_model": cpu_model(cpuinfo), "cpus_available": cpus}
+
+
+def slurm_info(environ: Mapping[str, str] | None = None) -> dict[str, str | None] | None:
+    """The Slurm job that ran the harness, or None outside Slurm."""
+    env = os.environ if environ is None else environ
+    if not env.get("SLURM_JOB_ID"):
+        return None
+    return {key: env.get(var) for key, var in SLURM_VARS.items()}
+
+
+def git_info(repo: Path = REPO_ROOT) -> dict[str, Any] | None:
+    """Commit of the ARGextender source tree and whether tracked files differ from it.
+
+    None if the source is not a git checkout or git is unavailable. Untracked
+    files are ignored (run outputs live in git-ignored directories).
+    """
+    git = shutil.which("git")
+    if git is None:
+        return None
+
+    def run_git(*args: str) -> str | None:
+        proc = subprocess.run([git, "-C", str(repo), *args], capture_output=True, text=True, check=False)
+        return proc.stdout.strip() if proc.returncode == 0 else None
+
+    commit = run_git("rev-parse", "HEAD")
+    if not commit:
+        return None
+    status = run_git("status", "--porcelain", "--untracked-files=no")
+    return {
+        "commit": commit,
+        "dirty": None if status is None else bool(status),
+        "repository": str(repo),
+    }
 
 
 def read_checksums(legacy_dir: Path) -> dict[str, str]:
@@ -95,7 +163,7 @@ def resolve_toolset(env_prefix: Path, expected: dict[str, str]) -> dict[str, dic
     tools: dict[str, dict[str, Any]] = {}
     for name in LEGACY_TOOLS:
         path = require_tool(name, bin_dir)
-        line = tool_version(name, path)
+        line = tool_version(name, path, bin_dir)
         tools[name] = {
             "path": path,
             "version_line": line,
@@ -242,6 +310,9 @@ def run_legacy(run: LegacyRun) -> dict[str, Any]:
         "environment": {"prefix": str(env_prefix), "expected_versions": run.expected_versions},
         "tools": tools,
         "platform": {"machine": platform.machine(), "system": platform.platform(), "python": platform.python_version()},
+        "host": host_info(),
+        "slurm": slurm_info(),
+        "source": git_info(),
         "resources": {"wall_seconds": round(wall, 3), **parse_gnu_time(time_path)},
         "legacy_reported_iterations": int(reported.group(1)) if reported else None,
         "iterations_run": n_snapshots,

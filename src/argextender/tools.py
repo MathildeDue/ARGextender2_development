@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import shutil
 import subprocess
@@ -39,10 +40,18 @@ def require_tool(name: str, bin_dir: Path | None = None) -> str:
     return path
 
 
-def tool_version(name: str, path: str | None = None) -> str:
-    """Return the first line a tool prints for its version."""
-    exe = path or require_tool(name)
-    proc = subprocess.run([exe, *VERSION_ARGS[name]], capture_output=True, text=True, check=False)
+def tool_version(name: str, path: str | None = None, bin_dir: Path | None = None) -> str:
+    """Return the first line a tool prints for its version.
+
+    With `bin_dir`, that directory is put first on PATH for the call, as for a
+    real run: conda's spades.py starts with `#!/usr/bin/env python` and needs
+    its environment's python.
+    """
+    exe = path or require_tool(name, bin_dir)
+    env = None
+    if bin_dir is not None:
+        env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"}
+    proc = subprocess.run([exe, *VERSION_ARGS[name]], capture_output=True, text=True, check=False, env=env)
     text = (proc.stdout or proc.stderr).strip()
     return text.splitlines()[0] if text else ""
 

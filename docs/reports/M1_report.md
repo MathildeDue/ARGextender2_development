@@ -88,3 +88,15 @@ Per decisions D7 and D44 (plan v3.3), the single development environment was rep
 - `argextender-dev` (KMA 1.6.18 from bioconda; the Python tooling), recreated from scratch so that the earlier source-built KMA 1.4.9 is no longer in it.
 
 The harness now requires `--env-prefix` (or `ARGEXTENDER_LEGACY_ENV`), takes `perl`, `kma` and `spades.py` only from that environment's `bin/`, checks their versions before running (default 1.4.9 / 3.15.5; `--expect-kma 1.6.18` for the KMA-version control) and records each executable's path, version and SHA-256 in the manifest (schema 2). Tests: 28 passed, 5 integration tests skipped (no SPAdes 3.15.5 on aarch64).
+
+## Update (2026-10-23): HPC environment and the M1 integration job
+
+Development moved to the HPC (x86-64; plan D14, D41; `docs/hpc/README.md`).
+
+- **Environments:** `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl 5.44.0) and `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5) created from bioconda under `/hpc/projects/2026/unseenbio/ARGprofiler2-envs` (outside git, own package cache), inside Slurm job 179661; exact lists in `envs/*.linux-64.lock.txt`. No version changed.
+- **Harness fix:** the tool version check ran `spades.py` without its environment on PATH; conda's `spades.py` starts with `#!/usr/bin/env python` and the HPC has no system `python`, so the check would have rejected the pinned SPAdes. The check now puts the environment's `bin/` first on PATH, as the run already did (test added).
+- **Manifest schema 3:** adds `host` (hostname, CPU model, CPUs available), `slurm` (job ID, array IDs, partition, nodes, CPUs, memory; null outside Slurm) and `source` (git commit, whether tracked files differ). Tests added; the integration test checks them too.
+- **Tests** (unit only, in the interactive allocation): 91 passed, 5 skipped (the integration tests); ruff and mypy clean. `/tmp` on compute nodes is `noexec`, so pytest needs `--basetemp` under `runs/`.
+- **M1 integration job** `slurm/m1_integration.sbatch`, prepared and validated with `sbatch --test-only`, **not submitted**: full pytest with both environments (fails on any skipped test or > 5 min), iter = 25 runs plain and instrumented on fixture #1, and `slurm/check_legacy_run.py` (four outputs, ARG in a contig, identical outputs, complete manifests, rounds.tsv rows).
+
+The SPAdes-dependent acceptance criteria above remain open until that job has run.

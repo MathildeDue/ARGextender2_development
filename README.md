@@ -2,7 +2,7 @@
 
 ARGextender recovers the genomic context of antimicrobial resistance genes (ARGs) in short-read metagenomes by alternating KMA read recruitment and targeted assembly. ARGextender 2.0 is a Python redesign inside [ARGprofiler](https://github.com/genomicepidemiology/ARGprofiler) that compares assembly schedules (after every round, every N rounds, or only at the end) against the original Perl implementation as a baseline.
 
-Status: **milestone M1** (foundation and legacy baseline harness). No new algorithm is implemented yet. The plan is in [`docs/planning/02_development_plan.md`](docs/planning/02_development_plan.md); the evidence record is [`docs/planning/01_initial_investigation.md`](docs/planning/01_initial_investigation.md).
+Status: **M1 and M2 in progress on the HPC** (M1 integration and M2 baseline runs prepared as Slurm jobs). No new algorithm is implemented yet. The plan is in [`docs/planning/02_development_plan.md`](docs/planning/02_development_plan.md); the evidence record is [`docs/planning/01_initial_investigation.md`](docs/planning/01_initial_investigation.md).
 
 ## Layout
 
@@ -10,13 +10,16 @@ Status: **milestone M1** (foundation and legacy baseline harness). No new algori
 |---|---|
 | `src/argextender/` | Python package (`argextender` command) |
 | `legacy/` | Unmodified vendored Perl baseline, its licence, provenance and checksums, and the run-time instrumentation patch |
-| `envs/` | Pinned development environment and build script for KMA/SPAdes |
+| `envs/` | The two pinned environment definitions and lock files |
+| `slurm/` | Batch jobs for the legacy baseline, M1 integration and M2 runs |
 | `tests/` | Unit and integration tests; `tests/fixtures/` holds the synthetic fixture generator and committed fixture #1 |
 | `docs/planning/` | Planning documents |
+| `docs/reports/` | Milestone reports |
+| `docs/hpc/` | HPC environment and Slurm requirements |
 
 ## Setup
 
-See [`envs/README.md`](envs/README.md). In short:
+See [`envs/README.md`](envs/README.md) and, on the HPC, [`docs/hpc/README.md`](docs/hpc/README.md): all computation runs through Slurm. In short:
 
 Two environments: `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl) for the original tool, and `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5) for ARGextender 2.0.
 

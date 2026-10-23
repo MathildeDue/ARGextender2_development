@@ -1,6 +1,6 @@
 # ARGextender 2.0: development plan
 
-Version 3.8 · 2026-10-21 · Status: **approved plan; V1 done: qualified GO (read templates), GO (short segments); M2 partially complete: SPAdes-independent parts done (`docs/reports/M2_progress.md`), baseline runs and their tests wait for x86-64; SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
+Version 3.9 · 2026-10-23 · Status: **approved plan; V1 done: qualified GO (read templates), GO (short segments); M2 partially complete: SPAdes-independent parts done (`docs/reports/M2_progress.md`), baseline runs prepared as Slurm jobs on the HPC (x86-64), awaiting approval; development moved to the HPC (`docs/hpc/README.md`); SPAdes (not MEGAHIT) with strain graphs; SPAdes 3.15.5 pinned, upgrade pending; KMA 1.6.18 for development, 1.4.9 for the baseline; M1 done except the SPAdes-dependent checks (report: `docs/reports/M1_report.md`)**
 
 This document is the **single source of truth** for scope, decisions and the roadmap. `01_initial_investigation.md` is the evidence record (code analysis, bugs, source notes). Version 2 of this plan is archived unchanged in [`archive/02_development_plan_v2.md`](archive/02_development_plan_v2.md); §16 lists what v3 supersedes.
 
@@ -115,7 +115,7 @@ Decisions carried over from v2 keep their numbers. Changed ones are marked **(ch
 | D11 | Keep all valid ARG-containing contigs; no allele merging |
 | D12 | All thresholds configurable; documented defaults = legacy values. No parameter optimisation in Phase 1 |
 | D13 | Keep the complete final assembly graph |
-| D14 | Develop on the VM (8 vCPU, 7.7 GiB RAM, 80 GB disk). Portable Linux; no hard-coded paths or scheduler assumptions |
+| D14 | **(changed v3.9)** Develop on the HPC (x86-64, Slurm; `docs/hpc/README.md`); until 2026-10-23 on the aarch64 VM (8 vCPU, 7.7 GiB RAM). **All computation through Slurm**: interactive allocations for setup, light development and unit tests; KMA, SPAdes, baseline and benchmark runs as batch jobs (`slurm/`), submitted only after approval. The package stays portable Linux: no hard-coded paths or scheduler assumptions in `src/`; HPC paths live only in `slurm/config.sh` |
 | D15 | Synthetic fixtures are for development only, never for scientific claims |
 | D16 | Selection stays the legacy KMA rule (any hit to a seed). v2 adds annotation (identity, coverage, complete/partial) in additional files |
 | D17 | v2 preserves the last valid assembly |
@@ -143,7 +143,7 @@ Decisions carried over from v2 keep their numbers. Changed ones are marked **(ch
 | D38 | **Assembler and targets.** **SPAdes, not MEGAHIT** (confirmed by the user 2026-10-21, v3.2): `--meta --only-assembler -k 21,33,55,87` (the legacy paired-end command). In v2, after each intermediate assembly the `TargetExtractor` takes the ARG-associated segments of `strain_graph.gfa` and their neighbours as the next targets. **MEGAHIT is not implemented or benchmarked**; it is a fallback only if the strain-graph go/no-go (§7.2) fails. Resolves v2 D21/D22 |
 | D39 | **Strain graphs are intermediate targets only.** The four final outputs keep their formats and meanings: `.fasta` = final selected SPAdes scaffolds, `.gfa` = final assembly graph, `.frag.gz`/`.frag_raw.gz` = final selected scaffolds mapped against the complete PanRes (D34) |
 | D40 | **Reference arm A-scaffold.** Strategy A with legacy scaffold targets (the parity extractor, with detected-reference seeds) runs alongside A with strain-graph targets, to separate the effect of strain graphs from the effect of assembly frequency. The main analysis remains A vs B vs C (§10.5) |
-| D41 | **Platform.** The development VM is linux-aarch64, where SPAdes 3.15.5 is unavailable. Tests that run SPAdes run on an authorised x86-64 environment (§14, proposal pending). Pinned versions are not changed for the VM without discussion |
+| D41 | **Platform.** The development VM was linux-aarch64, where SPAdes 3.15.5 is unavailable. **Resolved 2026-10-23:** development and SPAdes-dependent tests moved to the authorised HPC (x86-64), with both pinned environments created there from bioconda (`envs/*.linux-64.lock.txt`). Pinned versions are not changed for a platform without discussion |
 | D43 | **SPAdes version (v3.2).** 3.15.5 stays pinned for the Perl baseline, `compat` and the initial Python implementation. A newer version (candidate: 4.3.0, the latest stable release; findings in 01 §13 and §7.3) is **pending explicit user approval**. If adopted, one version is used consistently for A, B, C and the A-scaffold arm, and the Perl baseline remains reproducible with 3.15.5 |
 | D44 | **(new v3.3) Two environments.** `argextender-baseline` (KMA 1.4.9, SPAdes 3.15.5, Perl) only for reproducing the original; `argextender-dev` (KMA 1.6.18, SPAdes 3.15.5) for the Python implementation and strategy comparison. The legacy harness takes its tools only from an explicitly named environment (`--env-prefix` / `ARGEXTENDER_LEGACY_ENV`), checks their versions before running (default 1.4.9 / 3.15.5) and records each executable's path, version and SHA-256 in the manifest. The same KMA version and settings are used for A, B, C and the A-scaffold arm |
 | D45 | **(new v3.5) Mate identification for D31.** Internal, reversible, mate-specific read identifiers before KMA, so direct recruitment of R1 and R2 is distinguishable from mate rescue; original identifiers and mate relationships are preserved and restored in all outputs. Verified first (KMA preserves the identifiers in `.frag.gz`; exact mapping back); fallback: map R1 and R2 in separate KMA runs. Verified by V1 E7 (identifiers preserved and mapped back exactly for `/1 /2`, Illumina and SRA names; gz input); fallback not needed. Implemented in M3 |
@@ -167,7 +167,7 @@ Still open, needed by the listed milestone (recommendations from v2 unchanged un
 | P7 | Parity definition | Perl and Python run with **the same KMA (1.6.18) and SPAdes** and matched settings (D44): identical recruited read-ID sets per round; contig sets equal after alignment; `threads = 1` in integration tests | M3 |
 | P8 | Contig annotation aligner (identity/coverage for `arg_hits.tsv` and evaluation) | BLASTn | M3/M5 |
 | P9 | Truth definitions | **`03_evaluation_spec.md` v2, provisionally approved 2026-10-21** (candidate hit ≥ 90%/100 bp; complete ≥ 90% coverage; 100 bp windows at ≥ 99%; 1 kb contexts; ≥ 5×; 5 kb cap; 500 bp context; 1/5/10/20 kb windows). Recovered-ARG identity ≥ 99% to the assigned source occurrence approved; reference-dataset rule (spec §3.6) provisionally approved, finalised at dataset preparation; minimap2 starting parameters approved pending validation (§7). Open: guard margin (2 pp) and δ (0.05/0.10/0.15), to be agreed before M5 | finalise before the benchmark |
-| P10 | Safety-limit values | Set from M2 baseline pool sizes and VM memory, not tuned (§8.1) | M4 |
+| P10 | Safety-limit values | Set from M2 baseline pool sizes and the memory of the Slurm node type used for the comparison, not tuned (§8.1) | M4 |
 
 ---
 
@@ -337,7 +337,7 @@ The user prioritises correct flank recovery, then cost, with a non-inferiority a
 
 ### 10.5 Controls
 1. Perl baseline on `panres2_filtered` (whole database).
-2. **Perl given only the detected-reference FASTA.**
+2. **Perl given only the detected-reference FASTA.** On synthetic fixtures this is an **oracle seed approximation**: the synthetic fixtures have no separate upstream ARG detection stage, so the scenarios' known seed ARG `pan_27` alone stands in for the detected references (decided 2026-10-23). Other ARGs in the fixtures (e.g. `pan_81` in F4, `pan_2` in F5) are not starting seeds; they stay available for annotation and evaluation (the complete fixture database, D34; truth files). A multi-seed sensitivity test may be run separately.
    **Limitation (documented, 2026-10-21):** this does not isolate the effect of initial recruitment. In the Perl script the same FASTA is the recruitment target, the selection database and the annotation database, so restricting it changes recruitment, contig selection and the `.frag` annotation at once. Differences against control 1 are the combined effect of all three.
 3. Python schedule A in `compat`, to prove parity: **Perl and Python with the same KMA version (1.6.18)** and otherwise matched settings, so implementation differences are not mixed with version differences (P7).
 4. **Reference arm A-scaffold (D40):** strategy A with detected-reference seeds and legacy scaffold targets, alongside A with strain-graph targets. It separates the effect of strain graphs from the effect of assembly frequency; it is not a fourth strategy in the selection rule (§10.4).
@@ -402,7 +402,7 @@ Every milestone needs user approval before it starts and ends with a short repor
 - **Ground truth:** how many of the 5 datasets have truth. Open until dataset selection.
 - **Containerisation:** Docker vs Apptainer, one vs several images; after checking the target environment and Snakemake setup. Needed before M6.
 - **SPAdes version upgrade (D43):** pending explicit approval; recommendation in §7.3.
-- **x86-64 test environment (D41):** the user prefers to test SPAdes-dependent steps on the existing HPC first; no external Git remote or CI for now. Read-only check script: `docs/hpc/check_hpc_environment.sh`. Needed before M1's integration tests, M2 and M3.
+- **x86-64 test environment (D41):** resolved 2026-10-23: the HPC (`docs/hpc/README.md`); no external Git remote or CI. M1 integration and M2 baseline jobs prepared in `slurm/`, awaiting approval to submit.
 - **V1:** done (§7.1): qualified GO / GO, accepted. Mate identification decided as D45.
 
 **To check when the relevant step is approved:** PanRes v2.1.0 vs v2.0 FASTA identity (SHA-256); `pan_N` name stability; `is_discarded` genes in the FASTA.
@@ -438,6 +438,7 @@ Every milestone needs user approval before it starts and ends with a short repor
 
 | Date | Version | Change |
 |---|---|---|
+| 2026-10-23 | 3.9 | Control 2 on fixtures: `pan_27` as oracle seed approximation (§10.5). Moved to the HPC (D14, D41 changed): both pinned environments created (linux-64 locks); all computation through Slurm, batch jobs in `slurm/` (M1 integration, M2 fixtures, baseline controls 1–2, KMA control 5), not yet submitted; run manifest schema 3 records host, CPU model, Slurm job and git commit; HPC requirements in `docs/hpc/README.md` |
 | 2026-10-09 | 1 | First consolidated plan |
 | 2026-10-12 | 1 | Dataset-specific benchmark source removed |
 | 2026-10-16 | 2 | Supervisor feedback: priorities, databases (D19), counters (D20), strain-graph PoC (D21), MEGAHIT deferred (D22), sylph optional (D23), Geneious optional (D24). Archived in `archive/02_development_plan_v2.md` |

@@ -14,28 +14,39 @@ Controls (plan §10.5):
 - **Implementation parity:** Perl and Python with the same KMA (1.6.18) and matched settings.
 - **KMA version effect:** Perl with 1.4.9 vs Perl with 1.6.18 on identical inputs: `argextender legacy run --env-prefix <argextender-dev prefix> --expect-kma 1.6.18 …`.
 
-## Platform notes (checked 2026-10-21)
+## Platform notes (checked 2026-10-21, linux-64 builds confirmed 2026-10-23)
 
 | Platform | KMA 1.4.9 | KMA 1.6.18 | SPAdes 3.15.5 |
 |---|---|---|---|
-| linux-64 (x86-64) | bioconda | bioconda | bioconda |
-| linux-aarch64 (the development VM) | no bioconda build; built from source by `build_pinned_tools.sh` | bioconda | **not available**: no bioconda build, and the source does not compile (bundled SSW, BWA and ConsensusCore use x86 SSE intrinsics; bundled LLVM code fails with GCC 15) |
+| linux-64 (x86-64, the HPC) | bioconda | bioconda | bioconda |
+| linux-aarch64 (the former development VM) | no bioconda build; built from source by `build_pinned_tools.sh` | bioconda | **not available**: no bioconda build, and the source does not compile (bundled SSW, BWA and ConsensusCore use x86 SSE intrinsics; bundled LLVM code fails with GCC 15) |
 
-So on the VM neither environment can run SPAdes; integration tests that need it are skipped and run on x86-64 (plan D41).
+## Setup on the HPC (linux-64)
 
-## Setup on linux-64
+Created 2026-10-23 inside a Slurm allocation; HPC details in [`docs/hpc/README.md`](../docs/hpc/README.md). The environments live outside git under a project-owned prefix, and the package cache is redirected because conda's default cache is the shared `/hpc/opt/conda/pkgs`:
 
 ```bash
-micromamba create -f envs/argextender-baseline.yml
-micromamba create -f envs/argextender-dev.yml
-micromamba install -n argextender-dev -c conda-forge -c bioconda spades=3.15.5
-micromamba run -n argextender-dev pip install --no-deps --no-build-isolation -e .
-ARGEXTENDER_LEGACY_ENV=$MAMBA_ROOT_PREFIX/envs/argextender-baseline \
-ARGEXTENDER_DEV_ENV=$MAMBA_ROOT_PREFIX/envs/argextender-dev \
-  micromamba run -n argextender-dev pytest
+E=/hpc/projects/2026/unseenbio/ARGprofiler2-envs
+export CONDA_PKGS_DIRS=$E/pkgs
+mamba env create -y -p $E/argextender-baseline -f envs/argextender-baseline.yml
+mamba env create -y -p $E/argextender-dev -f envs/argextender-dev.yml
+mamba install -y -p $E/argextender-dev -c conda-forge -c bioconda --override-channels spades=3.15.5
+$E/argextender-dev/bin/pip install --no-deps --no-build-isolation -e .
 ```
 
-## Setup on the development VM (linux-aarch64)
+To reproduce the exact builds instead: `mamba create -y -p PREFIX --file envs/<env>.linux-64.lock.txt` (exported with `conda list --explicit --md5`; the dev lock does not include the editable `argextender` install).
+
+Tests (inside a Slurm allocation; `/tmp` on compute nodes is `noexec`, hence `--basetemp`):
+
+```bash
+export PATH=$E/argextender-dev/bin:$PATH
+ARGEXTENDER_LEGACY_ENV=$E/argextender-baseline ARGEXTENDER_DEV_ENV=$E/argextender-dev \
+  python -m pytest -p no:cacheprovider --basetemp=runs/dev/pytest
+```
+
+The integration tests run SPAdes; run them through `slurm/m1_integration.sbatch`.
+
+## Setup on the former development VM (linux-aarch64)
 
 ```bash
 micromamba create -f envs/argextender-baseline.linux-aarch64.yml
@@ -45,4 +56,4 @@ micromamba run -n argextender-dev pip install --no-deps --no-build-isolation -e 
 micromamba run -n argextender-dev pytest
 ```
 
-`*.linux-aarch64.lock.txt` are the exact package lists of the two VM environments (`micromamba env export --explicit --md5`). The baseline lock does not include the source-built KMA 1.4.9.
+`*.linux-aarch64.lock.txt` are the exact package lists of the two VM environments (`micromamba env export --explicit --md5`). The baseline lock does not include the source-built KMA 1.4.9. SPAdes cannot run there, so the integration tests are skipped.
