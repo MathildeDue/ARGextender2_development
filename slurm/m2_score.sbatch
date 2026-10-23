@@ -6,6 +6,7 @@
 #
 # Arguments: an output label, then one or more M2 job IDs (directories under
 # runs/m2/). Results: runs/m2/scores/<label>/ (see slurm/m2_score.py).
+# Set ARGX_SCORE_FINISHED_ONLY=1 to score only runs that wrote a run manifest.
 # Synthetic data only. Submit from the repository root (after approval):
 #   mkdir -p runs/slurm && sbatch slurm/m2_score.sbatch pilot 179902 179903
 #
@@ -37,5 +38,5 @@ done
 
 python slurm/m2_score.py --fixtures "$RUNS/m2/fixtures" --annotation-db "$M2_DB" \
     --clusters "$REPO/tests/fixtures/data/panres2_filtered_subset_m2_clusters.tsv" \
-    --seed "$M2_SEED" --out "$OUT" "${dirs[@]}"
+    --seed "$M2_SEED" --out "$OUT" ${ARGX_SCORE_FINISHED_ONLY:+--finished-only} "${dirs[@]}"
 echo "finished:  $(date --iso-8601=seconds)"

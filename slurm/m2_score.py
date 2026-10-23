@@ -86,6 +86,11 @@ def main() -> None:
     parser.add_argument("--clusters", type=Path, required=True)
     parser.add_argument("--seed", action="append", required=True, help="seed gene ID(s) of the runs")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument(
+        "--finished-only",
+        action="store_true",
+        help="score only runs that wrote a run manifest (skip running or killed runs)",
+    )
     args = parser.parse_args()
 
     clusters = read_clusters(args.clusters)
@@ -99,6 +104,9 @@ def main() -> None:
         for work in sorted(job_dir.glob("*/*/*.legacy_work")):
             scenario, control = work.parent.name, work.parent.parent.name
             prefix = work.parent / scenario
+            if args.finished_only and not Path(f"{prefix}.run_manifest.json").is_file():
+                print(f"{control}/{scenario}: skipped (no run manifest: still running or killed)")
+                continue
             key = {"control": control, "scenario": scenario, "job": job_dir.name}
             s = score_run(prefix, args.fixtures / scenario, args.annotation_db, args.seed, clusters)
             if s["exit_code"] is None:
