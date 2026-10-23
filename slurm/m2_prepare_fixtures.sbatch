@@ -27,16 +27,41 @@ rm -f "$FIXTURES/VERIFIED"
 
 python tests/fixtures/suite.py "$FIXTURES" --scenario "${M2_SCENARIOS[@]}"
 
+# Independent check: hash every generated file here (decompressed content for
+# .gz, as in suite.py) instead of trusting scenario.json, and require exactly
+# the expected file set. Writes fixtures.sha256 (sha256sum format, raw bytes).
 python - "$FIXTURES" tests/fixtures/suite_expected_sha256.json "${M2_SCENARIOS[@]}" <<'EOF'
-import json, sys
+import gzip, hashlib, json, sys
 from pathlib import Path
 root, expected = Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text())
+names = sys.argv[3:]
 bad = []
-for name in sys.argv[3:]:
-    got = json.loads((root / name / "scenario.json").read_text())["sha256"]
-    if got != expected[name]:
+if sorted(names) != sorted(expected):
+    bad.append(f"scenario list differs from the expected checksums: {sorted(set(names) ^ set(expected))}")
+raw = []
+for name in names:
+    d = root / name
+    files = sorted(p.name for p in d.iterdir() if p.name != "scenario.json")
+    if files != sorted(expected[name]):
+        bad.append(f"{name}: file set {files} != expected {sorted(expected[name])}")
+        continue
+    mismatched = []
+    for f in files:
+        data = (d / f).read_bytes()
+        content = gzip.decompress(data) if f.endswith(".gz") else data
+        if hashlib.sha256(content).hexdigest() != expected[name][f]:
+            mismatched.append(f)
+        raw.append(f"{hashlib.sha256(data).hexdigest()}  {name}/{f}")
+    recorded = json.loads((d / "scenario.json").read_text())["sha256"]
+    if recorded != expected[name]:
+        mismatched.append("scenario.json record")
+    print(f"{name}: {len(files)} files, {'OK' if not mismatched else 'MISMATCH ' + ', '.join(mismatched)}")
+    if mismatched:
         bad.append(name)
-    print(f"{name}: {'OK' if got == expected[name] else 'CHECKSUM MISMATCH'}")
+(root / "fixtures.sha256").write_text("\n".join(raw) + "\n")
+for b in bad:
+    print("FAIL:", b)
+print(f"{len(names)} scenarios, {len(raw)} files checked: {'ALL OK' if not bad else 'FAILED'}")
 sys.exit(1 if bad else 0)
 EOF
 
@@ -56,5 +81,11 @@ out.write_text("\n".join(records) + "\n")
 print(f"control-2 seed FASTA: {out}")
 EOF
 
-{ git -C "$REPO" rev-parse HEAD; date --iso-8601=seconds; } > "$FIXTURES/VERIFIED"
+{
+    echo "commit $(git -C "$REPO" rev-parse HEAD)"
+    echo "date   $(date --iso-8601=seconds)"
+    echo "job    $JOB_ID"
+    sha256sum "$M2_DB" "$FIXTURES/seeds_$M2_SEED.fasta" "$FIXTURES/fixtures.sha256"
+} > "$FIXTURES/VERIFIED"
+cat "$FIXTURES/VERIFIED"
 echo "fixtures verified in $FIXTURES"
