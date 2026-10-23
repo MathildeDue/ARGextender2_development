@@ -39,6 +39,7 @@ from argextender.eval.metrics import (
     target_instances,
 )
 from argextender.eval.truth import Instance, Truth, load_truth, read_fasta
+from argextender.legacy.trace import RoundRow, parse_trace
 
 OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz")
 # Instrumented snapshot (legacy/patches/keep_intermediates.patch) that each final output should equal.
@@ -226,16 +227,45 @@ def b13_verdict(provenance: dict[str, list[str]], last_iteration: str | None) ->
 # --- per-iteration trajectory (B4) -------------------------------------------------
 
 
-def iteration_trajectory(iters_dir: Path, truth: Truth, targets: list[Instance]) -> list[dict[str, Any]]:
-    """Spec metrics of each iteration's selected scaffolds (the next recruitment target)."""
+def iteration_trajectory(
+    iters_dir: Path, truth: Truth, targets: list[Instance], rounds: list[RoundRow] | None = None
+) -> list[dict[str, Any]]:
+    """Spec metrics of each iteration's selected scaffolds (the next recruitment target), with its read counts."""
+    by_index = {r.iteration: r for r in rounds or []}
     rows = []
     snapshots = sorted(p for p in iters_dir.glob("iter_*") if p.is_dir()) if iters_dir.is_dir() else []
-    for snap in snapshots:
+    for i, snap in enumerate(snapshots):
         sel = snap / SNAPSHOT_OF[".fasta"]
         contigs = read_fasta(sel) if sel.is_file() else {}
         ev = evaluate_contigs(contigs, truth, targets)
-        rows.append({"iteration": snap.name, "selected_contigs": len(contigs), **summary_metrics(ev)})
+        r = by_index.get(i)
+        rows.append(
+            {
+                "iteration": snap.name,
+                "snapshot_complete": sel.is_file(),
+                "recruited_read_ids": r.recruited_read_ids if r else None,
+                "readcount_aln": r.readcount_aln if r else None,
+                "selected_contigs": len(contigs),
+                "selected_bp": sum(len(s) for s in contigs.values()),
+                **summary_metrics(ev),
+            }
+        )
     return rows
+
+
+def first_no_improvement(readcounts: list[int]) -> int | None:
+    """First loop iteration whose summed readCountAln does not exceed the previous best (Perl's stop rule).
+
+    Index 0 is the first runIteration call before the loop; the loop compares
+    from index 1 on against the best value since then (`$prev_matches` starts at 0).
+    """
+    best = 0
+    for i, value in enumerate(readcounts[1:], start=1):
+        if value > best:
+            best = value
+        else:
+            return i
+    return None
 
 
 # --- run summary --------------------------------------------------------------------
@@ -274,6 +304,8 @@ def score_run(
     """
     manifest_path = Path(f"{prefix}.run_manifest.json")
     manifest: dict[str, Any] = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
+    # Without a manifest (the job was killed, e.g. at its time limit) the work
+    # directory is the harness default and only the iteration snapshots exist.
     truth = load_truth(fixture_dir)
     targets = target_instances(truth, seeds, clusters)
     fasta = Path(f"{prefix}.fasta")
@@ -286,8 +318,10 @@ def score_run(
     annotation = annotate_contigs(contigs, read_fasta(annotation_db), clusters)
     non_targets = classify_non_targets(truth, targets, contigs, run_db_ids, legacy, annotation)
 
-    work_dir = Path(manifest["work_dir"]) if manifest else None
-    iters_dir = work_dir / "out.iters" if work_dir else Path("/nonexistent")
+    work_dir = Path(manifest["work_dir"]) if manifest else Path(f"{prefix}.legacy_work")
+    iters_dir = work_dir / "out.iters"
+    rounds = parse_trace(iters_dir) if iters_dir.is_dir() else []
+    readcounts = [r.readcount_aln for r in rounds]
     provenance = output_provenance(prefix, iters_dir)
     snapshots = sorted(p.name for p in iters_dir.glob("iter_*")) if iters_dir.is_dir() else []
     last = snapshots[-1] if snapshots else None
@@ -337,6 +371,9 @@ def score_run(
         "kma_version": manifest.get("tools", {}).get("kma", {}).get("version"),
         "legacy_reported_iterations": manifest.get("legacy_reported_iterations"),
         "iterations_run": manifest.get("iterations_run"),
+        "snapshots": len(rounds),
+        "first_no_improvement_iteration": first_no_improvement(readcounts),
+        "max_readcount_aln": max(readcounts) if readcounts else None,
         "wall_seconds": resources.get("wall_seconds"),
         "cpu_seconds": resources.get("cpu_seconds"),
         "peak_rss_kb": resources.get("peak_rss_kb"),
@@ -348,7 +385,7 @@ def score_run(
         "non_targets": [vars(n) for n in non_targets],
         "annotation": [vars(h) | {"complete": h.complete} for h in annotation],
         "b13": {"provenance": provenance, "last_iteration": last, "verdict": b13_verdict(provenance, last)},
-        "iterations": iteration_trajectory(iters_dir, truth, targets),
+        "iterations": iteration_trajectory(iters_dir, truth, targets, rounds),
         "thresholds": {
             "candidate_identity": CANDIDATE_IDENTITY,
             "min_hit_bp": MIN_HIT_BP,

@@ -38,6 +38,9 @@ RUN_COLUMNS = [
     "run_database",
     "legacy_reported_iterations",
     "iterations_run",
+    "snapshots",
+    "first_no_improvement_iteration",
+    "max_readcount_aln",
     "wall_seconds",
     "cpu_seconds",
     "peak_rss_kb",
@@ -92,12 +95,16 @@ def main() -> None:
     }
     scores = []
     for job_dir in args.job_dirs:
-        for manifest in sorted(job_dir.glob("*/*/*.run_manifest.json")):
-            scenario, control = manifest.parent.name, manifest.parent.parent.name
-            prefix = manifest.parent / scenario
+        # every run directory with a harness work directory, finished (manifest) or killed (snapshots only)
+        for work in sorted(job_dir.glob("*/*/*.legacy_work")):
+            scenario, control = work.parent.name, work.parent.parent.name
+            prefix = work.parent / scenario
             key = {"control": control, "scenario": scenario, "job": job_dir.name}
             s = score_run(prefix, args.fixtures / scenario, args.annotation_db, args.seed, clusters)
-            status = "ok" if s["exit_code"] == 0 else f"failed (exit {s['exit_code']})"
+            if s["exit_code"] is None:
+                status = "no final outputs (job killed: no manifest)"
+            else:
+                status = "ok" if s["exit_code"] == 0 else f"failed (exit {s['exit_code']})"
             tables["runs"].append({**key, "status": status, **s, **s["summary"], "b13_verdict": s["b13"]["verdict"]})
             for name in ("instances", "contigs", "non_targets", "annotation", "iterations"):
                 tables[name].extend({**key, **row} for row in s[name])

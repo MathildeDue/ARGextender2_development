@@ -19,6 +19,7 @@ from argextender.eval.align import revcomp
 from argextender.eval.legacy_score import (
     annotate_contigs,
     b13_verdict,
+    first_no_improvement,
     legacy_annotation,
     output_provenance,
     score_run,
@@ -280,3 +281,29 @@ def test_scoring_is_deterministic(tmp_path: Path) -> None:
         return json.dumps({k: v for k, v in s.items() if k not in paths}, sort_keys=True, default=str)
 
     assert strip(first) == strip(second)
+
+
+def test_first_no_improvement_follows_the_perl_stop_rule() -> None:
+    # index 0 is the call before the loop; the loop stops at the first value not above the best so far
+    assert first_no_improvement([335, 359, 359, 359]) == 2
+    assert first_no_improvement([542, 809, 1307, 1270]) == 3
+    assert first_no_improvement([424, 553, 641, 750]) is None
+    assert first_no_improvement([10]) is None
+
+
+def test_killed_run_without_manifest_is_scored_from_its_snapshots(tmp_path: Path) -> None:
+    """A job killed at its time limit leaves no manifest and no final outputs, only iteration snapshots."""
+    prefix = write_run(tmp_path, {"c1": PERFECT_A}, snapshots=3)
+    for suffix in (".run_manifest.json", ".fasta", ".gfa", ".frag.gz", ".frag_raw.gz"):
+        Path(f"{prefix}{suffix}").unlink()
+    fixture = two_context_fixture(tmp_path)
+    db = tmp_path / "db.fasta"
+    db.write_text("".join(f">{k}\n{v}\n" for k, v in DB.items()))
+    s = score_run(prefix, fixture, db, ["g"], CLUSTERS)
+    assert s["exit_code"] is None and s["final_contigs"] == 0
+    assert s["summary"]["instance_recall"] == 0.0
+    assert s["snapshots"] == 3
+    assert s["b13"]["verdict"] == "undetermined"
+    last = s["iterations"][-1]
+    assert last["iteration"] == "iter_002" and last["selected_contigs"] == 1
+    assert last["correct_flank_bp"] == 2000  # the last selection still holds the perfect contig
