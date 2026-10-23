@@ -67,10 +67,11 @@ All scripts source `slurm/config.sh` (paths, environments, scenario list, `TMPDI
 |---|---|---|
 | `m1_integration.sbatch` | M1 acceptance on fixture #1: full pytest incl. the integration tests; iter = 25 runs plain and instrumented; `check_legacy_run.py` (four outputs, ARG recovered, identical outputs, complete manifests) | 2 CPU, 8 GB, 1 h |
 | `m2_prepare_fixtures.sbatch` | generate the 13 fixture scenarios into `runs/m2/fixtures`, verify checksums, write the control-2 seed FASTA | 1 CPU, 4 GB, 30 min |
-| `m2_baseline.sbatch` | array 0–25: 13 scenarios × controls 1 (whole M2 database) and 2 (`pan_27` only: oracle seed approximation, plan §10.5), KMA 1.4.9, instrumented, iter = 25 | per task 1 CPU, 4 GB, 2 h |
-| `m2_kma_control.sbatch` | array 0–12: control 5, the same runs with KMA 1.6.18 | per task 1 CPU, 4 GB, 2 h |
+| `m2_baseline.sbatch` | array 0–25: 13 scenarios × controls 1 (whole M2 database) and 2 (`pan_27` only: oracle seed approximation, plan §10.5), KMA 1.4.9, instrumented, iter = 25 | per task 1 CPU, 4 GB, 1 h |
+| `m2_kma_control.sbatch` | array 0–12: control 5, the same runs with KMA 1.6.18 | per task 1 CPU, 4 GB, 1 h |
+| `m2_empty_singletons.sbatch` | targeted check, separate from the strategy comparison: does KMA 1.6.18 accept an empty singletons FASTQ (KMA alone, both versions; Perl script with 1.6.18) | 1 CPU, 4 GB, 1 h |
 
-Every legacy run uses `threads = 1` (results comparable and deterministic; the pipeline uses 20). M2 resources are set from the M1 job's measured wall time and peak RSS before submission.
+Every legacy run uses `threads = 1` (results comparable and deterministic; the pipeline uses 20). M1 (job 179676) measured ~100 s wall, ~67 s CPU and ~44 MB peak RSS per iter = 25 run on fixture #1 (job peak 265 MB); M2 starts at 1 CPU, 4 GB, 1 h per task and is lowered after representative scenarios are measured.
 
 ```bash
 mkdir -p runs/slurm

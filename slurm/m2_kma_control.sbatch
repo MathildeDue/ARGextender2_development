@@ -10,14 +10,16 @@
 # Needs runs/m2/fixtures from slurm/m2_prepare_fixtures.sbatch. Synthetic data
 # only. Submit from the repository root (after approval):
 #   sbatch --dependency=afterok:$prep slurm/m2_kma_control.sbatch
-# Resources are provisional; set them from the M1 integration job.
+# Initial resources (agreed 2026-10-23): 1 CPU, 4 GB, 1 h per task. M1 measured
+# ~100 s and ~44 MB per iter = 25 run on fixture #1; lower the requests after
+# measuring representative scenarios.
 #
 #SBATCH --job-name=argx_m2_kma_control
 #SBATCH --partition=standard
 #SBATCH --array=0-12
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
-#SBATCH --time=02:00:00
+#SBATCH --time=01:00:00
 #SBATCH --exclude=arrakis,atreides,dune,fremen,harkonnen
 #SBATCH --output=runs/slurm/%x_%A_%a.out
 

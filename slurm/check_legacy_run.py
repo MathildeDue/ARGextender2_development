@@ -127,7 +127,9 @@ def check_manifest(
         c.add(f"{label}: Slurm job ID {job}", get(m, "slurm", "job_id") == job, m.get("slurm"))
     head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     c.add(f"{label}: git commit = HEAD", get(m, "source", "commit") == head, get(m, "source", "commit"))
-    c.add(f"{label}: source tree clean", get(m, "source", "dirty") is False, get(m, "source", "dirty"))
+    dirty = get(m, "source", "dirty")
+    tree = {False: "clean", True: "uncommitted changes to tracked files"}.get(dirty, "unknown")
+    c.add(f"{label}: source tree clean at run time", dirty is False, tree)
     for suffix in OUTPUT_SUFFIXES:
         rec = get(m, "outputs", suffix)
         out = Path(f"{prefix}{suffix}")

@@ -18,6 +18,7 @@ import pytest
 from conftest import FIXTURES
 from make_fixture import DB_SUBSET, read_fasta, revcomp
 
+from argextender.errors import ToolError
 from argextender.legacy.harness import BASELINE_VERSIONS, LEGACY_TOOLS, OUTPUT_SUFFIXES, LegacyRun, run_legacy
 
 DEV_VERSIONS = {"kma": "1.6.18", "spades.py": "3.15.5"}
@@ -100,11 +101,36 @@ def test_manifest_and_rounds(runs: dict[str, tuple[Path, dict[str, Any]]]) -> No
     assert len(rows) == manifest["legacy_reported_iterations"] + 1 == manifest["iterations_run"]
 
 
-def test_empty_singletons_file(tmp_path: Path) -> None:
+def test_empty_singletons_file_fails_in_first_recruitment(tmp_path: Path) -> None:
+    """Confirmed legacy behaviour (M1, job 179676): with KMA 1.4.9 an empty singletons file stops the run.
+
+    KMA cannot determine the format of the 0-byte FASTQ and exits non-zero in
+    the first recruitment call (`-mem_mode -1t1 ...`); targetAsm.pl dies with
+    "Failed command" before any assembly, so no output is written. The
+    baseline is run as-is: the harness neither drops the empty file nor
+    changes the invocation.
+    """
     assert BASELINE_ENV is not None
-    reads = [DATA / "reads_1.fastq", DATA / "reads_2.fastq", DATA / "reads_singleton_empty.fastq"]
-    manifest = run_legacy(LegacyRun("human_microbiome", 1, 1, DB_SUBSET, reads, tmp_path / "empty_s", BASELINE_ENV))
-    assert manifest["exit_code"] == 0
+    empty = DATA / "reads_singleton_empty.fastq"
+    assert empty.stat().st_size == 0
+    reads = [DATA / "reads_1.fastq", DATA / "reads_2.fastq", empty]
+    prefix = tmp_path / "empty_s"
+    with pytest.raises(ToolError, match="targetAsm.pl exited with code"):
+        run_legacy(LegacyRun("human_microbiome", 1, 1, DB_SUBSET, reads, prefix, BASELINE_ENV))
+
+    manifest = json.loads(Path(f"{prefix}.run_manifest.json").read_text())
+    assert manifest["exit_code"] != 0
+    assert manifest["tools"]["kma"]["version"] == BASELINE_VERSIONS["kma"]
+    assert all(record is None for record in manifest["outputs"].values())
+
+    log = Path(manifest["log"]).read_text()
+    assert f"Cannot determine format of file:\t{empty.resolve()}" in log
+    failed = [line for line in log.splitlines() if line.startswith("Failed command:")]
+    assert len(failed) == 1
+    # the stage: the first recruitment run (reads -> seed targets), which reads the empty file
+    assert "kma -i " in failed[0] and str(empty.resolve()) in failed[0] and "-mem_mode -1t1" in failed[0]
+    assert log.count("Running cmd:\tkma -i ") == 1
+    assert "spades.py" not in log  # no assembly was attempted
 
 
 @pytest.mark.skipif(DEV_ENV is None, reason="set ARGEXTENDER_DEV_ENV to argextender-dev with spades.py 3.15.5")

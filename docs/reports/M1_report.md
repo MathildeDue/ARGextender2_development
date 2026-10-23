@@ -100,3 +100,25 @@ Development moved to the HPC (x86-64; plan D14, D41; `docs/hpc/README.md`).
 - **M1 integration job** `slurm/m1_integration.sbatch`, prepared and validated with `sbatch --test-only`, **not submitted**: full pytest with both environments (fails on any skipped test or > 5 min), iter = 25 runs plain and instrumented on fixture #1, and `slurm/check_legacy_run.py` (four outputs, ARG in a contig, identical outputs, complete manifests, rounds.tsv rows).
 
 The SPAdes-dependent acceptance criteria above remain open until that job has run.
+
+## M1 integration job 179676 (2026-10-23)
+
+Node `oldearth` (Intel Xeon E5-2683 v3), 2 CPUs / 8 GB requested, commit `0b7fdda` (clean tree); log `runs/slurm/argx_m1_integration_179676.out`, results `runs/m1/179676/`.
+
+| Criterion | Result |
+|---|---|
+| pytest incl. the five integration tests | 95 passed, **1 failed** (empty singletons), 0 skipped; 48 s |
+| Four outputs; ARG in ≥ 1 output contig | Pass (iter = 25 and iter = 2): all four files; `pan_27` in 1 of 1 output contigs |
+| Instrumented = unmodified (`threads = 1`) | Pass: all four outputs byte-identical (iter = 25) |
+| Manifest complete; `rounds.tsv` one row per iteration | Pass: 26 rows = 25 reported loop iterations + the first call |
+| Resources | ~100 s wall, ~67 s CPU, ~44 MB peak RSS per iter = 25 run; job 4 min 15 s, peak 265 MB |
+
+### Confirmed legacy limitation: empty singletons file
+
+With KMA 1.4.9, the vendored `targetAsm.pl` **fails when the singletons FASTQ is empty**. KMA cannot read the 0-byte file (`Cannot determine format of file: …reads_singleton_empty.fastq`) and exits non-zero in the **first recruitment call** (`kma -i R1 R2 S … -mem_mode -1t1 -mrc 0.25 -ID 50 -na -nc -ef`), after the two `kma index` calls and before any assembly; the script stops with `Failed command:` and writes none of the four outputs (exit code 1).
+
+This is behaviour of the original Perl ARGextender with KMA 1.4.9, not of the harness. It satisfies the acceptance criterion "completes, or its failure is documented as legacy behaviour". The baseline is not altered: the script stays unmodified, the harness does not drop the empty file, and the invocation is unchanged. The integration test now expects and verifies this failure (error message, stage, no SPAdes call, no outputs, manifest still written).
+
+Consequence for real data: the ARGprofiler rule always passes the `_singleton.dedup.fastq` file, so a sample whose singletons file is empty would make the original ARGextender fail. Whether KMA 1.6.18 accepts an empty FASTQ is checked separately in M2 (`slurm/m2_empty_singletons.sbatch`), outside the strategy comparison.
+
+The checker's "source tree clean" line now reports `clean` / `uncommitted changes` instead of the raw `dirty` flag (cosmetic).

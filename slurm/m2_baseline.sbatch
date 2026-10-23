@@ -16,15 +16,16 @@
 # only. Submit from the repository root (after approval):
 #   prep=$(sbatch --parsable slurm/m2_prepare_fixtures.sbatch)
 #   sbatch --dependency=afterok:$prep slurm/m2_baseline.sbatch
-# Resources are provisional; set them from the M1 integration job's measured
-# wall time and peak RSS before submission.
+# Initial resources (agreed 2026-10-23): 1 CPU, 4 GB, 1 h per task. M1 measured
+# ~100 s and ~44 MB per iter = 25 run on fixture #1; lower the requests after
+# measuring representative scenarios.
 #
 #SBATCH --job-name=argx_m2_baseline
 #SBATCH --partition=standard
 #SBATCH --array=0-25
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
-#SBATCH --time=02:00:00
+#SBATCH --time=01:00:00
 #SBATCH --exclude=arrakis,atreides,dune,fremen,harkonnen
 #SBATCH --output=runs/slurm/%x_%A_%a.out
 
