@@ -153,3 +153,16 @@ Generator `tests/fixtures/suite.py` (deterministic; output not committed; expect
 - Misassembly counts (relocations, inversions; plan §10.2) are not separate metrics: a misjoin is a breakpoint and incorrect flank, which the primary and guard metrics use.
 - The assemblability ceiling (plan §10.2) is not implemented.
 - Two copies of the same gene family on one contig are credited once.
+
+## 11. Scoring the legacy baseline runs (M2)
+
+Implemented in `src/argextender/eval/legacy_score.py` (run by `slurm/m2_score.py` / `slurm/m2_score.sbatch`); tests in `tests/test_legacy_score.py`. Synthetic fixtures only (§8), pure-Python backend (§7).
+
+- **Scored sequences:** the run's final selected scaffolds, `<prefix>.fasta`, against the fixture's ground truth. Targets by the cluster rule (§3.5) with the run's seed (`pan_27`; the control-2 oracle seed approximation, plan §10.5), so same-cluster alleles (F4 `pan_81`) are targets and other PanRes genes (F5 `pan_2`, F7 decoys) are not.
+- **No combining across contexts:** each contig is assigned to one source occurrence per gene family and both of its flanks are compared with that occurrence's context only (§3.2–3.3); an occurrence's correct upstream and downstream flank come from one contig (its best). A chimeric contig is credited with its better single context; the other side is an incorrect join.
+- **Per run:** the §4 metrics plus correct and incorrect flank bp, **incorrect joins** (flank sides with any incorrect bases, i.e. one first-incorrect-join each), unscored bp (after N), ambiguous assignments, resources and recruitment rounds from the run manifest.
+- **Independent post-assembly annotation:** every final contig against one complete database (on fixtures the 27-gene fixture database), identical for every control, with the candidate rule (≥ 90% identity over ≥ 100 bp; complete at ≥ 90% coverage). It does not use or change the legacy `.frag` files.
+- **Non-target PanRes ARGs** (e.g. F5 `pan_2`): `not_assembled`, `partially_assembled`, `assembled_and_annotated` (in the legacy `.frag.gz`), `assembled_not_annotated_absent_from_run_database` (control 2) or `assembled_not_annotated_although_in_run_database` (unexpected; investigated).
+- **B13 provenance:** each final output is compared (gz decompressed) with every instrumented iteration snapshot; `consistent` = all four equal the last iteration's selection/assembly snapshots, `mixed` = some come from another iteration or stage.
+- **Per iteration (B4 trajectory):** the §4 metrics of each iteration's selected scaffolds.
+

@@ -6,10 +6,11 @@
 # iter = 25, threads = 1.
 #
 # Array of 26 tasks = 13 scenarios x 2 controls:
-#   tasks  0-12  c1_whole_db   recruitment/selection database = the M2 fixture database
+#   tasks  0-12  c1_whole_db   recruitment/selection/annotation database = the 27-gene fixture
+#                database (panres2_filtered_subset_m2.fasta), NOT full PanRes
 #   tasks 13-25  c2_seed_only  database = the seed ARG only (runs/m2/fixtures/seeds_pan_27.fasta):
 #                an oracle seed approximation, since the fixtures have no upstream ARG detection
-#                stage (plan §10.5). Other ARGs in F4/F5 are not starting seeds; they remain
+#                stage (plan §10.5). It changes recruitment, selection and annotation together. Other ARGs in F4/F5 are not starting seeds; they remain
 #                available for annotation and evaluation.
 #
 # Needs runs/m2/fixtures from slurm/m2_prepare_fixtures.sbatch. Synthetic data
