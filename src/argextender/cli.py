@@ -9,7 +9,7 @@ import click
 
 from argextender import __version__
 from argextender.errors import ArgExtenderError
-from argextender.legacy.harness import BASELINE_VERSIONS, ENV_PREFIX_VAR, SCRIPTS, LegacyRun, run_legacy
+from argextender.legacy.harness import ALL_SCRIPTS, BASELINE_VERSIONS, ENV_PREFIX_VAR, LegacyRun, run_legacy
 
 
 @click.group()
@@ -24,7 +24,13 @@ def legacy() -> None:
 
 
 @legacy.command("run")
-@click.option("--script", type=click.Choice(sorted(SCRIPTS)), default="human_microbiome", show_default=True)
+@click.option(
+    "--script",
+    type=click.Choice(sorted(ALL_SCRIPTS)),
+    default="human_microbiome",
+    show_default=True,
+    help="Vendored baseline script, or a separately named comparator (human_microbiome_stopfix: stopping-corrected).",
+)
 @click.option(
     "--iter", "iterations", type=int, required=True, help="Legacy iter argument (-1 = unlimited; pipeline: 25)."
 )

@@ -32,10 +32,17 @@ from argextender.errors import ConfigError, InputError, IntegrityError, ToolErro
 from argextender.legacy.trace import parse_trace, write_rounds_tsv
 from argextender.tools import parse_version, require_tool, sha256_file, tool_version
 
+# Vendored, unmodified baseline scripts (legacy/SOURCE.md, legacy/checksums.sha256).
 SCRIPTS = {
     "human_microbiome": Path("human_microbiome/targetAsm.pl"),
     "original": Path("original/targetAsm.pl"),
 }
+# Separately named comparators derived from a vendored script (legacy/corrected/README.md). Never the baseline.
+COMPARATORS = {
+    "human_microbiome_stopfix": Path("corrected/targetAsm_stopfix.pl"),
+}
+COMPARATOR_CHECKSUMS = Path("corrected/checksums.sha256")
+ALL_SCRIPTS = {**SCRIPTS, **COMPARATORS}
 PATCH = Path("patches/keep_intermediates.patch")
 OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz")
 GNU_TIME = Path("/usr/bin/time")
@@ -120,9 +127,9 @@ def git_info(repo: Path = REPO_ROOT) -> dict[str, Any] | None:
     }
 
 
-def read_checksums(legacy_dir: Path) -> dict[str, str]:
+def read_checksums(legacy_dir: Path, checksum_file: Path = Path("checksums.sha256")) -> dict[str, str]:
     checksums = {}
-    for line in (legacy_dir / "checksums.sha256").read_text().splitlines():
+    for line in (legacy_dir / checksum_file).read_text().splitlines():
         if line.strip():
             digest, name = line.split(maxsplit=1)
             checksums[name.strip()] = digest
@@ -130,12 +137,13 @@ def read_checksums(legacy_dir: Path) -> dict[str, str]:
 
 
 def verify_script(legacy_dir: Path, script: str) -> Path:
-    """Return the vendored script's path after checking its SHA-256."""
-    if script not in SCRIPTS:
-        raise InputError(f"Unknown legacy script '{script}'; choose one of {sorted(SCRIPTS)}")
-    rel = SCRIPTS[script]
+    """Return the script's path (vendored baseline or comparator) after checking its SHA-256."""
+    if script not in ALL_SCRIPTS:
+        raise InputError(f"Unknown legacy script '{script}'; choose one of {sorted(ALL_SCRIPTS)}")
+    rel = ALL_SCRIPTS[script]
     path = legacy_dir / rel
-    expected = read_checksums(legacy_dir).get(rel.as_posix())
+    checksums = read_checksums(legacy_dir) if script in SCRIPTS else read_checksums(legacy_dir, COMPARATOR_CHECKSUMS)
+    expected = checksums.get(rel.as_posix())
     if expected is None or not path.exists():
         raise IntegrityError(f"Vendored script {path} or its checksum is missing")
     actual = sha256_file(path)
@@ -300,8 +308,9 @@ def run_legacy(run: LegacyRun) -> dict[str, Any]:
         "log": str(log_path),
         "script": {
             "name": run.script,
-            "vendored_path": str(run.legacy_dir / SCRIPTS[run.script]),
-            "sha256": sha256_file(run.legacy_dir / SCRIPTS[run.script]),
+            "role": "vendored baseline" if run.script in SCRIPTS else "corrected comparator (not the baseline)",
+            "vendored_path": str(run.legacy_dir / ALL_SCRIPTS[run.script]),
+            "sha256": sha256_file(run.legacy_dir / ALL_SCRIPTS[run.script]),
             "instrumented": run.instrumented,
             "patch_sha256": patch_sha,
         },

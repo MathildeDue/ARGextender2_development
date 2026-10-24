@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -32,7 +33,12 @@ RUN_COLUMNS = [
     "control",
     "scenario",
     "job",
-    "status",
+    "task",
+    "script",
+    "run_class",
+    "slurm_state",
+    "slurm_elapsed",
+    "final_outputs",
     "exit_code",
     "kma_version",
     "run_database",
@@ -78,6 +84,31 @@ def write_tsv(path: Path, rows: list[dict[str, Any]], columns: list[str] | None 
             handle.write("\t".join(fmt(row.get(c)) for c in columns) + "\n")
 
 
+def read_slurm_states(path: Path | None) -> dict[str, tuple[str, str]]:
+    """`sacct -X -n -P -o JobID,State,Elapsed` output -> {job id or array_task: (state, elapsed)}."""
+    out: dict[str, tuple[str, str]] = {}
+    if path is None:
+        return out
+    for line in path.read_text().splitlines():
+        fields = line.split("|")
+        if len(fields) >= 3:
+            out[fields[0]] = (fields[1], fields[2])
+    return out
+
+
+def slurm_task(run_dir: Path) -> str | None:
+    """`<array job>_<task>` (or the job ID) from the job_header.txt the M2 jobs write into each run directory."""
+    header = run_dir / "job_header.txt"
+    if not header.is_file():
+        return None
+    text = header.read_text()
+    if m := re.search(r"array (\d+)_(\d+)", text):
+        return f"{m.group(1)}_{m.group(2)}"
+    if m := re.search(r"^job:\s+\S+ (\d+)", text, re.M):
+        return m.group(1)
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("job_dirs", type=Path, nargs="+")
@@ -91,9 +122,11 @@ def main() -> None:
         action="store_true",
         help="score only runs that wrote a run manifest (skip running or killed runs)",
     )
+    parser.add_argument("--slurm-states", type=Path, help="sacct -X -n -P -o JobID,State,Elapsed output")
     args = parser.parse_args()
 
     clusters = read_clusters(args.clusters)
+    states = read_slurm_states(args.slurm_states)
     args.out.mkdir(parents=True, exist_ok=True)
     tables: dict[str, list[dict[str, Any]]] = {
         k: [] for k in ("runs", "instances", "contigs", "non_targets", "annotation", "iterations", "b13")
@@ -107,13 +140,22 @@ def main() -> None:
             if args.finished_only and not Path(f"{prefix}.run_manifest.json").is_file():
                 print(f"{control}/{scenario}: skipped (no run manifest: still running or killed)")
                 continue
+            task = slurm_task(work.parent)
+            state, elapsed = states.get(task or "", ("", ""))
             key = {"control": control, "scenario": scenario, "job": job_dir.name}
             s = score_run(prefix, args.fixtures / scenario, args.annotation_db, args.seed, clusters)
-            if s["exit_code"] is None:
-                status = "no final outputs (job killed: no manifest)"
-            else:
-                status = "ok" if s["exit_code"] == 0 else f"failed (exit {s['exit_code']})"
-            tables["runs"].append({**key, "status": status, **s, **s["summary"], "b13_verdict": s["b13"]["verdict"]})
+            status = s["run_class"] + (f" [Slurm {state}]" if state else "")
+            tables["runs"].append(
+                {
+                    **key,
+                    **s,
+                    **s["summary"],
+                    "task": task,
+                    "slurm_state": state,
+                    "slurm_elapsed": elapsed,
+                    "b13_verdict": s["b13"]["verdict"],
+                }
+            )
             for name in ("instances", "contigs", "non_targets", "annotation", "iterations"):
                 tables[name].extend({**key, **row} for row in s[name])
             for suffix, matches in s["b13"]["provenance"].items():

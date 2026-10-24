@@ -1,0 +1,11 @@
+--- a/targetAsm.pl
++++ b/targetAsm.pl
+@@ -280,7 +280,7 @@
+ 		}
+ 		
+ 		# update iter
+-		if(0 < $iter) {
++		if(0 < $iter && 0 < $reAsm) {
+ 			--$reAsm;
+ 		}
+ 		

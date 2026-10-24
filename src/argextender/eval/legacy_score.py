@@ -28,10 +28,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from argextender.eval.align import find_gene
+from argextender.eval.align import find_gene, revcomp
 from argextender.eval.metrics import (
     CANDIDATE_IDENTITY,
     COMPLETE_COVERAGE,
+    FLANK_CAP_BP,
     MIN_HIT_BP,
     RECOVERED_IDENTITY,
     SampleEvaluation,
@@ -227,29 +228,126 @@ def b13_verdict(provenance: dict[str, list[str]], last_iteration: str | None) ->
 # --- per-iteration trajectory (B4) -------------------------------------------------
 
 
+CONTEXT_K = 31  # k-mer length for context coverage by any scaffold
+
+
+def _kmers(seqs: list[str], k: int = CONTEXT_K) -> set[str]:
+    out: set[str] = set()
+    for s in seqs:
+        for strand in (s.upper(), revcomp(s.upper())):
+            out.update(strand[i : i + k] for i in range(len(strand) - k + 1))
+    return out
+
+
+def covered_bp(sequence: str, kmers: set[str], k: int = CONTEXT_K) -> int:
+    """Bases of `sequence` covered by an exact k-mer present in `kmers` (either strand)."""
+    covered = [False] * len(sequence)
+    s = sequence.upper()
+    for i in range(len(s) - k + 1):
+        if s[i : i + k] in kmers:
+            for j in range(i, i + k):
+                covered[j] = True
+    return sum(covered)
+
+
+def context_coverage(
+    scaffolds: dict[str, str], truth: Truth, targets: list[Instance], length: int = FLANK_CAP_BP
+) -> dict[str, tuple[int, int]]:
+    """Per target: bp of its true upstream / downstream context (first `length` bp) present in ANY scaffold.
+
+    This ignores whether the sequence is joined to the ARG: comparing it with the
+    correct flank of the ARG-carrying contig separates "flank never assembled"
+    from "flank assembled but on separate scaffolds" (B4).
+    """
+    kmers = _kmers(list(scaffolds.values()))
+    return {
+        t.id: (covered_bp(truth.context(t, "up", length), kmers), covered_bp(truth.context(t, "down", length), kmers))
+        for t in targets
+    }
+
+
+def arg_segment_links(gfa: Path, genes: list[str]) -> list[dict[str, Any]]:
+    """Segments of an assembly graph that carry a (>= 90% complete) target gene, with the links at each end.
+
+    More than one link at an end means the graph branches there, so a scaffold
+    cannot continue unambiguously from the ARG into one context.
+    """
+    if not gfa.is_file():
+        return []
+    segments: dict[str, str] = {}
+    links: list[tuple[str, str, str, str]] = []
+    for line in gfa.read_text().splitlines():
+        f = line.split("\t")
+        if f[0] == "S" and len(f) >= 3:
+            segments[f[1]] = f[2]
+        elif f[0] == "L" and len(f) >= 5:
+            links.append((f[1], f[2], f[3], f[4]))
+    out = []
+    for name, seq in sorted(segments.items()):
+        hits = [find_gene(seq, g, min_identity=CANDIDATE_IDENTITY, min_length=MIN_HIT_BP) for g in genes]
+        if not any(h is not None and h.coverage >= COMPLETE_COVERAGE for h in hits):
+            continue
+        right = {(b, bo) for a, ao, b, bo in links if a == name and ao == "+"} | {
+            (a, ao) for a, ao, b, bo in links if b == name and bo == "-"
+        }
+        left = {(b, bo) for a, ao, b, bo in links if a == name and ao == "-"} | {
+            (a, ao) for a, ao, b, bo in links if b == name and bo == "+"
+        }
+        out.append({"segment": name, "length": len(seq), "left_links": len(left), "right_links": len(right)})
+    return out
+
+
 def iteration_trajectory(
     iters_dir: Path, truth: Truth, targets: list[Instance], rounds: list[RoundRow] | None = None
 ) -> list[dict[str, Any]]:
-    """Spec metrics of each iteration's selected scaffolds (the next recruitment target), with its read counts."""
+    """Per instrumented iteration (an intermediate snapshot, never a final output):
+
+    read counts; spec metrics of the selected scaffolds (the next recruitment
+    target); the whole assembly (scaffold count, target context present in any
+    scaffold); and the branching of the ARG segment in the assembly graph.
+    Consecutive identical snapshots (a looping run) are scored once and marked.
+    """
     by_index = {r.iteration: r for r in rounds or []}
-    rows = []
+    genes = sorted({truth.gene_sequence(t) for t in targets})
+    rows: list[dict[str, Any]] = []
+    previous_key: tuple[bytes, ...] | None = None
+    previous: dict[str, Any] = {}
     snapshots = sorted(p for p in iters_dir.glob("iter_*") if p.is_dir()) if iters_dir.is_dir() else []
     for i, snap in enumerate(snapshots):
         sel = snap / SNAPSHOT_OF[".fasta"]
-        contigs = read_fasta(sel) if sel.is_file() else {}
-        ev = evaluate_contigs(contigs, truth, targets)
+        scaf = snap / "spades.scaffolds.fasta"
+        gfa = snap / "spades.assembly_graph_with_scaffolds.gfa"
+        key = tuple(p.read_bytes() if p.is_file() else b"" for p in (sel, scaf, gfa))
         r = by_index.get(i)
-        rows.append(
-            {
-                "iteration": snap.name,
-                "snapshot_complete": sel.is_file(),
-                "recruited_read_ids": r.recruited_read_ids if r else None,
-                "readcount_aln": r.readcount_aln if r else None,
-                "selected_contigs": len(contigs),
-                "selected_bp": sum(len(s) for s in contigs.values()),
-                **summary_metrics(ev),
-            }
-        )
+        base = {
+            "iteration": snap.name,
+            "kind": "intermediate snapshot",
+            "snapshot_complete": sel.is_file(),
+            "recruited_read_ids": r.recruited_read_ids if r else None,
+            "readcount_aln": r.readcount_aln if r else None,
+        }
+        if key == previous_key:
+            rows.append({**previous, **base, "same_as_previous": True})
+            continue
+        selected = read_fasta(sel) if sel.is_file() else {}
+        scaffolds = read_fasta(scaf) if scaf.is_file() else {}
+        coverage = context_coverage(scaffolds, truth, targets)
+        arg_segs = arg_segment_links(gfa, genes)
+        metrics = {
+            "selected_contigs": len(selected),
+            "selected_bp": sum(len(s) for s in selected.values()),
+            "assembly_scaffolds": len(scaffolds),
+            "assembly_bp": sum(len(s) for s in scaffolds.values()),
+            "context_in_any_scaffold_bp": sum(u + d for u, d in coverage.values()),
+            "context_possible_bp": sum(
+                len(truth.context(t, "up", FLANK_CAP_BP)) + len(truth.context(t, "down", FLANK_CAP_BP)) for t in targets
+            ),
+            "arg_segments": len(arg_segs),
+            "arg_segment_max_links": max((max(s["left_links"], s["right_links"]) for s in arg_segs), default=None),
+            **summary_metrics(evaluate_contigs(selected, truth, targets)),
+        }
+        previous_key, previous = key, metrics
+        rows.append({**metrics, **base, "same_as_previous": False})
     return rows
 
 
@@ -308,15 +406,20 @@ def score_run(
     # directory is the harness default and only the iteration snapshots exist.
     truth = load_truth(fixture_dir)
     targets = target_instances(truth, seeds, clusters)
+    # Final scores only for runs that finished and wrote all four outputs. A
+    # killed (e.g. timed-out) run has no final outputs; its snapshots are
+    # reported per iteration only and never treated as final results.
+    final_ok = bool(manifest) and manifest.get("exit_code") == 0
+    final_ok = final_ok and all(Path(f"{prefix}{s}").is_file() for s in OUTPUT_SUFFIXES)
     fasta = Path(f"{prefix}.fasta")
-    contigs = read_fasta(fasta) if fasta.is_file() else {}
+    contigs = read_fasta(fasta) if final_ok else {}
     ev = evaluate_contigs(contigs, truth, targets)
 
     run_db_path = Path(manifest["inputs"]["db"]["path"]) if manifest else None
     run_db_ids = set(read_fasta(run_db_path)) if run_db_path and run_db_path.is_file() else set()
     legacy = legacy_annotation(Path(f"{prefix}.frag.gz"))
     annotation = annotate_contigs(contigs, read_fasta(annotation_db), clusters)
-    non_targets = classify_non_targets(truth, targets, contigs, run_db_ids, legacy, annotation)
+    non_targets = classify_non_targets(truth, targets, contigs, run_db_ids, legacy, annotation) if final_ok else []
 
     work_dir = Path(manifest["work_dir"]) if manifest else Path(f"{prefix}.legacy_work")
     iters_dir = work_dir / "out.iters"
@@ -327,7 +430,7 @@ def score_run(
     last = snapshots[-1] if snapshots else None
 
     instances = []
-    for inst in targets:
+    for inst in targets if final_ok else []:
         r = ev.instances[inst.id]
         instances.append(
             {
@@ -362,10 +465,19 @@ def score_run(
         for c in ev.contigs
     ]
     resources = manifest.get("resources", {})
+    if not manifest:
+        run_class = "no final outputs (killed: no run manifest)"
+    elif manifest.get("exit_code") != 0:
+        run_class = f"failed (exit {manifest.get('exit_code')})"
+    else:
+        run_class = "completed" if final_ok else "completed without all four outputs"
     return {
         "prefix": str(prefix),
         "fixture": fixture_dir.name,
         "exit_code": manifest.get("exit_code"),
+        "run_class": run_class,
+        "final_outputs": final_ok,
+        "script": manifest.get("script", {}).get("name"),
         "run_database": str(run_db_path) if run_db_path else None,
         "annotation_database": str(annotation_db),
         "kma_version": manifest.get("tools", {}).get("kma", {}).get("version"),
@@ -377,9 +489,9 @@ def score_run(
         "wall_seconds": resources.get("wall_seconds"),
         "cpu_seconds": resources.get("cpu_seconds"),
         "peak_rss_kb": resources.get("peak_rss_kb"),
-        "final_contigs": len(contigs),
-        "final_bp": sum(len(s) for s in contigs.values()),
-        "summary": summary_metrics(ev),
+        "final_contigs": len(contigs) if final_ok else None,
+        "final_bp": sum(len(s) for s in contigs.values()) if final_ok else None,
+        "summary": summary_metrics(ev) if final_ok else dict.fromkeys(summary_metrics(ev)),
         "instances": instances,
         "contigs": contig_rows,
         "non_targets": [vars(n) for n in non_targets],

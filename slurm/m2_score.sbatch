@@ -36,7 +36,11 @@ for job in "$@"; do
     dirs+=("$RUNS/m2/$job")
 done
 
+# Slurm states of the scored jobs, so timed-out runs are labelled as such
+sacct -X -n -P -o JobID,State,Elapsed -j "$(IFS=,; echo "$*")" > "$OUT/slurm_states.txt"
+
 python slurm/m2_score.py --fixtures "$RUNS/m2/fixtures" --annotation-db "$M2_DB" \
+    --slurm-states "$OUT/slurm_states.txt" \
     --clusters "$REPO/tests/fixtures/data/panres2_filtered_subset_m2_clusters.tsv" \
     --seed "$M2_SEED" --out "$OUT" ${ARGX_SCORE_FINISHED_ONLY:+--finished-only} "${dirs[@]}"
 echo "finished:  $(date --iso-8601=seconds)"

@@ -300,10 +300,41 @@ def test_killed_run_without_manifest_is_scored_from_its_snapshots(tmp_path: Path
     db = tmp_path / "db.fasta"
     db.write_text("".join(f">{k}\n{v}\n" for k, v in DB.items()))
     s = score_run(prefix, fixture, db, ["g"], CLUSTERS)
-    assert s["exit_code"] is None and s["final_contigs"] == 0
-    assert s["summary"]["instance_recall"] == 0.0
+    assert s["exit_code"] is None and s["final_outputs"] is False
+    assert s["run_class"].startswith("no final outputs")
+    assert s["final_contigs"] is None and s["instances"] == [] and s["non_targets"] == []
+    assert all(v is None for v in s["summary"].values())  # no final scores from snapshots
     assert s["snapshots"] == 3
     assert s["b13"]["verdict"] == "undetermined"
     last = s["iterations"][-1]
     assert last["iteration"] == "iter_002" and last["selected_contigs"] == 1
+    assert {row["kind"] for row in s["iterations"]} == {"intermediate snapshot"}
     assert last["correct_flank_bp"] == 2000  # the last selection still holds the perfect contig
+
+
+def test_context_in_any_scaffold_separates_unassembled_from_disconnected_flanks(tmp_path: Path) -> None:
+    """B4: flank sequence assembled on separate scaffolds counts as present, but not as correct flank."""
+    from argextender.eval.legacy_score import context_coverage
+    from argextender.eval.truth import load_truth
+
+    truth = load_truth(two_context_fixture(tmp_path))
+    targets = [i for i in truth.instances if i.gene_id == "g"]
+    split = {"arg": GENE, "left": UP_A[1000:], "right": (OTHER + DOWN_A)[:1000]}  # broken at the ARG
+    cov = context_coverage(split, truth, targets)
+    assert cov["chrA:g"] == (1000, 1000)
+    assert cov["chrB:g"] == (0, 0)
+    s = score(tmp_path / "run", split)
+    assert instance(s, "chrA:g")["correct_up_bp"] == 0  # the ARG contig itself has no flank
+
+
+def test_arg_segment_links_count_branching_at_each_end(tmp_path: Path) -> None:
+    from argextender.eval.legacy_score import arg_segment_links
+
+    gfa = tmp_path / "g.gfa"
+    gfa.write_text(
+        f"S\targ\t{GENE}\nS\ta1\tACGT\nS\ta2\tACGT\nS\tb1\tACGT\nS\tb2\tACGT\n"
+        "L\ta1\t+\targ\t+\t87M\nL\ta2\t+\targ\t+\t87M\n"  # two contexts upstream
+        "L\targ\t+\tb1\t+\t87M\nL\tb2\t-\targ\t-\t87M\n"  # two contexts downstream (one written reversed)
+    )
+    (seg,) = arg_segment_links(gfa, [GENE])
+    assert (seg["segment"], seg["left_links"], seg["right_links"]) == ("arg", 2, 2)

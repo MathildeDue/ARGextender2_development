@@ -18,3 +18,6 @@ Copied on 2026-10-21 from the repository heads `fcb575fba5e9e39ff0e6fcb378992e65
 ```
 perl prerequisites/ARGextender/targetAsm.pl 25 {threads} {out_prefix} prerequisites/db_panres/panres_genes.fa R1.dedup.fastq R2.dedup.fastq singleton.dedup.fastq
 ```
+
+**Not vendored:** `corrected/targetAsm_stopfix.pl` is a separately named comparator derived from `human_microbiome/targetAsm.pl` by the one-line stopping correction in `patches/stop_rule_fix.patch` (see `corrected/README.md`). It has its own checksum file (`corrected/checksums.sha256`) and is never used as the baseline.
+
