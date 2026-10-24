@@ -82,3 +82,25 @@ Fixtures: all 13 scenarios generated and verified against the committed checksum
 
 Consequences: the four timed-out-run classes have no legacy outputs and are never scored as experiments (their snapshots are reported per iteration, labelled intermediate). A one-line stopping-corrected comparator (`legacy/corrected/`) is validated against the pilot runs by `slurm/m2_stopfix.sbatch` + `slurm/m2_stopfix_analysis.sbatch` (prepared, not yet submitted). The full M2 arrays stay on hold until that validation has been reviewed. Overview: `docs/PROJECT_STATUS.md`.
 
+
+## Stopping-corrected comparator validation (2026-10-24, jobs 180690 + 180691)
+
+The corrected comparator (`legacy/corrected/targetAsm_stopfix.pl`) on F2–F5 × three arms: s1 (KMA 1.4.9, 27-gene DB), s5 (KMA 1.6.18, 27-gene DB), s2 (KMA 1.4.9, `pan_27` only); SPAdes 3.15.5, iter = 25, threads = 1, instrumented. Compared iteration by iteration with the pilot runs (179902, 179903) and scored. Results: `runs/m2/stopfix_180690/{comparison,scores}/`.
+
+**Acceptance: 12/12 pairs pass.** All 12 runs completed with the four outputs (13–155 s, 43–49 MB peak); every manifest names `human_microbiome_stopfix` ("corrected comparator") and the expected KMA version.
+
+| Case | Pairs | Result |
+|---|---|---|
+| Original terminated (F5 × s1, s2, s5; F3, F4 × s5) | 5 | All 26 snapshots, the four final outputs and the iteration count (25) **identical** to the original |
+| Original looped (F2 × s1, s2, s5; F3, F4 × s1, s2) | 7 | Stops at the predicted plateau (F2 after 3 loop iterations, F3/F4 after 2); every snapshot **identical** to the original's first 4 / 3 iterations |
+
+**Scores of the corrected runs** (final selected scaffolds vs truth; the historical timed-out runs have no final scores):
+
+| Scenario | Correct ARG flank (up / down) | Flank precision, incorrect joins | ARG recovery | Context recovery | Notes |
+|---|---|---|---|---|---|
+| F2 IS-flanked plasmid (all arms) | 900 / 300 bp | 1.0, 0 | recovered | 1 of 1 | extension ends exactly at the IS copies on both sides (repeat barrier) |
+| F3 two contexts (all arms) | 0 / 3 bp | 1.0, 0 | 1 of 2 occurrences (bare gene, tie credited once) | 0 of 2 | with KMA 1.6.18 the assembly holds **all 20 kb** of both 5 kb contexts, on 4 separate scaffolds |
+| F4 near-identical alleles (all arms) | 0 / 0 bp | –, 0 | `pan_27` yes, `pan_81` no | 0 of 2 | as F3: 20 kb of context assembled with KMA 1.6.18, not joined to the ARG |
+| F5 adjacent ARG (all arms) | 6.1 kb / 6.0–7.2 kb | 1.0, 0 | recovered | 1 of 1 | `pan_2` assembled in all arms; not annotated by the legacy `.frag` in s2 (absent from the run database); the independent annotation finds it |
+
+**F3/F4 mechanism (B4):** in every iteration the ARG's segment in the SPAdes graph has **two links at each end** (the two contexts, or the two alleles' contexts), so no scaffold continues from the ARG into either context. The legacy scaffold selection then keeps the bare ARG (KMA 1.4.9: recruitment repeats itself, plateau after 2 iterations) or the ARG plus the four flank scaffolds that overlap it by ~87 bp (KMA 1.6.18: recruitment keeps growing for all 25 iterations, but the flanks stay disconnected). Final-output scoring therefore credits no flank, correctly. KMA 1.4.9 with the corrected script and KMA 1.6.18 give the same final ARG-flank result on F2–F5; KMA 1.6.18 only changes how much disconnected context is recruited and assembled.
