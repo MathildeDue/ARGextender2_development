@@ -320,3 +320,17 @@ def test_compare_runs_reports_the_first_difference(tmp_path: Path) -> None:
     c = compare_runs(a, b)
     assert (c.identical_prefix, c.first_difference, c.final_outputs_identical) == (1, 1, True)
     assert not c.b_is_prefix_of_a
+
+
+def test_stopfix_verdict_rules() -> None:
+    from argextender.legacy.compare import RunComparison, stopfix_verdict
+
+    same = RunComparison(26, 26, 26, None, True)
+    assert stopfix_verdict(same, True, 25, None, True, 25)[0]
+    assert not stopfix_verdict(RunComparison(26, 26, 10, 10, False), True, 25, None, True, 25)[0]
+    looped = RunComparison(930, 4, 4, None, None)  # historical killed after 930 snapshots; corrected stopped
+    ok, why = stopfix_verdict(looped, False, None, 3, True, 3)
+    assert ok and "plateau" in why
+    assert not stopfix_verdict(looped, False, None, 2, True, 3)[0]  # wrong stopping iteration
+    assert not stopfix_verdict(RunComparison(930, 4, 2, 2, None), False, None, 3, True, 3)[0]  # diverged early
+    assert not stopfix_verdict(looped, False, None, 3, False, None)[0]

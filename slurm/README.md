@@ -11,6 +11,8 @@ Batch jobs for reproducible KMA, SPAdes, Perl-baseline and benchmark runs. Requi
 | `m2_baseline.sbatch` | M2 controls 1 and 2 (KMA 1.4.9) |
 | `m2_kma_control.sbatch` | M2 control 5 (KMA 1.6.18) |
 | `m2_score.sbatch`, `m2_score.py` | M2 scoring against the fixtures' truth (evaluation spec §11) |
+| `m2_stopfix.sbatch` | validation of the stopping-corrected comparator on F2–F5 (KMA 1.4.9 / 1.6.18) |
+| `m2_stopfix_analysis.sbatch`, `m2_stopfix_compare.py` | corrected vs historical runs, iteration by iteration, plus scoring |
 | `m2_empty_singletons.sbatch` | M2 targeted check: empty singletons FASTQ with KMA 1.4.9 vs 1.6.18 |
 
 Submit from the repository root, after committing and after approval: `mkdir -p runs/slurm && sbatch slurm/<job>.sbatch`.

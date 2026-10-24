@@ -68,3 +68,17 @@ See the summary in the final section of this report.
 4. **minimap2 parameters** (spec §7: `-x asm5 -N 50 -p 0.8 --secondary=yes -c --cs=long`) and when to add minimap2 to `argextender-dev` (proposal: when the first reference-based dataset is prepared, with the agreement check on the fixtures).
 
 **Work that depends on the HPC (x86-64):** Perl baseline runs and scoring on the fixtures; KMA 1.4.9 vs 1.6.18 control incl. F4/F5; legacy bug confirmations; proposals for R and the safety limits; `-ef` timing; the M1 integration tests; the SPAdes 3.15.5 vs 4.3.0 comparison proposal.
+
+## M2 pilot (2026-10-23) and stopping correction (2026-10-24)
+
+Fixtures: all 13 scenarios generated and verified against the committed checksums (job 179681; 104 files). Pilot: F2, F3, F4, F5 × control 1 (27-gene fixture DB, KMA 1.4.9), control 2 (`pan_27` only, KMA 1.4.9) and control 5 (27-gene DB, KMA 1.6.18), plus the empty-singletons check (jobs 179902, 179903, 179904). Vendored script, iter = 25, threads = 1, instrumented, 1 CPU / 4 GB / 1 h per task.
+
+| Run | Result |
+|---|---|
+| F5 × c1, c2, c5 | Completed (26 iterations, ~105 s, ~44 MB). One 12.9–14.1 kb contig; correct flank 6.1 kb up / 6.0–7.2 kb down (10 kb capped); flank precision 1.0; ARG recovered; B13 consistent. `pan_2` assembled in all three; in c2 not annotated by the legacy `.frag` because it was absent from the run's database (the independent annotation finds it) |
+| F3 × c5, F4 × c5 | Completed (26 iterations, ~117 s, ~49 MB). 5 contigs, ~25 kb, but correct ARG flank 3 bp (F3) / 0 bp (F4): the flanks were assembled on scaffolds not joined to the ARG |
+| F2 × c1, c2, c5; F3 × c1, c2; F4 × c1, c2 | **TIMEOUT** at 1 h, no final outputs: the legacy stop-rule bug (01 §15). 916–1,052 identical iterations each; directories kept read-only with all snapshots |
+| Empty singletons | KMA 1.4.9 fails on the empty FASTQ; KMA 1.6.18 accepts it (same 210 recruited reads) and the Perl script completes with it |
+
+Consequences: the four timed-out-run classes have no legacy outputs and are never scored as experiments (their snapshots are reported per iteration, labelled intermediate). A one-line stopping-corrected comparator (`legacy/corrected/`) is validated against the pilot runs by `slurm/m2_stopfix.sbatch` + `slurm/m2_stopfix_analysis.sbatch` (prepared, not yet submitted). The full M2 arrays stay on hold until that validation has been reviewed. Overview: `docs/PROJECT_STATUS.md`.
+

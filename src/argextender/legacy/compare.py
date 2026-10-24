@@ -79,3 +79,48 @@ def compare_runs(prefix_a: Path, prefix_b: Path, complete_only: bool = True) -> 
     if all(f.is_file() for f in files_a + files_b):
         finals = all(comparable_content(x) == comparable_content(y) for x, y in zip(files_a, files_b, strict=True))
     return RunComparison(len(sa), len(sb), prefix, first, finals)
+
+
+def stopfix_verdict(
+    comparison: RunComparison,
+    historical_completed: bool,
+    historical_reported: int | None,
+    historical_stall: int | None,
+    corrected_completed: bool,
+    corrected_reported: int | None,
+) -> tuple[bool, str]:
+    """Acceptance of a stopping-corrected run against the historical (vendored-script) run on the same inputs.
+
+    - Historical run completed (it never stalled within the limit): the
+      correction must not change execution, so all snapshots, the final
+      outputs and the reported iteration count are identical.
+    - Historical run killed (it looped after stalling at loop iteration
+      `historical_stall`): the corrected run stops there, reporting
+      `historical_stall` loop iterations (1 + that many snapshots), and every
+      one of its snapshots equals the historical run's.
+    """
+    if not corrected_completed:
+        return False, "corrected run did not complete"
+    if historical_completed:
+        same = (
+            comparison.identical_prefix == comparison.snapshots_a == comparison.snapshots_b
+            and comparison.final_outputs_identical is True
+            and corrected_reported == historical_reported
+        )
+        return same, "identical to the historical run" if same else (
+            f"differs from the completed historical run (first difference at iteration {comparison.first_difference}, "
+            f"final outputs identical: {comparison.final_outputs_identical})"
+        )
+    if historical_stall is None:
+        return False, "historical run neither completed nor stalled"
+    stops = corrected_reported == historical_stall and comparison.snapshots_b == historical_stall + 1
+    if stops and comparison.b_is_prefix_of_a:
+        return (
+            True,
+            f"stops at the plateau (loop iteration {historical_stall}); identical to the historical run until then",
+        )
+    return False, (
+        f"expected to stop at loop iteration {historical_stall} with an identical prefix; "
+        f"reported {corrected_reported}, {comparison.snapshots_b} snapshots, "
+        f"identical prefix {comparison.identical_prefix}"
+    )

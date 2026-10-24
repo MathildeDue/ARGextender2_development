@@ -2,14 +2,14 @@
 
 ARGextender recovers the genomic context of antimicrobial resistance genes (ARGs) in short-read metagenomes by alternating KMA read recruitment and targeted assembly. ARGextender 2.0 is a Python redesign inside [ARGprofiler](https://github.com/genomicepidemiology/ARGprofiler) that compares assembly schedules (after every round, every N rounds, or only at the end) against the original Perl implementation as a baseline.
 
-Status: **M1 and M2 in progress on the HPC** (M1 integration and M2 baseline runs prepared as Slurm jobs). No new algorithm is implemented yet. The plan is in [`docs/planning/02_development_plan.md`](docs/planning/02_development_plan.md); the evidence record is [`docs/planning/01_initial_investigation.md`](docs/planning/01_initial_investigation.md).
+Status: **M1 complete; M2 in progress** (overview: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)). No new algorithm is implemented yet. The plan is in [`docs/planning/02_development_plan.md`](docs/planning/02_development_plan.md); the evidence record is [`docs/planning/01_initial_investigation.md`](docs/planning/01_initial_investigation.md).
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `src/argextender/` | Python package (`argextender` command) |
-| `legacy/` | Unmodified vendored Perl baseline, its licence, provenance and checksums, and the run-time instrumentation patch |
+| `legacy/` | Unmodified vendored Perl baseline, its licence, provenance and checksums, and the run-time instrumentation patch; `legacy/corrected/` holds the separately named stopping-corrected comparator |
 | `envs/` | The two pinned environment definitions and lock files |
 | `slurm/` | Batch jobs for the legacy baseline, M1 integration and M2 runs |
 | `tests/` | Unit and integration tests; `tests/fixtures/` holds the synthetic fixture generator and committed fixture #1 |

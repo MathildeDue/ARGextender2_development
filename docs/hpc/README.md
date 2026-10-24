@@ -70,6 +70,8 @@ All scripts source `slurm/config.sh` (paths, environments, scenario list, `TMPDI
 | `m2_baseline.sbatch` | array 0–25: 13 scenarios × controls 1 (the 27-gene fixture database, not full PanRes) and 2 (`pan_27` only: oracle seed approximation, plan §10.5), KMA 1.4.9, instrumented, iter = 25 | per task 1 CPU, 4 GB, 1 h |
 | `m2_kma_control.sbatch` | array 0–12: control 5, the same runs with KMA 1.6.18 | per task 1 CPU, 4 GB, 1 h |
 | `m2_score.sbatch` | score M2 runs (final selected scaffolds vs truth; independent annotation against the 27-gene database for all controls; B13 provenance; per-iteration trajectory), evaluation spec §11 | 1 CPU, 4 GB, 1 h |
+| `m2_stopfix.sbatch` | array 0–11: the stopping-corrected comparator on F2–F5 × (KMA 1.4.9 + 27-gene DB, KMA 1.6.18 + 27-gene DB, KMA 1.4.9 + `pan_27` only) | per task 1 CPU, 4 GB, 30 min |
+| `m2_stopfix_analysis.sbatch` | compare each corrected run with the pilot run on the same inputs (iteration by iteration) and score all runs | 1 CPU, 4 GB, 1 h |
 | `m2_empty_singletons.sbatch` | targeted check, separate from the strategy comparison: does KMA 1.6.18 accept an empty singletons FASTQ (KMA alone, both versions; Perl script with 1.6.18) | 1 CPU, 4 GB, 1 h |
 
 Every legacy run uses `threads = 1` (results comparable and deterministic; the pipeline uses 20). M1 (job 179676) measured ~100 s wall, ~67 s CPU and ~44 MB peak RSS per iter = 25 run on fixture #1 (job peak 265 MB); M2 starts at 1 CPU, 4 GB, 1 h per task and is lowered after representative scenarios are measured.
