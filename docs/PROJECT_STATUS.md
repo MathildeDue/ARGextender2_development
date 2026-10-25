@@ -12,9 +12,10 @@ ARGextender recovers the genomic context (flanks) of antimicrobial-resistance ge
 |---|---|
 | M1 Foundation + legacy harness | **Complete** (2026-10-23, job 179679: 96 tests, all acceptance criteria) |
 | V1 KMA with read and short-segment templates | **Complete** (qualified GO / GO) |
-| M2 Fixtures, evaluation, baseline characterisation | **Partly complete, rest deferred**: fixtures, truth, evaluation spec v3, scoring, pilot and the **stopping-corrected comparator validation** (12/12) done; full arrays deferred while M3 runs |
-| M3 Python core (`compat`) | **All acceptance criteria met** (2026-10-25, `reports/M3_report.md`; formal completion pending approval): identical to the corrected comparator on all 14 synthetic scenarios; resume verified |
-| M-sg, M4, M5, M6 | Not started |
+| M2 Fixtures, evaluation, baseline characterisation | **Partly complete, rest deferred**: fixtures, truth, evaluation spec v3, scoring, pilot and the **stopping-corrected comparator validation** (12/12) done; full arrays deferred |
+| M3 Python core (`compat`) | **Complete** (2026-10-25, `reports/M3_report.md`): identical to the corrected comparator on all 14 synthetic scenarios; real-tool resume verified; complete-PanRes annotation changes only `.frag` files |
+| M-sg Strain-graph targets | **Planning** (`planning/06_Msg_plan.md`); parser and unit tests in progress |
+| M4, M5, M6 | Not started |
 
 ## Controls used in M2 (synthetic fixtures)
 
@@ -39,11 +40,11 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 
 ## Ongoing
 
-- **M3**: the Python `compat` workflow (schedule A with legacy scaffold targets) runs end to end (`argextender run`): input validation, KMA recruitment with internal mate IDs and mate rescue, explicit rounds and the corrected stop rule, SPAdes 3.15.5, legacy scaffold selection, the four outputs, manifest and logs. Unit-tested with real KMA output and stand-in tools; **real-tool parity on F1, fixture #1 and F2–F5: identical to the corrected comparator in every round and in the four outputs** (jobs 180826, 180829), including F2's plateau stop, the split-ARG cases F3/F4, and byte-identical FASTQ inputs to SPAdes. Three intentional improvements over the Perl script are approved (plan D47). Since then: `arg_hits.tsv`, seeds from `mapstat.filtered` + PanRes (D2) with the D34 final annotation, `validate-inputs` / `resume` commands, and checkpoint/resume (a resumed run gives the same outputs; tested with stand-in tools). Not yet: safety limits (M4), parity on the remaining scenarios and the real-tool resume check (prepared: `m3_parity.sbatch` tasks 6–14).
+- **M-sg** (planning): using SPAdes' `strain_graph.gfa` to find ARG-associated segments and their directly linked neighbours as the next recruitment targets, compared with the scaffold-only rule under schedule A with the same KMA, SPAdes and rounds. Graph parser and unit tests on existing synthetic snapshots; integration experiment prepared for review.
 - Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
 ## Next three actions
 
-1. Approve M3 completion (`reports/M3_report.md`).
+1. M-sg: review the plan and the proposed synthetic integration experiment (`planning/06_Msg_plan.md`).
 2. Before CAMI: validate and adopt an indel-aware aligner for `arg_hits.tsv` and evaluation (`planning/05_minimap2_validation.md`).
-3. Later: the full M2 arrays and full-PanRes control, then M-sg.
+3. Later: the full M2 arrays and the full-PanRes control.

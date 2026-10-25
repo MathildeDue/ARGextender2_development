@@ -1,6 +1,6 @@
 # M3 implementation plan: Python core, `compat` profile
 
-2026-10-24, updated 2026-10-25 · Status: **active** (approved 2026-10-25; parity reference = stopping-corrected comparator with KMA 1.6.18 and SPAdes 3.15.5, P7 decided) · Plan references: `02_development_plan.md` §6, §11, §12 (M3), D2–D45, P7
+2026-10-24, updated 2026-10-25 · Status: **complete** (2026-10-25, `docs/reports/M3_report.md`); formerly active (approved 2026-10-25; parity reference = stopping-corrected comparator with KMA 1.6.18 and SPAdes 3.15.5, P7 decided) · Plan references: `02_development_plan.md` §6, §11, §12 (M3), D2–D45, P7
 
 M3 builds the Python workflow that reproduces the legacy algorithm as **schedule A with legacy targets** (`compat`), on the architecture that schedules B and C (M4) and strain-graph targets (M-sg) will plug into. It ends when `compat` matches the stopping-corrected Perl comparator on the synthetic fixtures.
 
