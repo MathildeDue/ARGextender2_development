@@ -78,3 +78,15 @@ Python `compat` vs the job-180690 comparator runs (s5: KMA 1.6.18, 27-gene DB), 
 
 **SPAdes inputs** (`slurm/m3_spades_inputs.py`, now also the last step of `slurm/m3_parity.sbatch`): the FASTQ files the Perl runs passed to SPAdes, rebuilt with the script's own `extractFastqById` (copied verbatim from the comparator at run time) from each round's recorded read list, are **byte-identical** to Python's `pool_1.fq` / `pool_2.fq` / `pool_s.fq` in every round of all six parity runs (F1, fixture #1, F2–F5; 4–26 rounds; up to 2,539 pairs per round). A unit test runs the same Perl sub against Python's pairing for `/1 /2`, Illumina and SRA names.
 
+### Remaining functionality (2026-10-25, second increment)
+
+| Component | Status | Where / tests |
+|---|---|---|
+| `arg_hits.tsv` (plan §9) | **Done**: one row per (final contig, seed) hit with identity, seed coverage, gene and contig coordinates, strand, 5'/3' truncation, upstream/downstream flank, class (`complete`, `partial-truncated`, `partial-internal`, `low-identity`; 0.90/0.90), best hit per contig. Local gapless hits (k-mer seeded best diagonal trimmed to its seeded stretch), reported down to 80% identity over 100 bp | `arg_hits.py`; `tests/test_m3_features.py` |
+| Seeds from `mapstat.filtered` + PanRes (D2) | **Done**: data rows of ARGprofiler's filtered mapstat (format of `mapstatFilters.R`), matched to PanRes by full header or first token; any missing ID stops the run; nothing detected → four empty outputs without running KMA/SPAdes (as the pipeline). Seeds are the round-0 targets and the selection database | `targets.py`, `orchestrator.py` |
+| Final annotation (D34) | **Done**: with an annotation database (default: PanRes with `mapstat.filtered`), the final contigs are mapped against it with the legacy selection flags for `.frag(_raw).gz`; with `--targets` (parity) the selection run's files are kept, as in Perl | `orchestrator.py` |
+| CLI | **Done**: `run` (`--targets` or `--mapstat-filtered` + `--panres`, `--annotation-db`), `resume --work-dir`, `validate-inputs` (reads, pairing, seeds, tool versions; JSON summary) | `cli.py` |
+| Checkpoint / resume | **Done**: `checkpoint.json` written atomically after setup and every completed round: config, tool versions and SHA-256, input and internal-read checksums, source commit, per-round counters, file checksums and provenance, stop state, sessions. `resume` refuses changed config, tools, inputs, internal reads, round files or code (override `--allow-code-change`), discards an interrupted round, rebuilds history and counters, continues. Tested: a run killed in round 2 and resumed gives the same outputs, `arg_hits.tsv`, read history and `rounds.tsv` as an uninterrupted run | `orchestrator.py`; `tests/test_m3_features.py` |
+
+Prepared, not submitted: `slurm/m3_parity.sbatch` tasks 6–13 (F1e errors, F1n Illumina / SRA names, F6 paralogs/homologs, F7 decoys, F8 coverage 5/15/50×; comparator + Python) and task 14 (real-tool resume check on F1: SIGKILL after 45 s, resume, compare with an uninterrupted run; `slurm/m3_resume_compare.py`).
+

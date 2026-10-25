@@ -11,14 +11,25 @@
 #   3  F3_two_contexts                             Python only; reused from 180690
 #   4  F4_near_identical_alleles                   Python only; reused from 180690
 #   5  F5_ambiguous_overlapping_hits               Python only; reused from 180690
+#   6  F1e_errors (0.5% substitution errors)       comparator + Python
+#   7  F1n_illumina_names (mate-name variant)       comparator + Python
+#   8  F1n_sra_names (mates share their name)       comparator + Python
+#   9  F6_homologs_and_paralogs                     comparator + Python
+#  10  F7_decoy                                     comparator + Python
+#  11  F8_coverage_5x                               comparator + Python
+#  12  F8_coverage_15x                              comparator + Python
+#  13  F8_coverage_50x                              comparator + Python
+#  14  F1 resume check (Python only): an uninterrupted run, and a run killed (SIGKILL) after
+#      ARGX_KILL_AFTER seconds (default 45) and resumed; their outputs must be identical
 #
 # Synthetic data only. Submit from the repository root (after approval):
 #   mkdir -p runs/slurm && sbatch --array=0-1 slurm/m3_parity.sbatch     # F1 and fixture #1 first
 #   sbatch --array=2-5 slurm/m3_parity.sbatch                           # then F2-F5
+#   sbatch --array=6-14 slurm/m3_parity.sbatch                          # remaining scenarios + resume
 #
 #SBATCH --job-name=argx_m3_parity
 #SBATCH --partition=standard
-#SBATCH --array=0-5
+#SBATCH --array=0-14
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --time=00:30:00
@@ -39,15 +50,35 @@ case $TASK in
         NAMES=(F2_is_flanked_plasmid F3_two_contexts F4_near_identical_alleles F5_ambiguous_overlapping_hits)
         NAME=${NAMES[$((TASK - 2))]}; READS=$FIXTURES/$NAME; DB=$M2_DB
         PERL_PREFIX=$RUNS/m2/$STOPFIX_JOB/s5_stopfix_kma1.6.18_whole_db/$NAME/$NAME ;;
+    6|7|8|9|10|11|12|13)
+        NAMES=(F1e_errors F1n_illumina_names F1n_sra_names F6_homologs_and_paralogs F7_decoy
+               F8_coverage_5x F8_coverage_15x F8_coverage_50x)
+        NAME=${NAMES[$((TASK - 6))]}; READS=$FIXTURES/$NAME; DB=$M2_DB; PERL_PREFIX= ;;
+    14) NAME=F1_resume; READS=$FIXTURES/F1_single_context; DB=$M2_DB; PERL_PREFIX= ;;
     *) echo "error: task $TASK out of range" >&2; exit 2 ;;
 esac
-[[ $TASK -le 1 || -f $FIXTURES/VERIFIED ]] || { echo "error: M2 fixtures missing" >&2; exit 2; }
+[[ $TASK -eq 1 || -f $FIXTURES/VERIFIED ]] || { echo "error: M2 fixtures missing" >&2; exit 2; }
 
 OUT=$RUNS/m3/$JOB_ID/$NAME
 mkdir -p "$OUT"
 use_job_tmp "$OUT"
 job_header | tee "$OUT/job_header.txt"
 READ_ARGS=(--reads-1 "$READS/reads_1.fastq" --reads-2 "$READS/reads_2.fastq" --singletons "$READS/reads_singleton.fastq")
+PY_ARGS=(--profile compat --schedule A --stop-rule legacy-corrected --max-rounds "$LEGACY_ITER" --threads 1
+         --targets "$DB" "${READ_ARGS[@]}" --tool-prefix "$DEV_ENV" --expect-kma 1.6.18 --expect-spades 3.15.5)
+
+if [[ $TASK -eq 14 ]]; then
+    echo "== resume check: uninterrupted Python run"
+    argextender run "${PY_ARGS[@]}" --out-prefix "$OUT/whole/F1"
+    echo "== resume check: killed after ${ARGX_KILL_AFTER:-45} s, then resumed"
+    rc=0
+    timeout -s KILL "${ARGX_KILL_AFTER:-45}" argextender run "${PY_ARGS[@]}" --out-prefix "$OUT/resumed/F1" || rc=$?
+    echo "first session exit code: $rc (137 = killed)"
+    argextender resume --work-dir "$OUT/resumed/F1.argx_work"
+    python slurm/m3_resume_compare.py --whole "$OUT/whole/F1" --resumed "$OUT/resumed/F1" --first-exit "$rc"
+    echo "finished:  $(date --iso-8601=seconds)"
+    exit 0
+fi
 
 if [[ -z $PERL_PREFIX ]]; then
     echo "== corrected Perl comparator, KMA 1.6.18"
@@ -59,9 +90,7 @@ fi
 [[ -f $PERL_PREFIX.run_manifest.json ]] || { echo "error: no comparator run at $PERL_PREFIX" >&2; exit 2; }
 
 echo "== Python compat, KMA 1.6.18"
-argextender run --profile compat --schedule A --stop-rule legacy-corrected --max-rounds "$LEGACY_ITER" \
-    --threads 1 --targets "$DB" "${READ_ARGS[@]}" --tool-prefix "$DEV_ENV" \
-    --expect-kma 1.6.18 --expect-spades 3.15.5 --out-prefix "$OUT/python/$NAME"
+argextender run "${PY_ARGS[@]}" --out-prefix "$OUT/python/$NAME"
 
 echo "== parity"
 status=0

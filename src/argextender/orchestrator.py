@@ -2,21 +2,32 @@
 
 One round = KMA recruitment of all input reads against the current targets,
 mate rescue, SPAdes assembly of the round's reads, and selection of the
-scaffolds with a hit to the selection database (the initial targets, as in
-targetAsm.pl). Under schedule A the pool is reset after every assembly.
+scaffolds with a hit to the selection database (the run's initial targets, as
+in targetAsm.pl). Under schedule A the pool is reset after every assembly.
 Rounds are counted explicitly; stopping follows `argextender.stop`.
 
-Intentional improvements over targetAsm.pl (approved, plan D47; M3 plan §1): mates are paired by
-record position after input validation instead of by name (identical on
-consistently named inputs); an empty singletons file is accepted; the loop
-stops correctly after a plateau (the stopping-corrected comparator's rule);
-the four final outputs always come from one assembly (the last round with an
-assembly and a selection run, D17) and the round they come from is recorded.
+Initial targets are either a FASTA (`targets`; parity with targetAsm.pl) or
+the references detected upstream (`mapstat_filtered` + `panres`, D2). With an
+annotation database (default: PanRes when seeds are detected references), the
+final contigs are mapped against it for `.frag(_raw).gz` (D34).
+
+Intentional improvements over targetAsm.pl (approved, plan D47; M3 plan §1):
+mates are paired by record position after input validation; an empty
+singletons file is accepted; the four final outputs come from one round (the
+last with an assembly and a selection run, D17), recorded in the manifest.
+
+Checkpoints: after every completed round `checkpoint.json` records the
+config, tool versions and checksums, input and internal-read checksums, the
+source commit, each completed round (counters, provenance, file checksums)
+and the stop state. `resume` refuses to continue if any of these differ,
+discards a round that was interrupted, and continues from the last completed
+round, so a resumed run gives the same outputs as an uninterrupted one.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import json
 import os
 import platform
@@ -24,11 +35,12 @@ import resource
 import shutil
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from argextender import __version__
+from argextender.arg_hits import find_arg_hits, write_arg_hits
 from argextender.assemble.spades import Assembly, LegacySpades
 from argextender.config import RunConfig
 from argextender.errors import ConfigError, InputError
@@ -38,9 +50,11 @@ from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
 from argextender.runio import EventLog, HistoryEntry, RoundRow, fasta_stats, write_history, write_rounds
 from argextender.stop import StopState
+from argextender.targets import detected_references, read_fasta_records, select_seeds, write_seeds
 from argextender.tools import parse_version, require_tool, sha256_file, tool_version
 
-MANIFEST_SCHEMA = 1
+MANIFEST_SCHEMA = 2
+CHECKPOINT_SCHEMA = 1
 OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz")
 TOOLS = ("kma", "spades.py")
 
@@ -64,21 +78,23 @@ def file_record(path: Path) -> dict[str, Any]:
     return {"path": str(path), "bytes": path.stat().st_size, "sha256": sha256_file(path)}
 
 
-@dataclass
-class RoundResult:
-    directory: Path
-    assembly: Assembly | None
-    selection: Selection
+def input_files(cfg: RunConfig) -> dict[str, Path]:
+    files = {"reads_1": cfg.reads_1, "reads_2": cfg.reads_2}
+    for key in ("singletons", "targets", "mapstat_filtered", "panres", "annotation_db"):
+        value = getattr(cfg, key)
+        if value is not None:
+            files[key] = value
+    return files
 
-    @property
-    def valid(self) -> bool:
-        """An assembly with a graph and a selection run: the four outputs can come from this round."""
-        return (
-            self.assembly is not None
-            and self.assembly.graph.is_file()
-            and self.assembly.graph.stat().st_size > 0
-            and self.selection.frag is not None
-        )
+
+def round_dir(work: Path, rnd: int) -> Path:
+    return work / f"round_{rnd:03d}"
+
+
+def round_valid(rd: Path) -> bool:
+    """An assembly with a graph and a selection run: the four outputs can come from this round."""
+    graph = rd / "spades" / "assembly_graph_with_scaffolds.gfa"
+    return graph.is_file() and graph.stat().st_size > 0 and (rd / "select.kma.frag.gz").is_file()
 
 
 class Workflow:
@@ -93,27 +109,136 @@ class Workflow:
         self.tools: dict[str, dict[str, Any]] = {}
         self.history: dict[tuple[int, str], HistoryEntry] = {}
         self.rows: list[RoundRow] = []
+        self.checkpoint: dict[str, Any] = {}
+        self.sessions: list[dict[str, Any]] = []
+
+    # --- entry points -------------------------------------------------------------
 
     def run(self, argv: list[str] | None = None) -> dict[str, Any]:
+        """A new run in a fresh work directory."""
         cfg = self.config
-        started = dt.datetime.now(dt.UTC)
         t0 = time.perf_counter()
         self.tools = resolve_tools(cfg.tool_prefix, cfg.expected_versions)
-        inputs = [cfg.reads_1, cfg.reads_2, *([cfg.singletons] if cfg.singletons else []), cfg.targets]
-        for path in inputs:
+        files = input_files(cfg)
+        for path in files.values():
             if not path.is_file():
                 raise InputError(f"Input file not found: {path}")
+        reads = load_reads(cfg.reads_1, cfg.reads_2, cfg.singletons)
+        seeds = self.resolve_seeds()
         if self.work.exists():
-            raise InputError(f"Work directory {self.work} already exists; choose a new output prefix")
+            raise InputError(f"Work directory {self.work} already exists; choose a new output prefix or resume")
         self.work.mkdir(parents=True)
         cfg.out_prefix.parent.mkdir(parents=True, exist_ok=True)
-        log = self.work / "tools.log"
         events = EventLog(self.work / "events.jsonl")
-        events("start", config=cfg.model_dump(mode="json"), argv=argv)
-
-        reads = load_reads(cfg.reads_1, cfg.reads_2, cfg.singletons)
-        events("inputs_validated", pairs=len(reads.r1), singletons=len(reads.singletons))
+        self.begin_session(argv, events, resumed=False)
+        events("inputs_validated", pairs=len(reads.r1), singletons=len(reads.singletons), seeds=len(seeds))
         internal = write_internal_copies(reads, self.work / "reads")
+        write_seeds(seeds, self.work / "seeds.fasta")
+        self.checkpoint = {
+            "schema": CHECKPOINT_SCHEMA,
+            "config": cfg.model_dump(mode="json"),
+            "argextender_version": __version__,
+            "source": git_info(),
+            "tools": {n: {k: t[k] for k in ("path", "version", "sha256")} for n, t in self.tools.items()},
+            "inputs": {k: sha256_file(p) for k, p in files.items()},
+            "internal_reads": {m: sha256_file(p) for m, p in internal.items()},
+            "seeds_sha256": sha256_file(self.work / "seeds.fasta"),
+            "pairs": len(reads.r1),
+            "singletons": len(reads.singletons),
+            "rounds": [],
+            "stop": {"best": 0, "stopped_by": None},
+            "finished": False,
+            "sessions": self.sessions,
+        }
+        kma, spades = self.tool_runners()
+        (self.work / "db").mkdir()
+        if seeds:
+            kma.index(self.work / "seeds.fasta", self.work / "db" / "selection")
+        self.save_checkpoint()
+        if not seeds:  # nothing detected upstream: the pipeline writes empty outputs and does not run
+            stop = StopState(cfg.stop_rule, cfg.max_loop_rounds)
+            stop.stopped_by = "no_detected_references"
+            return self.finish(stop, kma, events, t0)
+        return self.loop(reads, internal, kma, spades, events, t0, start_round=0, stop=None)
+
+    def resume(self, argv: list[str] | None = None, allow_code_change: bool = False) -> dict[str, Any]:
+        """Continue an interrupted run from its last completed round (same config, tools, inputs)."""
+        cfg = self.config
+        t0 = time.perf_counter()
+        path = self.work / "checkpoint.json"
+        if not path.is_file():
+            raise InputError(f"No checkpoint in {self.work}; nothing to resume")
+        self.checkpoint = json.loads(path.read_text())
+        self.verify_checkpoint(allow_code_change)
+        events = EventLog(self.work / "events.jsonl", append=True)
+        self.begin_session(argv, events, resumed=True)
+        reads = load_reads(cfg.reads_1, cfg.reads_2, cfg.singletons)
+        internal = {m: self.work / "reads" / f"reads_internal_{m}.fastq" for m in self.checkpoint["internal_reads"]}
+        completed = self.checkpoint["rounds"]
+        for rd in sorted(self.work.glob("round_*")):  # a round interrupted mid-way is redone from scratch
+            if int(rd.name.split("_")[1]) >= len(completed):
+                shutil.rmtree(rd)
+                events("discarded_incomplete_round", round=rd.name)
+        for entry in completed:
+            self.rows.append(RoundRow(**entry["row"]))
+            self.load_round_history(round_dir(self.work, entry["round"]))
+        stop = StopState(cfg.stop_rule, cfg.max_loop_rounds, self.checkpoint["stop"]["best"])
+        stop.stopped_by = self.checkpoint["stop"]["stopped_by"]
+        kma, spades = self.tool_runners()
+        events("resumed", completed_rounds=len(completed), stopped_by=stop.stopped_by)
+        no_seeds = (self.work / "seeds.fasta").stat().st_size == 0
+        if self.checkpoint["finished"] or stop.stopped_by is not None or no_seeds:
+            if no_seeds:
+                stop.stopped_by = "no_detected_references"
+            return self.finish(stop, kma, events, t0)
+        return self.loop(reads, internal, kma, spades, events, t0, start_round=len(completed), stop=stop)
+
+    # --- setup and verification ----------------------------------------------------
+
+    def resolve_seeds(self) -> list[tuple[str, str]]:
+        cfg = self.config
+        if cfg.targets is not None:
+            return read_fasta_records(cfg.targets)
+        assert cfg.mapstat_filtered is not None and cfg.panres is not None
+        return select_seeds(detected_references(cfg.mapstat_filtered), cfg.panres)
+
+    def verify_checkpoint(self, allow_code_change: bool) -> None:
+        """Refuse to resume unless config, tools, inputs, internal reads (and the source) are unchanged."""
+        cp, cfg = self.checkpoint, self.config
+        problems = []
+        if cp.get("schema") != CHECKPOINT_SCHEMA:
+            problems.append(f"checkpoint schema {cp.get('schema')} (expected {CHECKPOINT_SCHEMA})")
+        if cp["config"] != cfg.model_dump(mode="json"):
+            changed = sorted(k for k, v in cfg.model_dump(mode="json").items() if cp["config"].get(k) != v)
+            problems.append(f"configuration changed ({', '.join(changed)})")
+        self.tools = resolve_tools(cfg.tool_prefix, cfg.expected_versions)
+        for name, rec in cp["tools"].items():
+            if self.tools[name]["sha256"] != rec["sha256"] or self.tools[name]["version"] != rec["version"]:
+                problems.append(f"{name} executable changed")
+        for key, digest in cp["inputs"].items():
+            p = input_files(cfg).get(key)
+            if p is None or not p.is_file() or sha256_file(p) != digest:
+                problems.append(f"input {key} changed or missing")
+        for mate, digest in cp["internal_reads"].items():
+            p = self.work / "reads" / f"reads_internal_{mate}.fastq"
+            if not p.is_file() or sha256_file(p) != digest:
+                problems.append(f"internal read copy {mate} changed or missing")
+        for entry in cp["rounds"]:
+            sel = round_dir(self.work, entry["round"]) / "selected.fasta"
+            if not sel.is_file() or sha256_file(sel) != entry["selected_sha256"]:
+                problems.append(f"round {entry['round']} files changed or missing")
+        source = git_info()
+        if not allow_code_change and (
+            cp.get("argextender_version") != __version__
+            or (cp.get("source") and source and cp["source"].get("commit") != source.get("commit"))
+        ):
+            problems.append("ARGextender code changed since the run started (use --allow-code-change to override)")
+        if problems:
+            raise ConfigError("Cannot resume: " + "; ".join(problems))
+
+    def tool_runners(self) -> tuple[Kma, LegacySpades]:
+        cfg = self.config
+        log = self.work / "tools.log"
         kma = Kma(
             self.tools["kma"]["path"],
             cfg.threads,
@@ -124,57 +249,96 @@ class Workflow:
             env=self.env,
         )
         spades = LegacySpades(self.tools["spades.py"]["path"], cfg.threads, log, cfg.spades_flags, env=self.env)
-        selection_db = self.work / "db" / "selection"
-        selection_db.parent.mkdir()
-        kma.index(cfg.targets.resolve(), selection_db)
-        extractor = LegacyScaffoldSelection(kma, selection_db)
+        return kma, spades
 
-        stop = StopState(cfg.stop_rule, cfg.max_loop_rounds)
-        target = cfg.targets.resolve()
-        last_valid: tuple[int, RoundResult] | None = None
-        rnd = 0
+    def begin_session(self, argv: list[str] | None, events: EventLog, resumed: bool) -> None:
+        session = {
+            "started_utc": dt.datetime.now(dt.UTC).isoformat(),
+            "argv": argv,
+            "resumed": resumed,
+            "host": host_info(),
+            "slurm": slurm_info(),
+            "source": git_info(),
+        }
+        self.sessions = [*self.checkpoint.get("sessions", []), session]
+        self.checkpoint["sessions"] = self.sessions
+        events("resume" if resumed else "start", config=self.config.model_dump(mode="json"), argv=argv)
+
+    def save_checkpoint(self) -> None:
+        tmp = self.work / "checkpoint.json.tmp"
+        tmp.write_text(json.dumps(self.checkpoint, indent=2, default=str) + "\n")
+        tmp.replace(self.work / "checkpoint.json")  # atomic: a kill never leaves a half-written checkpoint
+
+    # --- rounds ----------------------------------------------------------------------
+
+    def loop(
+        self,
+        reads: ReadSet,
+        internal: dict[str, Path],
+        kma: Kma,
+        spades: LegacySpades,
+        events: EventLog,
+        t0: float,
+        start_round: int,
+        stop: StopState | None,
+    ) -> dict[str, Any]:
+        cfg = self.config
+        extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
+        stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
+        rnd = start_round
+        target = self.work / "seeds.fasta" if rnd == 0 else round_dir(self.work, rnd - 1) / "selected.fasta"
         while True:
             r_t0 = time.perf_counter()
             result, direct, rescued, pool, readcount, matched = self.round(
                 rnd, target, reads, internal, kma, spades, extractor
             )
-            targets_empty = result.selection.contigs == 0
+            targets_empty = result[1].contigs == 0
             stopping = (
                 stop.after_round_zero(targets_empty)
                 if rnd == 0
                 else stop.after_loop_round(rnd, readcount, targets_empty)
             )
-            if result.valid:
-                last_valid = (rnd, result)
+            rd = round_dir(self.work, rnd)
             n_t, bp_t = fasta_stats(target)
-            n_sc, bp_sc = fasta_stats(result.assembly.scaffolds) if result.assembly else (0, 0)
-            n_sel, bp_sel = fasta_stats(result.selection.targets)
+            n_sc, bp_sc = fasta_stats(rd / "spades" / "scaffolds.fasta")
+            n_sel, bp_sel = fasta_stats(result[1].targets)
             new_direct = sum(1 for k in direct if self.history[k].first_round == rnd)
             new_rescued = sum(1 for k in rescued if self.history[k].first_round == rnd)
-            self.rows.append(
-                RoundRow(
-                    rnd,
-                    rnd,
-                    n_t,
-                    bp_t,
-                    matched,
-                    len(direct),
-                    len(rescued),
-                    new_direct,
-                    new_rescued,
-                    pool,
-                    len(self.history),
-                    readcount,
-                    result.assembly is not None and result.assembly.mode is not None,
-                    (result.assembly.mode or "") if result.assembly else "",
-                    n_sc,
-                    bp_sc,
-                    n_sel,
-                    bp_sel,
-                    stop.stopped_by or "",
-                    round(time.perf_counter() - r_t0, 3),
-                )
+            assembly = result[0]
+            row = RoundRow(
+                rnd,
+                rnd,
+                n_t,
+                bp_t,
+                matched,
+                len(direct),
+                len(rescued),
+                new_direct,
+                new_rescued,
+                pool,
+                len(self.history),
+                readcount,
+                assembly is not None and assembly.mode is not None,
+                (assembly.mode or "") if assembly else "",
+                n_sc,
+                bp_sc,
+                n_sel,
+                bp_sel,
+                stop.stopped_by or "",
+                round(time.perf_counter() - r_t0, 3),
             )
+            self.rows.append(row)
+            self.checkpoint["rounds"].append(
+                {
+                    "round": rnd,
+                    "valid": round_valid(rd),
+                    "selected_sha256": sha256_file(rd / "selected.fasta"),
+                    "recruited_sha256": sha256_file(rd / "recruited_reads.txt"),
+                    "row": asdict(row),
+                }
+            )
+            self.checkpoint["stop"] = {"best": stop.best, "stopped_by": stop.stopped_by}
+            self.save_checkpoint()
             events(
                 "round_done",
                 round=rnd,
@@ -186,56 +350,9 @@ class Workflow:
             )
             if stopping:
                 break
-            target = result.selection.targets
+            target = result[1].targets
             rnd += 1
-
-        outputs, from_round = self.write_outputs(last_valid)
-        write_rounds(self.rows, Path(f"{cfg.out_prefix}.rounds.tsv"))
-        write_history(list(self.history.values()), Path(f"{cfg.out_prefix}.reads_history.tsv.gz"))
-        usage_self = resource.getrusage(resource.RUSAGE_SELF)
-        usage_children = resource.getrusage(resource.RUSAGE_CHILDREN)
-        manifest: dict[str, Any] = {
-            "schema": MANIFEST_SCHEMA,
-            "kind": "argextender_run",
-            "argextender_version": __version__,
-            "profile": cfg.profile,
-            "schedule": cfg.schedule,
-            "started_utc": started.isoformat(),
-            "argv": argv,
-            "config": cfg.model_dump(mode="json"),
-            "work_dir": str(self.work),
-            "tools": self.tools,
-            "tool_calls": {"kma": len(kma.calls), "spades.py": len(spades.calls)},
-            "inputs": {
-                "reads": [file_record(p) for p in inputs[:-1]],
-                "targets": file_record(cfg.targets),
-                "pairs": len(reads.r1),
-                "singletons": len(reads.singletons),
-            },
-            "rounds": len(self.rows),
-            "loop_rounds": len(self.rows) - 1,
-            "stopped_by": stop.stopped_by,
-            "outputs_from_round": from_round,
-            "outputs": outputs,
-            "platform": {
-                "machine": platform.machine(),
-                "python": platform.python_version(),
-                "executable": sys.executable,
-            },
-            "host": host_info(),
-            "slurm": slurm_info(),
-            "source": git_info(),
-            "resources": {
-                "wall_seconds": round(time.perf_counter() - t0, 3),
-                "cpu_seconds_self": round(usage_self.ru_utime + usage_self.ru_stime, 3),
-                "cpu_seconds_children": round(usage_children.ru_utime + usage_children.ru_stime, 3),
-                "peak_rss_kb_self": usage_self.ru_maxrss,
-                "peak_rss_kb_children": usage_children.ru_maxrss,
-            },
-        }
-        Path(f"{cfg.out_prefix}.run_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        events("done", stopped_by=stop.stopped_by, rounds=len(self.rows), outputs_from_round=from_round)
-        return manifest
+        return self.finish(stop, kma, events, t0)
 
     def round(
         self,
@@ -246,9 +363,9 @@ class Workflow:
         kma: Kma,
         spades: LegacySpades,
         extractor: LegacyScaffoldSelection,
-    ) -> tuple[RoundResult, set[tuple[int, str]], set[tuple[int, str]], int, int, int]:
-        """One recruitment round; returns (result, direct, rescued, pool size, Σ readCountAln, matched names)."""
-        rd = self.work / f"round_{rnd:03d}"
+    ) -> tuple[tuple[Assembly | None, Selection], set[tuple[int, str]], set[tuple[int, str]], int, int, int]:
+        """One recruitment round; returns ((assembly, selection), direct, rescued, pool, Σ readCountAln, names)."""
+        rd = round_dir(self.work, rnd)
         rd.mkdir()
         shutil.copyfile(target, rd / "target.fasta")
         kma.index(rd / "target.fasta", rd / "target_db")
@@ -266,46 +383,146 @@ class Workflow:
         pairs = sorted({i for i, m in direct if m in ("1", "2")})
         singles = sorted(i for i, m in direct if m == "s")
         rescued = {(i, m) for i in pairs for m in ("1", "2") if (i, m) not in direct}
-        for key in sorted(direct):
-            self.record(key, files, rnd, "direct")
-        for key in sorted(rescued):
-            self.record(key, files, rnd, "rescued")
+        new = []
+        for key, provenance in [*((k, "direct") for k in sorted(direct)), *((k, "rescued") for k in sorted(rescued))]:
+            if key not in self.history:
+                i, m = key
+                self.history[key] = HistoryEntry(files[m][i].name, m, i, rnd, rnd, provenance)
+                new.append(self.history[key])
+        write_history(new, rd / "history_new.tsv.gz")
         pool = 2 * len(pairs) + len(singles)
         if not direct:
             empty = rd / "selected.fasta"
             empty.write_text("")
-            return RoundResult(rd, None, Selection(empty, None, None, 0)), direct, rescued, 0, readcount, len(names)
+            return (None, Selection(empty, None, None, 0)), direct, rescued, 0, readcount, len(names)
         write_records([reads.r1[i] for i in pairs], rd / "pool_1.fq")
         write_records([reads.r2[i] for i in pairs], rd / "pool_2.fq")
         write_records([reads.singletons[i] for i in singles], rd / "pool_s.fq")
         assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades")
         selection = extractor.extract(assembly, rd)
-        return RoundResult(rd, assembly, selection), direct, rescued, pool, readcount, len(names)
+        return (assembly, selection), direct, rescued, pool, readcount, len(names)
 
-    def record(self, key: tuple[int, str], files: dict[str, list[Any]], rnd: int, provenance: str) -> None:
-        if key not in self.history:
-            i, m = key
-            self.history[key] = HistoryEntry(files[m][i].name, m, i, rnd, rnd, provenance)
+    def load_round_history(self, rd: Path) -> None:
+        with gzip.open(rd / "history_new.tsv.gz", "rt") as handle:
+            next(handle)
+            for line in handle:
+                read, mate, record, first_round, first_cycle, provenance = line.rstrip("\n").split("\t")
+                self.history[(int(record), mate)] = HistoryEntry(
+                    read, mate, int(record), int(first_round), int(first_cycle), provenance
+                )
 
-    def write_outputs(self, last_valid: tuple[int, RoundResult] | None) -> tuple[dict[str, Any], int | None]:
+    # --- outputs ----------------------------------------------------------------------
+
+    def finish(self, stop: StopState, kma: Kma, events: EventLog, t0: float) -> dict[str, Any]:
+        cfg = self.config
+        valid = [e["round"] for e in self.checkpoint["rounds"] if e["valid"]]
+        from_round = valid[-1] if valid else None
+        outputs = self.write_outputs(from_round, kma)
+        write_rounds(self.rows, Path(f"{cfg.out_prefix}.rounds.tsv"))
+        write_history(list(self.history.values()), Path(f"{cfg.out_prefix}.reads_history.tsv.gz"))
+        contigs = read_fasta_records(Path(f"{cfg.out_prefix}.fasta"))
+        seeds = read_fasta_records(self.work / "seeds.fasta")
+        hits = find_arg_hits(contigs, seeds)
+        write_arg_hits(hits, Path(f"{cfg.out_prefix}.arg_hits.tsv"))
+        self.checkpoint["finished"] = True
+        self.checkpoint["stop"] = {"best": stop.best, "stopped_by": stop.stopped_by}
+        self.save_checkpoint()
+        usage_self = resource.getrusage(resource.RUSAGE_SELF)
+        usage_children = resource.getrusage(resource.RUSAGE_CHILDREN)
+        self.sessions[-1]["resources"] = {
+            "wall_seconds": round(time.perf_counter() - t0, 3),
+            "cpu_seconds_self": round(usage_self.ru_utime + usage_self.ru_stime, 3),
+            "cpu_seconds_children": round(usage_children.ru_utime + usage_children.ru_stime, 3),
+            "peak_rss_kb_self": usage_self.ru_maxrss,
+            "peak_rss_kb_children": usage_children.ru_maxrss,
+        }
+        files = input_files(cfg)
+        manifest: dict[str, Any] = {
+            "schema": MANIFEST_SCHEMA,
+            "kind": "argextender_run",
+            "argextender_version": __version__,
+            "profile": cfg.profile,
+            "schedule": cfg.schedule,
+            "started_utc": self.sessions[0]["started_utc"],
+            "argv": self.sessions[0]["argv"],
+            "resumed": len(self.sessions) > 1,
+            "sessions": self.sessions,
+            "config": cfg.model_dump(mode="json"),
+            "work_dir": str(self.work),
+            "tools": self.tools,
+            "tool_calls": self.tool_calls(),
+            "inputs": {
+                **{k: file_record(p) for k, p in files.items()},
+                "pairs": self.checkpoint["pairs"],
+                "singletons": self.checkpoint["singletons"],
+                "seeds": [h for h, _ in seeds],
+            },
+            "rounds": len(self.rows),
+            "loop_rounds": max(len(self.rows) - 1, 0),
+            "stopped_by": stop.stopped_by,
+            "outputs_from_round": from_round,
+            "frag_annotation": "selection run" if cfg.final_annotation_db is None else str(cfg.final_annotation_db),
+            "outputs": outputs,
+            "arg_hits": {"rows": len(hits), "file": f"{cfg.out_prefix}.arg_hits.tsv"},
+            "platform": {
+                "machine": platform.machine(),
+                "python": platform.python_version(),
+                "executable": sys.executable,
+            },
+            "host": host_info(),
+            "slurm": slurm_info(),
+            "source": git_info(),
+            "resources": self.sessions[-1]["resources"],
+        }
+        Path(f"{cfg.out_prefix}.run_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+        events("done", stopped_by=stop.stopped_by, rounds=len(self.rows), outputs_from_round=from_round)
+        return manifest
+
+    def tool_calls(self) -> dict[str, int]:
+        """Commands run per tool over all sessions (from tools.log)."""
+        log = self.work / "tools.log"
+        lines = (
+            [line for line in log.read_text().splitlines() if line.startswith("Running cmd:")] if log.is_file() else []
+        )
+        return {n: sum(1 for line in lines if line.split("\t", 1)[1].startswith(self.tools[n]["path"])) for n in TOOLS}
+
+    def write_outputs(self, from_round: int | None, kma: Kma) -> dict[str, Any]:
         """The four legacy outputs (D4, D34), all from one round: the last with an assembly and a selection."""
-        prefix = self.config.out_prefix
-        dest = {s: Path(f"{prefix}{s}") for s in OUTPUT_SUFFIXES}
-        if last_valid is None:
+        cfg = self.config
+        dest = {s: Path(f"{cfg.out_prefix}{s}") for s in OUTPUT_SUFFIXES}
+        if from_round is None:
             for path in dest.values():
                 path.write_bytes(b"")
-            return {s: file_record(p) for s, p in dest.items()}, None
-        rnd, result = last_valid
-        assert result.assembly is not None and result.selection.frag is not None
-        shutil.copyfile(result.selection.targets, dest[".fasta"])
-        shutil.copyfile(result.assembly.graph, dest[".gfa"])
-        shutil.copyfile(result.selection.frag, dest[".frag.gz"])
-        if result.selection.frag_raw is not None:
-            shutil.copyfile(result.selection.frag_raw, dest[".frag_raw.gz"])
+            return {s: file_record(p) for s, p in dest.items()}
+        rd = round_dir(self.work, from_round)
+        shutil.copyfile(rd / "selected.fasta", dest[".fasta"])
+        shutil.copyfile(rd / "spades" / "assembly_graph_with_scaffolds.gfa", dest[".gfa"])
+        frag, raw = rd / "select.kma.frag.gz", rd / "select.kma.frag_raw.gz"
+        if cfg.final_annotation_db is not None and dest[".fasta"].stat().st_size > 0:
+            # D34: the final contigs mapped against the complete database (legacy selection flags)
+            ann = self.work / "annotation"
+            ann.mkdir(exist_ok=True)
+            kma.index(cfg.final_annotation_db.resolve(), ann / "db")
+            kma.select(dest[".fasta"], ann / "db", ann / "final")
+            frag, raw = ann / "final.frag.gz", ann / "final.frag_raw.gz"
+        shutil.copyfile(frag, dest[".frag.gz"])
+        if raw.is_file():
+            shutil.copyfile(raw, dest[".frag_raw.gz"])
         else:
             dest[".frag_raw.gz"].write_bytes(b"")
-        return {s: file_record(p) for s, p in dest.items()}, rnd
+        return {s: file_record(p) for s, p in dest.items()}
 
 
 def run_workflow(config: RunConfig, argv: list[str] | None = None) -> dict[str, Any]:
     return Workflow(config).run(argv)
+
+
+def resume_workflow(work_dir: Path, argv: list[str] | None = None, allow_code_change: bool = False) -> dict[str, Any]:
+    """Resume the run whose work directory is `work_dir` (its config comes from the checkpoint)."""
+    path = work_dir / "checkpoint.json"
+    if not path.is_file():
+        raise InputError(f"No checkpoint in {work_dir}; nothing to resume")
+    config = RunConfig.model_validate(json.loads(path.read_text())["config"])
+    if config.work_dir.resolve() != work_dir.resolve():
+        raise InputError(f"{work_dir} is not the work directory of the run in its checkpoint ({config.work_dir})")
+    return Workflow(config).resume(argv, allow_code_change)

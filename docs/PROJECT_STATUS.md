@@ -39,11 +39,11 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 
 ## Ongoing
 
-- **M3**: the Python `compat` workflow (schedule A with legacy scaffold targets) runs end to end (`argextender run`): input validation, KMA recruitment with internal mate IDs and mate rescue, explicit rounds and the corrected stop rule, SPAdes 3.15.5, legacy scaffold selection, the four outputs, manifest and logs. Unit-tested with real KMA output and stand-in tools; **real-tool parity on F1, fixture #1 and F2–F5: identical to the corrected comparator in every round and in the four outputs** (jobs 180826, 180829), including F2's plateau stop, the split-ARG cases F3/F4, and byte-identical FASTQ inputs to SPAdes. Three intentional improvements over the Perl script are approved (plan D47). Not yet: checkpoint/resume, `arg_hits.tsv`, safety limits.
+- **M3**: the Python `compat` workflow (schedule A with legacy scaffold targets) runs end to end (`argextender run`): input validation, KMA recruitment with internal mate IDs and mate rescue, explicit rounds and the corrected stop rule, SPAdes 3.15.5, legacy scaffold selection, the four outputs, manifest and logs. Unit-tested with real KMA output and stand-in tools; **real-tool parity on F1, fixture #1 and F2–F5: identical to the corrected comparator in every round and in the four outputs** (jobs 180826, 180829), including F2's plateau stop, the split-ARG cases F3/F4, and byte-identical FASTQ inputs to SPAdes. Three intentional improvements over the Perl script are approved (plan D47). Since then: `arg_hits.tsv`, seeds from `mapstat.filtered` + PanRes (D2) with the D34 final annotation, `validate-inputs` / `resume` commands, and checkpoint/resume (a resumed run gives the same outputs; tested with stand-in tools). Not yet: safety limits (M4), parity on the remaining scenarios and the real-tool resume check (prepared: `m3_parity.sbatch` tasks 6–14).
 - Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
 ## Next three actions
 
-1. M3: finish the remaining work packages: checkpoint/resume, `arg_hits.tsv`, `validate-inputs` / `resume` commands, seeds from `mapstat.filtered` (D2).
-2. M3: parity on the remaining fixture scenarios (naming variants, errors, coverage levels, F6, F7) and the M3 report.
+1. M3: run the remaining parity scenarios and the real-tool resume check (`sbatch --array=6-14 slurm/m3_parity.sbatch`, needs approval).
+2. M3: decisions on the open points (arg_hits reporting floor; mapstat-mode parity) and the M3 report.
 3. Later: the full M2 arrays and full-PanRes control, then M-sg.

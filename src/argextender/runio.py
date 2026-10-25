@@ -57,9 +57,10 @@ def write_rounds(rows: list[RoundRow], path: Path) -> None:
 class EventLog:
     """`events.jsonl`: one JSON object per step (time, round, event, details)."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, append: bool = False) -> None:
         self.path = path
-        path.write_text("")
+        if not append:
+            path.write_text("")
 
     def __call__(self, event: str, **details: Any) -> None:
         record = {"time": dt.datetime.now(dt.UTC).isoformat(), "event": event, **details}

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
 import click
+from pydantic import ValidationError
 
 from argextender import __version__
+from argextender.config import RunConfig
 from argextender.errors import ArgExtenderError
 from argextender.legacy.harness import ALL_SCRIPTS, BASELINE_VERSIONS, ENV_PREFIX_VAR, LegacyRun, run_legacy
 
@@ -103,16 +106,43 @@ def legacy_run(
     )
 
 
+def input_options(f: Any) -> Any:
+    """Options shared by `run` and `validate-inputs`."""
+    path = click.Path(exists=True, dir_okay=False, path_type=Path)
+    for option in reversed(
+        [
+            click.option("--reads-1", type=path, required=True),
+            click.option("--reads-2", type=path, required=True),
+            click.option("--singletons", type=path),
+            click.option(
+                "--targets", type=path, help="Initial target FASTA (also the selection database, as in targetAsm.pl)."
+            ),
+            click.option(
+                "--mapstat-filtered", type=path, help="ARGprofiler's <sample>.mapstat.filtered: detected ARGs (D2)."
+            ),
+            click.option(
+                "--panres", type=path, help="PanRes FASTA holding the detected references (with --mapstat-filtered)."
+            ),
+            click.option(
+                "--annotation-db",
+                type=path,
+                help="Complete database for the final .frag(_raw).gz (D34; default: --panres with --mapstat-filtered).",
+            ),
+        ]
+    ):
+        f = option(f)
+    return f
+
+
+def make_config(**kw: Any) -> RunConfig:
+    try:
+        return RunConfig(**kw)
+    except ValidationError as exc:
+        raise click.UsageError("; ".join(e["msg"].removeprefix("Value error, ") for e in exc.errors())) from None
+
+
 @cli.command("run")
-@click.option("--reads-1", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
-@click.option("--reads-2", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
-@click.option("--singletons", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option(
-    "--targets",
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    required=True,
-    help="Initial target FASTA; in compat also the selection database, as in targetAsm.pl.",
-)
+@input_options
 @click.option("--out-prefix", type=click.Path(path_type=Path), required=True)
 @click.option(
     "--tool-prefix",
@@ -139,10 +169,6 @@ def legacy_run(
 @click.option("--expect-kma", default="1.6.18", show_default=True)
 @click.option("--expect-spades", default="3.15.5", show_default=True)
 def run(
-    reads_1: Path,
-    reads_2: Path,
-    singletons: Path | None,
-    targets: Path,
     out_prefix: Path,
     tool_prefix: Path | None,
     profile: str,
@@ -152,18 +178,15 @@ def run(
     threads: int,
     expect_kma: str,
     expect_spades: str,
+    **inputs: Any,
 ) -> None:
     """Run ARGextender 2.0 (M3: profile compat, schedule A, legacy scaffold targets)."""
-    from argextender.config import RunConfig
     from argextender.orchestrator import run_workflow
 
-    config = RunConfig(
+    config = make_config(
+        **inputs,
         profile=profile,
         schedule=schedule,
-        reads_1=reads_1,
-        reads_2=reads_2,
-        singletons=singletons,
-        targets=targets,
         out_prefix=out_prefix,
         tool_prefix=tool_prefix,
         expected_versions={"kma": expect_kma, "spades.py": expect_spades},
@@ -176,6 +199,52 @@ def run(
         f"Finished: {manifest['rounds']} rounds, stopped by {manifest['stopped_by']}; "
         f"manifest: {out_prefix}.run_manifest.json"
     )
+
+
+@cli.command("resume")
+@click.option(
+    "--work-dir",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    required=True,
+    help="The interrupted run's work directory (<out-prefix>.argx_work).",
+)
+@click.option("--allow-code-change", is_flag=True, help="Resume although the ARGextender code changed (recorded).")
+def resume(work_dir: Path, allow_code_change: bool) -> None:
+    """Resume an interrupted run from its last completed round (same configuration, tools and inputs)."""
+    from argextender.orchestrator import resume_workflow
+
+    manifest = resume_workflow(work_dir, sys.argv, allow_code_change)
+    click.echo(f"Finished after resume: {manifest['rounds']} rounds, stopped by {manifest['stopped_by']}")
+
+
+@cli.command("validate-inputs")
+@input_options
+@click.option("--tool-prefix", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--check-tools/--no-check-tools", default=True, show_default=True)
+@click.option("--expect-kma", default="1.6.18", show_default=True)
+@click.option("--expect-spades", default="3.15.5", show_default=True)
+def validate_inputs(
+    tool_prefix: Path | None, check_tools: bool, expect_kma: str, expect_spades: str, **inputs: Any
+) -> None:
+    """Check reads (pairing, format), seeds and tools without running anything; print a JSON summary."""
+    import json
+
+    from argextender.fastq import load_reads
+    from argextender.orchestrator import Workflow, resolve_tools
+
+    config = make_config(**inputs, out_prefix=Path("validate"), tool_prefix=tool_prefix)
+    reads = load_reads(config.reads_1, config.reads_2, config.singletons)
+    seeds = Workflow(config).resolve_seeds()
+    summary: dict[str, Any] = {
+        "pairs": len(reads.r1),
+        "singletons": len(reads.singletons),
+        "seeds": [h.split()[0] for h, _ in seeds],
+        "mate_naming": "slash" if reads.r1 and reads.r1[0].name.endswith("/1") else "shared first token",
+    }
+    if check_tools:
+        tools = resolve_tools(tool_prefix, {"kma": expect_kma, "spades.py": expect_spades})
+        summary["tools"] = {n: t["version"] for n, t in tools.items()}
+    click.echo(json.dumps(summary, indent=2))
 
 
 def main() -> None:

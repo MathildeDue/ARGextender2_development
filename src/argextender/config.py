@@ -22,7 +22,16 @@ class RunConfig(BaseModel):
     reads_1: Path
     reads_2: Path
     singletons: Path | None = None
-    targets: Path = Field(description="initial target FASTA; in compat also the selection database (as targetAsm.pl)")
+    targets: Path | None = Field(
+        None, description="initial target FASTA; in compat also the selection database (as targetAsm.pl)"
+    )
+    mapstat_filtered: Path | None = Field(None, description="ARGprofiler's <sample>.mapstat.filtered (D2)")
+    panres: Path | None = Field(None, description="PanRes FASTA holding the detected references (D2)")
+    annotation_db: Path | None = Field(
+        None,
+        description="complete database the final contigs are annotated against for .frag(_raw).gz (D34); "
+        "default: PanRes when seeds come from mapstat.filtered, otherwise the selection run's files (as Perl)",
+    )
     out_prefix: Path
     tool_prefix: Path | None = Field(None, description="environment whose bin/ supplies kma and spades.py")
     expected_versions: dict[str, str] = Field(default_factory=lambda: dict(DEV_VERSIONS))
@@ -62,6 +71,20 @@ class RunConfig(BaseModel):
         if v < 1:
             raise ValueError("threads must be >= 1")
         return v
+
+    @model_validator(mode="after")
+    def _inputs(self) -> RunConfig:
+        if (self.targets is None) == (self.mapstat_filtered is None):
+            raise ValueError("give either targets or mapstat_filtered (with panres)")
+        if self.mapstat_filtered is not None and self.panres is None:
+            raise ValueError("mapstat_filtered needs panres (the FASTA holding the detected references)")
+        return self
+
+    @property
+    def final_annotation_db(self) -> Path | None:
+        if self.annotation_db is not None:
+            return self.annotation_db
+        return self.panres if self.mapstat_filtered is not None else None
 
     @model_validator(mode="after")
     def _rounds(self) -> RunConfig:
