@@ -68,3 +68,7 @@ Schedules B and C, read-to-read templates, pool reset and saved pools (M4); stra
 
 Tests (no real tools): parsers reproduce targetAsm.pl's results on real KMA 1.6.18 output (`tests/fixtures/data/kma_1.6.18_F5_round0`); mate rescue equals targetAsm.pl's name-based extraction for `/1 /2`, Illumina and SRA names; commands carry the legacy flags (checked against the Perl source); the workflow with stand-in tools (`tests/test_m3_workflow.py`). Real-tool parity: `slurm/m3_parity.sbatch` (prepared).
 
+### Real-tool parity, F1 and fixture #1 (2026-10-25, job 180826)
+
+Python `compat` vs the stopping-corrected comparator, both KMA 1.6.18 and SPAdes 3.15.5 (the same executables, checked by SHA-256), iter / max rounds 25, threads 1, identical reads and databases (F1: 27-gene fixture DB; fixture #1: 20-gene subset). **Identical in all 26 rounds of both runs**: recruited read sets, KMA mapstat (without date/path headers), target sequences, SPAdes scaffolds and assembly graph, selected contigs, selection `.frag`/`.frag_raw`; the same number of rounds (round 0 + 25 loop rounds, stopped at the limit, as Perl's 25 reported iterations); the four final outputs identical. Mate rescue added 16–31 mates per round on top of 170–2,731 directly recruited reads. Runtime ~130 s (Python) vs ~145 s (Perl), < 45 MB. F2–F5 (`--array=2-5`) pending review.
+
