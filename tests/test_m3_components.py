@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -205,3 +206,31 @@ def test_fixed_rounds_ignores_plateaus_and_empty_target_stops() -> None:
     empty = StopState("legacy-corrected", 25)
     assert empty.after_round_zero(targets_empty=True) and empty.stopped_by == "empty_target"
     assert legacy_iter_to_limit(-1) is None and legacy_iter_to_limit(25) == 25
+
+
+@pytest.mark.skipif(shutil.which("perl") is None, reason="needs perl")
+@pytest.mark.parametrize("style", ["slash", "illumina", "sra"])
+def test_mate_rescue_matches_the_perl_scripts_own_extraction(tmp_path: Path, legacy_dir: Path, style: str) -> None:
+    """The exact extractFastqById sub of the Perl script, run on the same recruited names, gives the same files."""
+    from argextender.legacy.perl_extract import extract_sub, perl_extract
+
+    files = [FX1 / "reads_1.fastq", FX1 / "reads_2.fastq", FX1 / "reads_singleton.fastq"]
+    if style != "slash":
+        files = [renamed(f, style, tmp_path) for f in files]
+    reads = load_reads(*files)
+    direct = {(i, "1") for i in range(0, 3000, 13)} | {(i, "2") for i in range(4, 3000, 17)} | {(7, "s"), (90, "s")}
+    ids = tmp_path / "ids.txt"
+    ids.write_text("".join(sorted(f"{reads.files()[m][i].name}\n" for i, m in direct)))  # what the Perl run lists
+    outs = [tmp_path / f"perl_{m}.fq" for m in ("1", "2", "s")]
+    perl_extract(legacy_dir / COMPARATORS["human_microbiome_stopfix"], ids, list(zip(files, outs, strict=True)))
+    pairs = sorted({i for i, m in direct if m in "12"})
+    singles = sorted(i for i, m in direct if m == "s")
+    ours = [
+        "".join(r.text() for r in recs)
+        for recs in ([reads.r1[i] for i in pairs], [reads.r2[i] for i in pairs], [reads.singletons[i] for i in singles])
+    ]
+    assert [o.read_text() for o in outs] == ours
+    # the sub is the same in the vendored baseline and the comparator
+    assert extract_sub(legacy_dir / SCRIPTS["human_microbiome"]) == extract_sub(
+        legacy_dir / COMPARATORS["human_microbiome_stopfix"]
+    )

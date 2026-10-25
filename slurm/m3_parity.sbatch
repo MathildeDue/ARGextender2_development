@@ -64,5 +64,12 @@ argextender run --profile compat --schedule A --stop-rule legacy-corrected --max
     --expect-kma 1.6.18 --expect-spades 3.15.5 --out-prefix "$OUT/python/$NAME"
 
 echo "== parity"
-python slurm/m3_parity_compare.py --perl "$PERL_PREFIX" --python "$OUT/python/$NAME" --report "$OUT/parity.json"
-echo "finished:  $(date --iso-8601=seconds)"
+status=0
+python slurm/m3_parity_compare.py --perl "$PERL_PREFIX" --python "$OUT/python/$NAME" --report "$OUT/parity.json" || status=1
+
+echo "== diagnostic: FASTQ inputs given to SPAdes (Perl rebuilt with the script's own extractFastqById)"
+python slurm/m3_spades_inputs.py --perl "$PERL_PREFIX" --python "$OUT/python/$NAME" \
+    --reads-1 "$READS/reads_1.fastq" --reads-2 "$READS/reads_2.fastq" --singletons "$READS/reads_singleton.fastq" \
+    --perl-exe "$DEV_ENV/bin/perl" --out "$OUT/spades_inputs" || status=1
+echo "finished:  $(date --iso-8601=seconds); exit status $status"
+exit $status
