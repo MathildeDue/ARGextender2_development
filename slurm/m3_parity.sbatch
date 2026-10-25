@@ -101,7 +101,7 @@ if [[ $TASK -eq 14 ]]; then
     echo "== resume check: killed after ${ARGX_KILL_AFTER:-45} s, then resumed"
     rc=0
     timeout -s KILL "${ARGX_KILL_AFTER:-45}" argextender run "${PY_ARGS[@]}" --out-prefix "$OUT/resumed/F1" || rc=$?
-    echo "first session exit code: $rc (137 = killed)"
+    echo "first session exit code: $rc (124 = killed by timeout)"
     argextender resume --work-dir "$OUT/resumed/F1.argx_work"
     python slurm/m3_resume_compare.py --whole "$OUT/whole/F1" --resumed "$OUT/resumed/F1" --first-exit "$rc"
     echo "finished:  $(date --iso-8601=seconds)"

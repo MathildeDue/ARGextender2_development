@@ -13,7 +13,7 @@ ARGextender recovers the genomic context (flanks) of antimicrobial-resistance ge
 | M1 Foundation + legacy harness | **Complete** (2026-10-23, job 179679: 96 tests, all acceptance criteria) |
 | V1 KMA with read and short-segment templates | **Complete** (qualified GO / GO) |
 | M2 Fixtures, evaluation, baseline characterisation | **Partly complete, rest deferred**: fixtures, truth, evaluation spec v3, scoring, pilot and the **stopping-corrected comparator validation** (12/12) done; full arrays deferred while M3 runs |
-| M3 Python core (`compat`) | **Active** (started 2026-10-25, `planning/04_M3_plan.md`); parity with the corrected comparator (KMA 1.6.18, SPAdes 3.15.5) confirmed on F1, fixture #1 and F2–F5 |
+| M3 Python core (`compat`) | **All acceptance criteria met** (2026-10-25, `reports/M3_report.md`; formal completion pending approval): identical to the corrected comparator on all 14 synthetic scenarios; resume verified |
 | M-sg, M4, M5, M6 | Not started |
 
 ## Controls used in M2 (synthetic fixtures)
@@ -44,6 +44,6 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 
 ## Next three actions
 
-1. M3: run the remaining parity scenarios and the real-tool resume check (`sbatch --array=6-14 slurm/m3_parity.sbatch`, needs approval).
-2. M3: decisions on the open points (arg_hits reporting floor; mapstat-mode parity) and the M3 report.
+1. Approve M3 completion (`reports/M3_report.md`).
+2. Before CAMI: validate and adopt an indel-aware aligner for `arg_hits.tsv` and evaluation (`planning/05_minimap2_validation.md`).
 3. Later: the full M2 arrays and full-PanRes control, then M-sg.

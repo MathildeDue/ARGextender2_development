@@ -90,3 +90,7 @@ Python `compat` vs the job-180690 comparator runs (s5: KMA 1.6.18, 27-gene DB), 
 
 Prepared, not submitted: `slurm/m3_parity.sbatch` tasks 6–13 (F1e errors, F1n Illumina / SRA names, F6 paralogs/homologs, F7 decoys, F8 coverage 5/15/50×; comparator + Python) and task 14 (real-tool resume check on F1: SIGKILL after 45 s, resume, compare with an uninterrupted run; `slurm/m3_resume_compare.py`).
 
+### Remaining parity, resume and annotation checks (2026-10-25, jobs 180838, 180839)
+
+All identical: F1e (errors), F1n Illumina / SRA names, F6, F7, F8 5/15/50× (F8 5× stops at a plateau after 22 loop rounds in both). Real-tool resume on F1 (killed during round 9, resumed): identical outputs, history and rounds. Complete-PanRes annotation in `--mapstat-filtered` mode changes only `.frag(_raw).gz`. **All M3 acceptance criteria met; report `docs/reports/M3_report.md`.** `arg_hits.tsv` now reports at the candidate-hit criterion (≥ 90% / ≥ 100 bp); aligner limitations and the minimap2 proposal: `05_minimap2_validation.md`.
+

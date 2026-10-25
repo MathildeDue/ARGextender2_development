@@ -2,7 +2,8 @@
 
 The four outputs, arg_hits.tsv, the read history and rounds.tsv (without
 timings) must be identical, the first session must really have been killed
-(exit 137), and the resumed run's manifest must record the resume.
+(GNU timeout reports 124 when it killed the command, 137 if the kill came from
+elsewhere), and the resumed run's manifest must record the resume.
 
 Usage: python m3_resume_compare.py --whole PREFIX --resumed PREFIX --first-exit CODE
 """
@@ -40,7 +41,7 @@ def main() -> None:
     if rounds(args.whole) != rounds(args.resumed):
         problems.append("rounds.tsv")
     manifest = json.loads(Path(f"{args.resumed}.run_manifest.json").read_text())
-    if args.first_exit != 137:
+    if args.first_exit not in (124, 137):
         problems.append(f"the first session was not killed (exit {args.first_exit}); adjust ARGX_KILL_AFTER")
     if not manifest.get("resumed"):
         problems.append("the manifest does not record the resume")
