@@ -1,0 +1,239 @@
+"""The graph-target mode (profile msg) end to end with stand-in KMA and SPAdes.
+
+The fake SPAdes writes scaffolds, a strain graph and a final graph: an ARG
+segment (flank + gene + flank) with one neighbour on each side (87 bp
+overlaps), or variants without the strain graph or without the gene. The
+fake KMA answers recruitment from the round number, selection like
+targetAsm.pl's KMA, and `-sam` like KMA 1.6.18: SEQ in the template's
+orientation, flag 0, extended CIGAR.
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from argextender.config import RunConfig
+from argextender.errors import ToolError
+from argextender.orchestrator import resume_workflow, run_workflow
+
+FAKE_KMA = r"""
+import gzip, os, re, sys
+args = sys.argv[1:]
+if args == ["-v"]:
+    print("KMA-1.6.18"); sys.exit(0)
+with open(os.environ["FAKE_CALLS"], "a") as log:
+    log.write(" ".join(args) + "\n")
+if args[:1] == ["index"]:
+    sys.exit(0)
+out = args[args.index("-o") + 1]
+inputs = args[args.index("-i") + 1 : args.index("-o")]
+gene = open(os.environ["FAKE_GENE"]).read()
+comp = str.maketrans("ACGT", "TGCA")
+rc = lambda s: s.translate(comp)[::-1]
+def records(path):
+    name, seq = None, []
+    for line in open(path):
+        line = line.strip()
+        if line.startswith(">"):
+            if name: yield name, "".join(seq)
+            name, seq = line[1:].split()[0], []
+        else:
+            seq.append(line)
+    if name: yield name, "".join(seq)
+if "-sam" in args:
+    print("@HD\tVN:1.6\n@SQ\tSN:pan_27\tLN:%d" % len(gene))
+    for name, seq in records(inputs[0]):
+        for s in (seq, rc(seq)):
+            i = s.find(gene)
+            if i >= 0:
+                tail = len(s) - i - len(gene)
+                cigar = (f"{i}S" if i else "") + f"{len(gene)}=" + (f"{tail}S" if tail else "")
+                print(f"{name}\t0\tpan_27\t1\t255\t{cigar}\t*\t0\t0\t{s}\t*")
+                break
+    sys.exit(0)
+if "-mem_mode" in args:
+    rnd = int(re.search(r"round_(\d+)", out).group(1))
+    if os.environ.get("FAKE_FAIL_ROUND") == str(rnd):
+        sys.exit(9)
+    picks = [int(x) for x in os.environ["FAKE_PICKS"].split(",")]
+    k = picks[min(rnd, len(picks) - 1)]
+    names = []
+    with open(inputs[0]) as fq:
+        for i, line in enumerate(fq):
+            if i % 4 == 0 and len(names) < k:
+                names.append(line[1:].split()[0])
+    with gzip.open(out + ".frag.gz", "wt") as f:
+        for name in names:
+            f.write(f"ACGT\t1\t100\t0\t100\ttarget\t{name}\n")
+    with open(out + ".mapstat", "w") as f:
+        f.write("## method\tKMA\n# refSequence\n" + "\t".join(["target"] + ["0"] * 12 + [str(k), "0"]) + "\n")
+    sys.exit(0)
+name, seq = next(records(inputs[0]))
+for suffix in (".frag.gz", ".frag_raw.gz"):
+    with gzip.open(out + suffix, "wt") as f:
+        f.write(f"{seq}\t1\t100\t0\t{len(seq)}\tpan_27\t{name}\n")
+"""
+
+FAKE_SPADES = r"""
+import os, sys
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("SPAdes genome assembler v3.15.5"); sys.exit(0)
+out = args[args.index("-o") + 1]
+os.makedirs(out, exist_ok=True)
+gene = open(os.environ["FAKE_GENE"]).read()
+left, right = "ACGTTGCA" * 40, "TTGACCAG" * 40
+if os.environ.get("FAKE_NO_ARG_GRAPH") == "1":
+    gene = "GGGAAACCC" * 100
+arg = left[-100:] + gene + right[:100]
+with open(os.path.join(out, "scaffolds.fasta"), "w") as f:
+    f.write(f">NODE_1_length_{len(left + gene + right)}_cov_10.0\n{left + gene + right}\n")
+graph = (f"S\t2\t{arg}\tDP:f:20.0\tKC:i:1000\nS\t1\t{left}\tDP:f:10.0\nS\t3\t{right}\tDP:f:10.0\n"
+         "L\t1\t+\t2\t+\t87M\nL\t2\t+\t3\t+\t87M\n")
+with open(os.path.join(out, "assembly_graph_with_scaffolds.gfa"), "w") as f:
+    f.write(graph.replace("S\t2\t", "S\t20\t").replace("\t2\t", "\t20\t"))
+if os.environ.get("FAKE_NO_STRAIN") != "1":
+    with open(os.path.join(out, "strain_graph.gfa"), "w") as f:
+        f.write(graph)
+"""
+
+
+def fake_prefix(root: Path) -> Path:
+    bin_dir = root / "bin"
+    bin_dir.mkdir(parents=True)
+    for name, body in (("kma", FAKE_KMA), ("spades.py", FAKE_SPADES)):
+        exe = bin_dir / name
+        exe.write_text(f"#!{sys.executable}\n{body}")
+        exe.chmod(0o755)
+    return root
+
+
+@pytest.fixture
+def env(tmp_path: Path, fixture1: dict[str, Path], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    from make_fixture import read_fasta
+
+    gene = tmp_path / "gene.txt"
+    gene.write_text(read_fasta(fixture1["db"])["pan_27"])
+    monkeypatch.setenv("FAKE_GENE", str(gene))
+    monkeypatch.setenv("FAKE_CALLS", str(tmp_path / "calls.txt"))
+    monkeypatch.setenv("FAKE_PICKS", "5,10,15,15")
+    return {"tmp": tmp_path, "prefix": fake_prefix(tmp_path / "env"), "fx": fixture1}
+
+
+def cfg(e: dict[str, Any], name: str = "run", **kw: Any) -> RunConfig:
+    fx = e["fx"]
+    base: dict[str, Any] = {
+        "reads_1": fx["read_1"],
+        "reads_2": fx["read_2"],
+        "singletons": fx["singletons"],
+        "targets": fx["db"],
+        "out_prefix": e["tmp"] / name / "fx",
+        "tool_prefix": e["prefix"],
+        "profile": "msg",
+        "target_source": "strain-graph",
+    }
+    return RunConfig(**{**base, **kw})
+
+
+def targets_table(prefix: Path) -> list[dict[str, str]]:
+    return list(csv.DictReader(Path(f"{prefix}.targets.tsv").open(), delimiter="\t"))
+
+
+def records(path: Path) -> list[str]:
+    return [line[1:] for line in path.read_text().splitlines() if line.startswith(">")]
+
+
+def test_strain_graph_targets_are_the_arg_neighbourhood(env: dict[str, Any]) -> None:
+    c = cfg(env)
+    m = run_workflow(c)
+    assert m["target_source"] == "strain-graph" and m["profile"] == "msg" and m["target_fallbacks"] == []
+    r0 = c.work_dir / "round_000"
+    assert records(r0 / "next_targets.fasta") == ["seg_2_arg", "seg_1_neighbour", "seg_3_neighbour"]
+    # the next round recruits against exactly these segments, unchanged
+    assert (c.work_dir / "round_001" / "target.fasta").read_bytes() == (r0 / "next_targets.fasta").read_bytes()
+    prov = json.loads((r0 / "targets_provenance.json").read_text())
+    assert (
+        prov["source"] == "strain-graph"
+        and prov["graph"].endswith("strain_graph.gfa")
+        and len(prov["graph_sha256"]) == 64
+    )
+    assert [(lk["a"], lk["a_orient"], lk["b"], lk["b_orient"], lk["overlap"]) for lk in prov["links"]] == [
+        ("1", "+", "2", "+", 87),
+        ("2", "+", "3", "+", 87),
+    ]
+    assert prov["arg_alignments"][0]["segment"] == "2" and prov["arg_alignments"][0]["strand"] == "+"
+    assert prov["branching_ends"] == {"2": {"left": 1, "right": 1}} and not prov["ambiguous"]
+    rows = targets_table(c.out_prefix)
+    assert {r["source"] for r in rows} == {"strain-graph"} and rows[0]["arg_segments"] == "1"
+    assert rows[0]["neighbour_segments"] == "2" and rows[0]["fallback_reason"] == ""
+    # the four outputs still come from the legacy scaffold selection (D39)
+    final = Path(m["outputs"][".fasta"]["path"]).read_text()
+    assert final.startswith(">NODE_1_length_") and m["outputs_from_round"] == m["rounds"] - 1
+
+
+def test_final_graph_source_reads_the_final_graph(env: dict[str, Any]) -> None:
+    c = cfg(env, target_source="final-graph")
+    run_workflow(c)
+    r0 = c.work_dir / "round_000"
+    assert records(r0 / "next_targets.fasta")[0] == "seg_20_arg"
+    assert json.loads((r0 / "targets_provenance.json").read_text())["graph"].endswith(
+        "assembly_graph_with_scaffolds.gfa"
+    )
+
+
+def test_missing_strain_graph_falls_back_to_scaffolds(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_NO_STRAIN", "1")
+    c = cfg(env)
+    m = run_workflow(c)
+    rows = targets_table(c.out_prefix)
+    assert {r["source"] for r in rows} == {"scaffolds (fallback)"}
+    assert all("strain_graph.gfa missing" in r["fallback_reason"] for r in rows)
+    assert len(m["target_fallbacks"]) == m["rounds"]
+    r0 = c.work_dir / "round_000"
+    assert (r0 / "next_targets.fasta").read_bytes() == (r0 / "selected.fasta").read_bytes()
+
+
+def test_graph_without_arg_segment_falls_back(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_NO_ARG_GRAPH", "1")
+    c = cfg(env)
+    run_workflow(c)
+    assert {r["fallback_reason"] for r in targets_table(c.out_prefix)} == {"no ARG segment in the graph"}
+
+
+def test_scaffold_control_is_unchanged(env: dict[str, Any]) -> None:
+    c = cfg(env, profile="compat", target_source="scaffolds")
+    m = run_workflow(c)
+    assert {r["source"] for r in targets_table(c.out_prefix)} == {"scaffolds"} and m["target_source"] == "scaffolds"
+    for rd in sorted(c.work_dir.glob("round_*")):
+        assert (rd / "next_targets.fasta").read_bytes() == (rd / "selected.fasta").read_bytes()
+    calls = (env["tmp"] / "calls.txt").read_text()
+    assert "-sam" not in calls  # no graph alignment in the control
+
+
+@pytest.mark.parametrize(("profile", "source"), [("compat", "strain-graph"), ("msg", "scaffolds")])
+def test_profile_and_target_source_must_match(env: dict[str, Any], profile: str, source: str) -> None:
+    with pytest.raises(ValueError, match="profile"):
+        cfg(env, profile=profile, target_source=source)
+
+
+def test_graph_mode_resumes_to_identical_outputs(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    whole = cfg(env, "whole")
+    run_workflow(whole)
+    monkeypatch.setenv("FAKE_FAIL_ROUND", "2")
+    broken = cfg(env, "resumed")
+    with pytest.raises(ToolError):
+        run_workflow(broken)
+    monkeypatch.delenv("FAKE_FAIL_ROUND")
+    resume_workflow(broken.work_dir)
+    for suffix in (".fasta", ".gfa", ".targets.tsv", ".arg_hits.tsv"):
+        assert Path(f"{whole.out_prefix}{suffix}").read_bytes() == Path(f"{broken.out_prefix}{suffix}").read_bytes()
+    a = gzip.decompress(Path(f"{whole.out_prefix}.reads_history.tsv.gz").read_bytes())
+    b = gzip.decompress(Path(f"{broken.out_prefix}.reads_history.tsv.gz").read_bytes())
+    assert a == b

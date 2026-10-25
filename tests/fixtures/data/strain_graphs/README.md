@@ -8,3 +8,4 @@ Copied unchanged from the M3 parity runs (Slurm job 180829; Python `compat`, KMA
 | `F4_round000_strain_graph.gfa` | F4 near-identical alleles, round 0 | ARG split into 4 segments: shared 376 + 499 bp, and a 175 bp bubble (one branch per allele); flanks of both contexts attach to the shared parts |
 | `F4_round000_assembly_graph.gfa` | same round, final graph | the bubble collapsed: one 876 bp ARG segment |
 | `F2_round003_strain_graph.gfa` | F2 IS-flanked plasmid, round 3 | the plateau round: a 2,250 bp ARG segment and a 258 bp segment linked to **both** of its ends (`3+ 5+`, `3+ 5-`), consistent with the IS repeat on both sides |
+| `F4_round000_segments_vs_pan27_pan81.kma1.6.18.sam` | the 8 segments of `F4_round000_strain_graph.gfa` aligned by KMA 1.6.18 against `pan_27` + `pan_81` with the legacy selection flags and `-sam` (`kma -i segs.fa -o out -tmp -t_db seeds -ID 50 -na -nc -a -proxi -0.7 -t 1 -sam`) | parser fixture for KMA-based ARG-segment detection |

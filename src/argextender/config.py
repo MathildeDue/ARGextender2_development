@@ -43,12 +43,19 @@ class RunConfig(BaseModel):
     kma_select_flags: tuple[str, ...] = SELECT_FLAGS
     spades_flags: tuple[str, ...] = LEGACY_SPADES_FLAGS
     keep_round_files: bool = True
+    target_source: str = Field(
+        "scaffolds",
+        description="next-round targets: scaffolds (legacy selection, compat) or the ARG neighbourhood of "
+        "strain-graph / final-graph (profile msg, M-sg)",
+    )
+    graph_depth: int = 1  # links from ARG segments (msg)
+    graph_min_length: int = 0  # minimum neighbour length (msg)
 
     @field_validator("profile")
     @classmethod
     def _profile(cls, v: str) -> str:
-        if v != "compat":
-            raise ValueError("only the 'compat' profile exists in M3")
+        if v not in ("compat", "msg"):
+            raise ValueError("profile must be compat or msg (experimental graph targets, M-sg)")
         return v
 
     @field_validator("schedule")
@@ -71,6 +78,18 @@ class RunConfig(BaseModel):
         if v < 1:
             raise ValueError("threads must be >= 1")
         return v
+
+    @model_validator(mode="after")
+    def _target_source(self) -> RunConfig:
+        if self.target_source not in ("scaffolds", "strain-graph", "final-graph"):
+            raise ValueError("target_source must be scaffolds, strain-graph or final-graph")
+        if self.profile == "compat" and self.target_source != "scaffolds":
+            raise ValueError("graph targets need --profile msg; compat keeps the legacy scaffold targets")
+        if self.profile == "msg" and self.target_source == "scaffolds":
+            raise ValueError("profile msg needs --target-source strain-graph or final-graph")
+        if self.graph_depth < 1 or self.graph_min_length < 0:
+            raise ValueError("graph_depth must be >= 1 and graph_min_length >= 0")
+        return self
 
     @model_validator(mode="after")
     def _inputs(self) -> RunConfig:

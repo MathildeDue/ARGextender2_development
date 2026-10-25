@@ -149,7 +149,22 @@ def make_config(**kw: Any) -> RunConfig:
     type=click.Path(exists=True, file_okay=False, path_type=Path),
     help="Environment whose bin/ supplies kma and spades.py (default: PATH).",
 )
-@click.option("--profile", type=click.Choice(["compat"]), default="compat", show_default=True)
+@click.option(
+    "--profile",
+    type=click.Choice(["compat", "msg"]),
+    default="compat",
+    show_default=True,
+    help="compat: legacy scaffold targets; msg: experimental graph targets (M-sg).",
+)
+@click.option(
+    "--target-source",
+    type=click.Choice(["scaffolds", "strain-graph", "final-graph"]),
+    default="scaffolds",
+    show_default=True,
+    help="Next-round targets (graph sources need --profile msg).",
+)
+@click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (msg).")
+@click.option("--graph-min-length", type=int, default=0, show_default=True, help="Minimum neighbour length (msg).")
 @click.option("--schedule", type=click.Choice(["A"]), default="A", show_default=True)
 @click.option(
     "--stop-rule",
@@ -172,6 +187,9 @@ def run(
     out_prefix: Path,
     tool_prefix: Path | None,
     profile: str,
+    target_source: str,
+    graph_depth: int,
+    graph_min_length: int,
     schedule: str,
     stop_rule: str,
     max_rounds: int,
@@ -186,6 +204,9 @@ def run(
     config = make_config(
         **inputs,
         profile=profile,
+        target_source=target_source,
+        graph_depth=graph_depth,
+        graph_min_length=graph_min_length,
         schedule=schedule,
         out_prefix=out_prefix,
         tool_prefix=tool_prefix,

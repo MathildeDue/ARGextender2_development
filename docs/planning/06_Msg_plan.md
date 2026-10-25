@@ -1,6 +1,6 @@
 # M-sg plan: strain-graph targets
 
-2026-10-25 · Status: **planning; graph parser, ARG-segment detection and neighbourhood extraction implemented and unit-tested; not wired into the workflow; no integration run yet** · Plan references: §7.2, D38, D39, D40, D42; investigation §11.3, §13
+2026-10-25 · Status: **graph-target mode implemented and unit-tested (profile `msg`); integration experiment prepared, not submitted** (decisions of 2026-10-25: four legacy outputs unchanged, no joined contexts; separate unchanged segments; pinned KMA for ARG segments; scaffold mode as unchanged control) · Plan references: §7.2, D38, D39, D40, D42; investigation §11.3, §13
 
 M-sg replaces the legacy scaffold selection, as the source of the next round's recruitment targets, by the ARG-associated segments of SPAdes' `strain_graph.gfa` and their directly linked neighbours. Everything else stays as in M3 (`compat`): KMA 1.6.18, SPAdes 3.15.5, schedule A, the same stop rule and rounds. It is measured on its own, before and separately from the A/B/C comparison (D40).
 
@@ -67,3 +67,31 @@ M-sg replaces the legacy scaffold selection, as the source of the next round's r
 1. D39 consequence: (a) only, or (a) + (b) an additional `arg_contexts.fasta` of unambiguous one-sided graph paths.
 2. ARG-segment aligner for real data: the `arg_hits` aligner decision (minimap2) or KMA on segments.
 3. Approval to wire the extractor into the workflow (profile `v2`, `--targets-from strain-graph|final-graph|scaffolds`), then to run the §7 experiment.
+
+## 8. Implementation and validation (2026-10-25)
+
+**Decisions applied.** The four legacy outputs are unchanged and still come from the legacy scaffold selection of the last round (D39); no graph segments are joined into new contexts. Graph targets are separate, unchanged segments with their IDs, orientations, links and provenance; no branch is traversed or merged. ARG segments are found with the pinned **KMA 1.6.18** (no new dependency).
+
+**KMA-based ARG-segment detection** (`src/argextender/graph/kma_segments.py`). Segments are aligned to the seeds with the legacy selection flags plus `-mrs 0 -sam`; KMA's extended CIGAR gives exact, indel-aware identity. Two KMA behaviours found and handled:
+
+- KMA does not clip inside the reference: a segment with part of a gene and then flank is aligned through to the reference end (and without `-mrs 0` not reported at all). Each alignment is reduced to its best local window (+1 per match, −9 per mismatch/indel column, so a window scores ≥ 0 exactly when its identity is ≥ 90%, the candidate criterion);
+- the SAM flag stays 0 when KMA reverse-complements a segment (`SEQ` is in the reference's orientation); the strand is taken from `SEQ`, not the flag.
+
+ARG segment = local window ≥ 90% identity over ≥ 100 bp and more than the link overlap (88 bp).
+
+**Validation against synthetic truth** (`slurm/msg_kma_detection.py`, 25 cases, KMA 1.6.18, < 1 s, run in the interactive allocation; results `runs/msg/kma_detection/`): **detection correct in 24 / 24 cases**: full genes on both strands, partial 5′ and 3′ ends continuing into flank (also reversed), internal and short pieces (300, 175, 120 bp), the 95 bp piece and the 87 bp k-mer overlap correctly rejected, 2/5/8% substitutions (random spacing), 3/10/30 bp insertions and deletions (identity exact to 0.0001), indels near both ends, the `pan_81` allele, a decoy gene and random sequence correctly rejected. **Known limitation (1 case, reported):** 8.3% substitutions spaced evenly every 12 bp leave no exact KMA k-mer (16 bp) and are not detected; the same divergence with random spacing is. **Interval accuracy** (reported, not a criterion): in 2 cases the window differs from the true interval: +3 bp where random flank bases match the gene by chance, and 84% of the gene where a local mismatch cluster near the end falls below 90%. The gapless aligner, for comparison, stops at the first indel (covers 0–438 of 876 in every indel case).
+
+**Workflow** (`src/argextender/graph/targets.py`, orchestrator, CLI): `--profile msg --target-source strain-graph|final-graph [--graph-depth 1] [--graph-min-length 0]`; `--profile compat` keeps `--target-source scaffolds` and is unchanged (209 tests pass; its next targets are byte-identical to the selected scaffolds). Per round: `next_targets.fasta`, `targets_provenance.json` (source, graph checksum, segments with roles, lengths, depths, the links among them and leaving them with orientations, KMA alignments with strand, branch/bubble/repeat/disconnected/multi-seed flags), and `<prefix>.targets.tsv`; the manifest records the target source and every fallback. Fallback to scaffold targets with the reason: no assembly in the round, graph file missing (e.g. `--sc` mode), unusable graph, no ARG segment. Resume works in graph mode (tested).
+
+## 9. Integration experiment (prepared, for review)
+
+```bash
+cd /hpc/projects/2026/unseenbio/ARGprofiler2 && mkdir -p runs/slurm
+j=$(sbatch --parsable slurm/msg_targets.sbatch)          # 12 tasks: F1–F6 x {strain-graph, final-graph}
+sbatch --dependency=afterany:$j slurm/msg_analysis.sbatch $j
+```
+
+- Settings identical to the M3 scaffold-only control runs (reused, not rerun: F1 job 180826, F2–F5 180829, F6 180838): KMA 1.6.18 and SPAdes 3.15.5 from `argextender-dev`, schedule A, `legacy-corrected`, max rounds 25, threads 1, 27-gene DB, the same reads; only `--profile msg --target-source` differ. The analysis checks this per run (config, executables, input checksums) and flags any difference.
+- Resources: 12 × (1 CPU, 4 GB, 30 min) on the 56-CPU nodes; analysis 1 CPU, 4 GB, 30 min (the control-only smoke test took 8 s).
+- Reported: per round, recruited-read identities (Jaccard with the control), precision/recall of direct and rescued reads within 1/5/10/20 kb of the true ARGs, paralog and homolog reads, template size, target source and fallbacks; final correct ARG flank, flank precision, incorrect joins, ARG and context recovery, context in any scaffold; wall time, KMA/SPAdes calls, rounds and stopping.
+

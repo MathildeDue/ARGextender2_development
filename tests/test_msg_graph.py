@@ -166,3 +166,43 @@ def test_no_arg_segment(tmp_path: Path) -> None:
     gfa.write_text(f"S\tother\t{'ACGT' * 300}\n")
     g = parse_gfa(gfa)
     assert find_arg_segments(g, SEED) == [] and neighbourhood(g, []).segments == []
+
+
+# --- KMA-based ARG-segment detection (argextender.graph.kma_segments) ------------------------
+
+
+def test_kma_sam_detection_on_the_f4_strain_graph() -> None:
+    from argextender.graph.kma_segments import arg_alignments, parse_sam
+
+    sam = GRAPHS / "F4_round000_segments_vs_pan27_pan81.kma1.6.18.sam"
+    g = parse_gfa(GRAPHS / "F4_round000_strain_graph.gfa")
+    alignments = {a.query: a for a in parse_sam(sam)}
+    assert set(alignments) == {"3", "5", "7", "9", "11", "13", "15", "17"}
+    kept = {a.query for a in arg_alignments(list(alignments.values()), g.max_overlap)}
+    assert kept == {"11", "13", "15", "17"}  # the flanks' 87 bp overlap alone is not an ARG hit
+    a15 = alignments["15"]
+    assert (a15.matches, a15.mismatches, a15.identity) == (174, 1, pytest.approx(174 / 175))  # the allele branch
+    # KMA 1.6.18 leaves the flag at 0 although SEQ is reverse-complemented: strand comes from SEQ
+    assert not a15.reverse and a15.strand(g.segments["15"].sequence) == "-"
+    assert alignments["9"].strand(g.segments["9"].sequence) == "+"
+
+
+def test_local_window_trims_unrelated_flank() -> None:
+    from argextender.graph.kma_segments import best_window, cigar_ops
+
+    # 400 matching bases, then an unrelated tail forced into the alignment (mismatches and gaps)
+    ops = cigar_ops("400=" + "1X2=3I1X1D" * 40)
+    i, j = best_window(ops) or (0, 0)
+    assert (i, j) == (0, 400)
+    # isolated mismatches or a short indel inside a gene do not split it (window identity stays >= 90%)
+    assert best_window(cigar_ops("300=1X300=3I276=")) == (0, 880)
+    assert best_window(cigar_ops("5X")) is None
+
+
+def test_cigar_with_plain_m_is_refused(tmp_path: Path) -> None:
+    from argextender.graph.kma_segments import parse_cigar
+
+    with pytest.raises(ValueError, match="uses M"):
+        parse_cigar("100M")
+    with pytest.raises(ValueError, match="bad CIGAR"):
+        parse_cigar("10=Z")

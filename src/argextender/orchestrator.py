@@ -46,6 +46,7 @@ from argextender.config import RunConfig
 from argextender.errors import ConfigError, InputError
 from argextender.extract.scaffolds import LegacyScaffoldSelection, Selection
 from argextender.fastq import ReadSet, load_reads, parse_internal_id, write_internal_copies, write_records
+from argextender.graph.targets import GraphTargets
 from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
 from argextender.runio import EventLog, HistoryEntry, RoundRow, fasta_stats, write_history, write_rounds
@@ -284,15 +285,21 @@ class Workflow:
     ) -> dict[str, Any]:
         cfg = self.config
         extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
+        seed_lengths = {h.split()[0]: len(s) for h, s in read_fasta_records(self.work / "seeds.fasta")}
+        next_targets = GraphTargets(
+            cfg.target_source, kma, self.work / "db" / "selection", seed_lengths, cfg.graph_depth, cfg.graph_min_length
+        )
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         rnd = start_round
-        target = self.work / "seeds.fasta" if rnd == 0 else round_dir(self.work, rnd - 1) / "selected.fasta"
+        target = self.work / "seeds.fasta" if rnd == 0 else round_dir(self.work, rnd - 1) / "next_targets.fasta"
         while True:
             r_t0 = time.perf_counter()
             result, direct, rescued, pool, readcount, matched = self.round(
                 rnd, target, reads, internal, kma, spades, extractor
             )
-            targets_empty = result[1].contigs == 0
+            # the next round's targets: the selected scaffolds (compat) or the graph neighbourhood (msg)
+            rt = next_targets.build(round_dir(self.work, rnd), result[0], result[1])
+            targets_empty = rt.records == 0
             stopping = (
                 stop.after_round_zero(targets_empty)
                 if rnd == 0
@@ -334,6 +341,8 @@ class Workflow:
                     "valid": round_valid(rd),
                     "selected_sha256": sha256_file(rd / "selected.fasta"),
                     "recruited_sha256": sha256_file(rd / "recruited_reads.txt"),
+                    "next_targets_sha256": sha256_file(rt.path),
+                    "targets": {k: v for k, v in asdict(rt).items() if k != "path"},
                     "row": asdict(row),
                 }
             )
@@ -346,11 +355,13 @@ class Workflow:
                 rescued=len(rescued),
                 readcount_aln=readcount,
                 selected=n_sel,
+                next_targets=rt.source,
+                fallback_reason=rt.fallback_reason,
                 stopped_by=stop.stopped_by,
             )
             if stopping:
                 break
-            target = result[1].targets
+            target = rt.path
             rnd += 1
         return self.finish(stop, kma, events, t0)
 
@@ -419,6 +430,7 @@ class Workflow:
         from_round = valid[-1] if valid else None
         outputs = self.write_outputs(from_round, kma)
         write_rounds(self.rows, Path(f"{cfg.out_prefix}.rounds.tsv"))
+        self.write_targets_table(Path(f"{cfg.out_prefix}.targets.tsv"))
         write_history(list(self.history.values()), Path(f"{cfg.out_prefix}.reads_history.tsv.gz"))
         contigs = read_fasta_records(Path(f"{cfg.out_prefix}.fasta"))
         seeds = read_fasta_records(self.work / "seeds.fasta")
@@ -462,6 +474,12 @@ class Workflow:
             "stopped_by": stop.stopped_by,
             "outputs_from_round": from_round,
             "frag_annotation": "selection run" if cfg.final_annotation_db is None else str(cfg.final_annotation_db),
+            "target_source": cfg.target_source,
+            "target_fallbacks": [
+                {"round": e["round"], "reason": e.get("targets", {}).get("fallback_reason")}
+                for e in self.checkpoint["rounds"]
+                if e.get("targets", {}).get("fallback_reason")
+            ],
             "outputs": outputs,
             "arg_hits": {"rows": len(hits), "file": f"{cfg.out_prefix}.arg_hits.tsv"},
             "platform": {
@@ -477,6 +495,27 @@ class Workflow:
         Path(f"{cfg.out_prefix}.run_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
         events("done", stopped_by=stop.stopped_by, rounds=len(self.rows), outputs_from_round=from_round)
         return manifest
+
+    def write_targets_table(self, path: Path) -> None:
+        """Per round: where the next round's targets came from, and why a fallback happened."""
+        columns = (
+            "round",
+            "source",
+            "fallback_reason",
+            "records",
+            "bp",
+            "arg_segments",
+            "neighbour_segments",
+            "ambiguous",
+        )
+        with path.open("w") as handle:
+            handle.write("\t".join(columns) + "\n")
+            for entry in self.checkpoint["rounds"]:
+                tg = entry.get("targets", {})
+                values = [entry["round"], *(tg.get(c) for c in columns[1:])]
+                handle.write(
+                    "\t".join("" if v is None else str(int(v) if isinstance(v, bool) else v) for v in values) + "\n"
+                )
 
     def tool_calls(self) -> dict[str, int]:
         """Commands run per tool over all sessions (from tools.log)."""

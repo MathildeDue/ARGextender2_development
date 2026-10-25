@@ -53,6 +53,32 @@ class Kma:
         args = ["-i", *map(str, reads), "-o", str(out), "-tmp", "-t_db", str(db), *self.recruit_flags]
         self._run([*args, "-t", str(self.threads)], out.parent)
 
+    def align_sam(self, queries: Path, db: Path, out: Path, flags: tuple[str, ...]) -> Path:
+        """`kma -i QUERIES -o OUT -tmp -t_db DB FLAGS -t T -sam`; the SAM (KMA's stdout) goes to OUT.sam."""
+        cmd = [
+            self.exe,
+            "-i",
+            str(queries),
+            "-o",
+            str(out),
+            "-tmp",
+            "-t_db",
+            str(db),
+            *flags,
+            "-t",
+            str(self.threads),
+            "-sam",
+        ]
+        self.calls.append(cmd)
+        sam = Path(f"{out}.sam")
+        with self.log.open("a") if self.log else open("/dev/null", "w") as log, sam.open("w") as stdout:
+            log.write("Running cmd:\t" + " ".join(cmd) + "\n")
+            log.flush()
+            proc = subprocess.run(cmd, cwd=out.parent, stdout=stdout, stderr=log, check=False, env=self.env)
+        if proc.returncode != 0:
+            raise ToolError(f"KMA failed (exit {proc.returncode}): {' '.join(cmd)}")
+        return sam
+
     def select(self, contigs: Path, db: Path, out: Path) -> None:
         """`kma -i CONTIGS -o OUT -tmp -t_db DB -ID 50 -na -nc -a -proxi -0.7 -t T` (writes .frag_raw.gz)."""
         args = ["-i", str(contigs), "-o", str(out), "-tmp", "-t_db", str(db), *self.select_flags]
