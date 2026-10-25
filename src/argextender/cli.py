@@ -103,6 +103,81 @@ def legacy_run(
     )
 
 
+@cli.command("run")
+@click.option("--reads-1", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+@click.option("--reads-2", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True)
+@click.option("--singletons", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--targets",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    required=True,
+    help="Initial target FASTA; in compat also the selection database, as in targetAsm.pl.",
+)
+@click.option("--out-prefix", type=click.Path(path_type=Path), required=True)
+@click.option(
+    "--tool-prefix",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Environment whose bin/ supplies kma and spades.py (default: PATH).",
+)
+@click.option("--profile", type=click.Choice(["compat"]), default="compat", show_default=True)
+@click.option("--schedule", type=click.Choice(["A"]), default="A", show_default=True)
+@click.option(
+    "--stop-rule",
+    type=click.Choice(["legacy-corrected", "fixed-rounds"]),
+    default="legacy-corrected",
+    show_default=True,
+)
+@click.option(
+    "--max-rounds",
+    "max_rounds",
+    type=int,
+    default=25,
+    show_default=True,
+    help="Loop rounds after round 0 (legacy iter); -1 = no limit (legacy-corrected only).",
+)
+@click.option("--threads", type=int, default=1, show_default=True)
+@click.option("--expect-kma", default="1.6.18", show_default=True)
+@click.option("--expect-spades", default="3.15.5", show_default=True)
+def run(
+    reads_1: Path,
+    reads_2: Path,
+    singletons: Path | None,
+    targets: Path,
+    out_prefix: Path,
+    tool_prefix: Path | None,
+    profile: str,
+    schedule: str,
+    stop_rule: str,
+    max_rounds: int,
+    threads: int,
+    expect_kma: str,
+    expect_spades: str,
+) -> None:
+    """Run ARGextender 2.0 (M3: profile compat, schedule A, legacy scaffold targets)."""
+    from argextender.config import RunConfig
+    from argextender.orchestrator import run_workflow
+
+    config = RunConfig(
+        profile=profile,
+        schedule=schedule,
+        reads_1=reads_1,
+        reads_2=reads_2,
+        singletons=singletons,
+        targets=targets,
+        out_prefix=out_prefix,
+        tool_prefix=tool_prefix,
+        expected_versions={"kma": expect_kma, "spades.py": expect_spades},
+        stop_rule=stop_rule,
+        max_loop_rounds=None if max_rounds < 0 else max_rounds,
+        threads=threads,
+    )
+    manifest = run_workflow(config, sys.argv)
+    click.echo(
+        f"Finished: {manifest['rounds']} rounds, stopped by {manifest['stopped_by']}; "
+        f"manifest: {out_prefix}.run_manifest.json"
+    )
+
+
 def main() -> None:
     try:
         cli(standalone_mode=False)

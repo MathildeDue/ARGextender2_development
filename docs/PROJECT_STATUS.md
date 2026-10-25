@@ -1,6 +1,6 @@
 # ARGextender 2.0: project status
 
-Updated 2026-10-24. Short overview; details in `planning/02_development_plan.md` (decisions, roadmap), `reports/` (milestone reports; latest results in `reports/M2_progress.md`) and `hpc/README.md` (how jobs run). Synthetic data only so far; CAMI is handled separately and not used by these jobs.
+Updated 2026-10-25. Short overview; details in `planning/02_development_plan.md` (decisions, roadmap), `reports/` (milestone reports; latest results in `reports/M2_progress.md`) and `hpc/README.md` (how jobs run). Synthetic data only so far; CAMI is handled separately and not used by these jobs.
 
 ## Goal in one paragraph
 
@@ -12,8 +12,8 @@ ARGextender recovers the genomic context (flanks) of antimicrobial-resistance ge
 |---|---|
 | M1 Foundation + legacy harness | **Complete** (2026-10-23, job 179679: 96 tests, all acceptance criteria) |
 | V1 KMA with read and short-segment templates | **Complete** (qualified GO / GO) |
-| M2 Fixtures, evaluation, baseline characterisation | **In progress**: fixtures, truth, evaluation spec v3 and scoring done; pilot run; **stopping-corrected comparator validated** (12/12); full arrays on hold |
-| M3 Python core (`compat`) | Planned (`planning/04_M3_plan.md`), **not started** (awaiting review) |
+| M2 Fixtures, evaluation, baseline characterisation | **Partly complete, rest deferred**: fixtures, truth, evaluation spec v3, scoring, pilot and the **stopping-corrected comparator validation** (12/12) done; full arrays deferred while M3 runs |
+| M3 Python core (`compat`) | **Active** (started 2026-10-25, `planning/04_M3_plan.md`); parity reference: corrected comparator, KMA 1.6.18, SPAdes 3.15.5 |
 | M-sg, M4, M5, M6 | Not started |
 
 ## Controls used in M2 (synthetic fixtures)
@@ -37,12 +37,13 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 6. **The KMA version** (1.4.9 vs 1.6.18) changes how much disconnected context is recruited, not the final ARG-flank result on these fixtures.
 7. **Empty singletons file**: the baseline fails with KMA 1.4.9 (documented legacy limitation); KMA 1.6.18 accepts it.
 
-## Ongoing / prepared (not submitted)
+## Ongoing
 
-- Full M2 arrays (13 scenarios) on hold until the design is decided: vendored script, corrected comparator, or both; plus a full-PanRes control.
+- **M3**: the Python `compat` workflow (schedule A with legacy scaffold targets) runs end to end (`argextender run`): input validation, KMA recruitment with internal mate IDs and mate rescue, explicit rounds and the corrected stop rule, SPAdes 3.15.5, legacy scaffold selection, the four outputs, manifest and logs. Unit-tested with real KMA output and stand-in tools; real-tool parity job prepared (`slurm/m3_parity.sbatch`). Not yet: checkpoint/resume, `arg_hits.tsv`, safety limits.
+- Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
 ## Next three actions
 
-1. Review the comparator validation and decide the full M2 array design (vendored vs corrected; full-PanRes control).
-2. Run the full M2 arrays and the remaining M2 items (R and safety-limit proposals, M2 report).
-3. Approve the M3 plan decisions (parity against the comparator, deliberate differences) and start M3.
+1. M3: run the Python-vs-comparator parity job on F1 (Slurm, needs approval), then on F2–F5.
+2. M3: checkpoint/resume and the remaining work packages (`planning/04_M3_plan.md` §2).
+3. Later: the full M2 arrays and full-PanRes control, then M-sg.

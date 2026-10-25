@@ -1,0 +1,76 @@
+"""Run configuration (plan §11). Defaults are the legacy values (D12); every value is recorded in the manifest."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from argextender.assemble.spades import LEGACY_SPADES_FLAGS
+from argextender.recruit.kma import INDEX_FLAGS, RECRUIT_FLAGS, SELECT_FLAGS
+from argextender.stop import STOP_RULES
+
+# Tool versions for ARGextender 2.0 (plan D7, D44).
+DEV_VERSIONS = {"kma": "1.6.18", "spades.py": "3.15.5"}
+
+
+class RunConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    profile: str = "compat"
+    schedule: str = "A"
+    reads_1: Path
+    reads_2: Path
+    singletons: Path | None = None
+    targets: Path = Field(description="initial target FASTA; in compat also the selection database (as targetAsm.pl)")
+    out_prefix: Path
+    tool_prefix: Path | None = Field(None, description="environment whose bin/ supplies kma and spades.py")
+    expected_versions: dict[str, str] = Field(default_factory=lambda: dict(DEV_VERSIONS))
+    stop_rule: str = "legacy-corrected"
+    max_loop_rounds: int | None = 25  # legacy iter = 25 (ARGprofiler); None = no limit
+    threads: int = 1
+    kma_index_flags: tuple[str, ...] = INDEX_FLAGS
+    kma_recruit_flags: tuple[str, ...] = RECRUIT_FLAGS
+    kma_select_flags: tuple[str, ...] = SELECT_FLAGS
+    spades_flags: tuple[str, ...] = LEGACY_SPADES_FLAGS
+    keep_round_files: bool = True
+
+    @field_validator("profile")
+    @classmethod
+    def _profile(cls, v: str) -> str:
+        if v != "compat":
+            raise ValueError("only the 'compat' profile exists in M3")
+        return v
+
+    @field_validator("schedule")
+    @classmethod
+    def _schedule(cls, v: str) -> str:
+        if v != "A":
+            raise ValueError("only schedule A exists in M3 (B and C are M4)")
+        return v
+
+    @field_validator("stop_rule")
+    @classmethod
+    def _stop_rule(cls, v: str) -> str:
+        if v not in STOP_RULES:
+            raise ValueError(f"stop_rule must be one of {STOP_RULES}")
+        return v
+
+    @field_validator("threads")
+    @classmethod
+    def _threads(cls, v: int) -> int:
+        if v < 1:
+            raise ValueError("threads must be >= 1")
+        return v
+
+    @model_validator(mode="after")
+    def _rounds(self) -> RunConfig:
+        if self.max_loop_rounds is not None and self.max_loop_rounds < 0:
+            raise ValueError("max_loop_rounds must be >= 0 (None = no limit)")
+        if self.stop_rule == "fixed-rounds" and self.max_loop_rounds is None:
+            raise ValueError("fixed-rounds needs max_loop_rounds")
+        return self
+
+    @property
+    def work_dir(self) -> Path:
+        return self.out_prefix.parent / f"{self.out_prefix.name}.argx_work"

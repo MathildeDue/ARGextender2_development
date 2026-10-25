@@ -1,6 +1,6 @@
 # M3 implementation plan: Python core, `compat` profile
 
-2026-10-24 · Status: **plan only, not started** (M3 needs explicit approval, D18) · Plan references: `02_development_plan.md` §6, §11, §12 (M3), D2–D45, P7
+2026-10-24, updated 2026-10-25 · Status: **active** (approved 2026-10-25; parity reference = stopping-corrected comparator with KMA 1.6.18 and SPAdes 3.15.5, P7 decided) · Plan references: `02_development_plan.md` §6, §11, §12 (M3), D2–D45, P7
 
 M3 builds the Python workflow that reproduces the legacy algorithm as **schedule A with legacy targets** (`compat`), on the architecture that schedules B and C (M4) and strain-graph targets (M-sg) will plug into. It ends when `compat` matches the stopping-corrected Perl comparator on the synthetic fixtures.
 
@@ -49,3 +49,18 @@ M3 builds the Python workflow that reproduces the legacy algorithm as **schedule
 ## 5. Out of scope for M3
 
 Schedules B and C, read-to-read templates, pool reset and saved pools (M4); strain-graph targets (M-sg); MEGAHIT; single-end mode; safety-limit values (P10, M4); containerisation (M6); any change of the KMA or SPAdes pins.
+
+## 6. Progress (2026-10-25)
+
+| Work package | Status | Where |
+|---|---|---|
+| 1. Run infrastructure | **Done except checkpoint/resume**: config (legacy defaults), work directory, `events.jsonl`, `tools.log`, `rounds.tsv`, `reads_history.tsv.gz`, `run_manifest.json` (tools with versions and checksums, inputs, host, Slurm job, git commit, resources) | `config.py`, `runio.py`, `orchestrator.py` |
+| 2. Inputs and pairs | **Done**: FASTQ/gzip parsing and validation, R1/R2 count and name consistency, empty singletons, internal mate-specific IDs (D45) | `fastq.py` |
+| 3. Recruitment | **Done**: legacy KMA index/recruitment, recruited names, Σ readCountAln, direct vs rescued, history | `recruit/kma.py`, `orchestrator.py` |
+| 4. Assembler and extractor slots | **Done**: `Assembler` + `LegacySpades` (legacy input choice `--meta`/`--sc`), `TargetExtractor` + `LegacyScaffoldSelection` (matchAsm) | `assemble/spades.py`, `extract/scaffolds.py` |
+| 5. Scheduler A and stop rules | **Done**: explicit rounds; `legacy-corrected` and `fixed-rounds`; safety-limit hooks not yet (values are M4) | `orchestrator.py`, `stop.py` |
+| 6. Outputs | **Done** for the four legacy files from one round (D17), `rounds.tsv`, read history; `arg_hits.tsv` not yet | `orchestrator.py` |
+| 7. CLI | **`argextender run` done**; `resume`, `validate-inputs` not yet | `cli.py` |
+
+Tests (no real tools): parsers reproduce targetAsm.pl's results on real KMA 1.6.18 output (`tests/fixtures/data/kma_1.6.18_F5_round0`); mate rescue equals targetAsm.pl's name-based extraction for `/1 /2`, Illumina and SRA names; commands carry the legacy flags (checked against the Perl source); the workflow with stand-in tools (`tests/test_m3_workflow.py`). Real-tool parity: `slurm/m3_parity.sbatch` (prepared).
+

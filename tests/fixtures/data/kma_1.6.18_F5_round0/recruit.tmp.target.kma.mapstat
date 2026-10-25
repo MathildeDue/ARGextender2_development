@@ -1,0 +1,10 @@
+## method	KMA
+## version	1.6.18
+## database	tmp.target.index.target
+## fragmentCount	8604
+## bpTotal	1290600
+## date	2026-10-24
+## command	kma -i "/hpc/projects/2026/unseenbio/ARGprofiler2/runs/m2/fixtures/F5_ambiguous_overlapping_hits/reads_1.fastq" "/hpc/projects/2026/unseenbio/ARGprofiler2/runs/m2/fixtures/F5_ambiguous_overlapping_hits/reads_2.fastq" "/hpc/projects/2026/unseenbio/ARGprofiler2/runs/m2/fixtures/F5_ambiguous_overlapping_hits/reads_singleton.fastq" -o "/hpc/projects/2026/unseenbio/ARGprofiler2/runs/m2/180690/s5_stopfix_kma1.6.18_whole_db/F5_ambiguous_overlapping_hits/F5_ambiguous_overlapping_hits.legacy_work/out.tmp/tmp.target.kma" -tmp -t_db /hpc/projects/2026/unseenbio/ARGprofiler2/runs/m2/180690/s5_stopfix_kma1.6.18_whole_db/F5_ambiguous_overlapping_hits/F5_ambiguous_overlapping_hits.legacy_work/out.tmp/tmp.target.index.target -mem_mode -1t1 -mrc 0.25 -ID 50 -na -nc -ef -t 1 
+# refSequence	readCount	fragmentCount	mapScoreSum	refCoveredPositions	refConsensusSum	bpTotal	depthVariance	nucHighDepthVariance	depthMax	snpSum	insertSum	deletionSum	readCountAln	fragmentCountAln
+pan_27	200	200	29277	876	876	28083	26.872181	0	44	0	0	0	199	199
+pan_2	234	234	33436	1146	1146	32086	25.828967	0	38	0	0	0	225	225
