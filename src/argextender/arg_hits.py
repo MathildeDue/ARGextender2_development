@@ -5,18 +5,30 @@ file adds the annotation of what each kept contig carries. Hits are local and
 gapless: k-mer seeded, the best diagonal per contig, reference and strand,
 trimmed to the stretch between its first and last matching k-mer (so a gene
 fragment inside a contig is found; synthetic-data adequate, like the
-evaluation aligner, spec §7, §10). Classes, with the plan's default
-thresholds:
+evaluation aligner, spec §7, §10).
 
-- `complete`: identity >= 0.90 and seed coverage >= 0.90;
+A hit is reported if it meets the established candidate-hit criterion,
+>= 90% identity over >= 100 bp (spec §3.1; the constants of
+`argextender.eval.metrics`). Classes (plan §9 defaults):
+
+- `complete`: seed coverage >= 0.90;
 - `partial-truncated`: coverage < 0.90 and the hit runs into a contig end
   (the contig stops inside the gene);
-- `partial-internal`: coverage < 0.90 and the hit lies inside the contig;
-- `low-identity`: identity < 0.90 (whatever the coverage).
+- `partial-internal`: coverage < 0.90 and the hit lies inside the contig.
 
-Hits are reported down to ARG_HIT_MIN_IDENTITY over >= ARG_HIT_MIN_BP. All
-classes are kept (D11). Flanks are the contig bases outside the hit, in gene
-orientation (upstream = before the gene's 5' end).
+The plan's `low-identity` class (identity < 0.90) cannot occur at this
+reporting criterion and is not produced. All classes are kept (D11). Flanks
+are the contig bases outside the hit, in gene orientation (upstream = before
+the gene's 5' end).
+
+**Limitations (synthetic testing only; approved 2026-10-25).** The aligner
+is gapless: an indel inside a gene ends the hit or lowers its identity, so
+hits on real contigs with indels can be missed, truncated or misclassified.
+It reports one hit per (contig, reference) on the best diagonal, so a second
+copy of the same gene on one contig is not reported. Identity is over the
+seeded stretch only. For real data a pinned, indel-aware aligner (minimap2
+the primary candidate) is to be validated and adopted before CAMI evaluation
+(`docs/planning/05_minimap2_validation.md`).
 """
 
 from __future__ import annotations
@@ -26,9 +38,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from argextender.eval.align import revcomp
+from argextender.eval.metrics import CANDIDATE_IDENTITY, MIN_HIT_BP
 
-ARG_HIT_MIN_IDENTITY = 0.80  # reporting floor for hits [DEFAULT, proposal]
-ARG_HIT_MIN_BP = 100
+ARG_HIT_MIN_IDENTITY = CANDIDATE_IDENTITY  # 0.90: the candidate-hit criterion (spec §3.1)
+ARG_HIT_MIN_BP = MIN_HIT_BP  # 100 bp
 SEED_K = 15
 COMPLETE_IDENTITY = 0.90  # plan §9 defaults
 COMPLETE_COVERAGE = 0.90
@@ -123,7 +136,7 @@ def local_hit(contig: str, gene: str, min_identity: float, min_length: int, k: i
 
 
 def classify(identity: float, coverage: float, truncated: bool) -> str:
-    if identity < COMPLETE_IDENTITY:
+    if identity < COMPLETE_IDENTITY:  # not reached at the candidate criterion; kept for the plan's class set
         return "low-identity"
     if coverage >= COMPLETE_COVERAGE:
         return "complete"

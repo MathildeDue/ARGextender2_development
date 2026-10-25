@@ -5,3 +5,5 @@
 PanRes is published on Zenodo (concept DOI [10.5281/zenodo.8055115](https://doi.org/10.5281/zenodo.8055115)) and described at https://panres.rambio.dk/. Its releases are distributed under CC BY 4.0.
 
 The selection rule is in `../make_db_subset.py`. The subset is used only for synthetic development fixtures, never for scientific claims.
+
+`oracle_pan_27.mapstat.filtered`: a synthetic file in the format of ARGprofiler's `<sample>.mapstat.filtered` (KMA mapstat header, column header and derived columns of `mapstatFilters.R`) that lists only `pan_27`, the M2 fixtures' seed ARG. It stands in for upstream detection, which the fixtures do not have (oracle seed approximation, plan §10.5); the counts are copied from a KMA 1.6.18 mapstat row and carry no meaning.

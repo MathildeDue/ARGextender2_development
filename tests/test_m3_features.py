@@ -57,7 +57,8 @@ def test_arg_hit_classes_and_flanks() -> None:
         ("nothing", rnd(1500, 9)),
     ]
     hits = {h.contig: h for h in find_arg_hits(contigs, [("pan_1 description", GENE)])}
-    assert set(hits) == {"complete", "reverse", "truncated", "internal", "divergent"}
+    # the 88%-identity copy is below the candidate criterion (>= 90% over >= 100 bp) and not reported
+    assert set(hits) == {"complete", "reverse", "truncated", "internal"}
     c = hits["complete"]
     assert (c.hit_class, c.seed, c.strand, c.upstream_flank_bp, c.downstream_flank_bp) == (
         "complete",
@@ -79,7 +80,9 @@ def test_arg_hit_classes_and_flanks() -> None:
     t = hits["truncated"]
     assert (t.hit_class, t.truncated_5p, t.truncated_3p, t.upstream_flank_bp) == ("partial-truncated", True, False, 0)
     assert hits["internal"].hit_class == "partial-internal" and not hits["internal"].truncated_5p
-    assert hits["divergent"].hit_class == "low-identity" and 0.8 <= hits["divergent"].identity < 0.9
+    near = find_arg_hits([("near", rnd(100, 7) + mutate(GENE, 25, 2) + rnd(100, 8))], [("pan_1", GENE)])
+    # ~92% identity (over the seeded stretch): reported
+    assert [h.hit_class for h in near] == ["complete"] and 0.90 <= near[0].identity < 0.93
     assert all(h.best_for_contig for h in hits.values())
 
 

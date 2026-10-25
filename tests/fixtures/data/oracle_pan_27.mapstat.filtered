@@ -1,0 +1,8 @@
+## method	KMA
+## version	1.6.18
+## database	panres
+## fragmentCount	0
+## date	2026-10-25
+## command	synthetic: oracle detection of the fixtures' seed ARG (no upstream detection stage)
+# refSequence	readCount	fragmentCount	mapScoreSum	refCoveredPositions	refConsensusSum	bpTotal	depthVariance	nucHighDepthVariance	depthMax	snpSum	insertSum	deletionSum	readCountAln	fragmentCountAln	length	meanDepthCovered	spuriosCovRatio	FragReadRatio	meanMapScore	readConsensRefIdentity	readRefIdentity	depthCV	propCovered
+pan_27	200	200	29277	876	876	28083	26.872181	0	44	0	0	0	199	199	876	32.06	0	1	1.04	1	1	26.872181	1

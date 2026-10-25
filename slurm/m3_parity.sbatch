@@ -21,15 +21,19 @@
 #  13  F8_coverage_50x                              comparator + Python
 #  14  F1 resume check (Python only): an uninterrupted run, and a run killed (SIGKILL) after
 #      ARGX_KILL_AFTER seconds (default 45) and resumed; their outputs must be identical
+#  15  F5 complete-PanRes annotation check (D34): (a) corrected comparator with the pan_27-only
+#      database, (b) Python --targets pan_27-only, (c) Python --mapstat-filtered (oracle pan_27)
+#      + --panres 27-gene DB; (a) = (b) fully, (b) vs (c) may differ only in .frag(_raw).gz
 #
 # Synthetic data only. Submit from the repository root (after approval):
 #   mkdir -p runs/slurm && sbatch --array=0-1 slurm/m3_parity.sbatch     # F1 and fixture #1 first
 #   sbatch --array=2-5 slurm/m3_parity.sbatch                           # then F2-F5
 #   sbatch --array=6-14 slurm/m3_parity.sbatch                          # remaining scenarios + resume
+#   sbatch --array=15 slurm/m3_parity.sbatch                            # complete-PanRes annotation check
 #
 #SBATCH --job-name=argx_m3_parity
 #SBATCH --partition=standard
-#SBATCH --array=0-14
+#SBATCH --array=0-15
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --time=00:30:00
@@ -55,6 +59,7 @@ case $TASK in
                F8_coverage_5x F8_coverage_15x F8_coverage_50x)
         NAME=${NAMES[$((TASK - 6))]}; READS=$FIXTURES/$NAME; DB=$M2_DB; PERL_PREFIX= ;;
     14) NAME=F1_resume; READS=$FIXTURES/F1_single_context; DB=$M2_DB; PERL_PREFIX= ;;
+    15) NAME=F5_annotation; READS=$FIXTURES/F5_ambiguous_overlapping_hits; DB=$M2_DB; PERL_PREFIX= ;;
     *) echo "error: task $TASK out of range" >&2; exit 2 ;;
 esac
 [[ $TASK -eq 1 || -f $FIXTURES/VERIFIED ]] || { echo "error: M2 fixtures missing" >&2; exit 2; }
@@ -66,6 +71,29 @@ job_header | tee "$OUT/job_header.txt"
 READ_ARGS=(--reads-1 "$READS/reads_1.fastq" --reads-2 "$READS/reads_2.fastq" --singletons "$READS/reads_singleton.fastq")
 PY_ARGS=(--profile compat --schedule A --stop-rule legacy-corrected --max-rounds "$LEGACY_ITER" --threads 1
          --targets "$DB" "${READ_ARGS[@]}" --tool-prefix "$DEV_ENV" --expect-kma 1.6.18 --expect-spades 3.15.5)
+
+if [[ $TASK -eq 15 ]]; then
+    SEEDS=$FIXTURES/seeds_$M2_SEED.fasta
+    ORACLE=$REPO/tests/fixtures/data/oracle_pan_27.mapstat.filtered
+    echo "== annotation check (a): corrected comparator, KMA 1.6.18, pan_27-only database"
+    argextender legacy run --script human_microbiome_stopfix --env-prefix "$DEV_ENV" \
+        --expect-kma 1.6.18 --expect-spades 3.15.5 --iter "$LEGACY_ITER" --threads 1 --db "$SEEDS" \
+        "${READ_ARGS[@]}" --out-prefix "$OUT/perl/F5" --instrumented
+    echo "== annotation check (b): Python --targets pan_27-only (Perl-equivalent selection and annotation)"
+    argextender run --profile compat --schedule A --stop-rule legacy-corrected --max-rounds "$LEGACY_ITER" \
+        --threads 1 --targets "$SEEDS" "${READ_ARGS[@]}" --tool-prefix "$DEV_ENV" \
+        --expect-kma 1.6.18 --expect-spades 3.15.5 --out-prefix "$OUT/targets/F5"
+    echo "== annotation check (c): Python --mapstat-filtered (pan_27 detected) + --panres 27-gene database"
+    argextender run --profile compat --schedule A --stop-rule legacy-corrected --max-rounds "$LEGACY_ITER" \
+        --threads 1 --mapstat-filtered "$ORACLE" --panres "$M2_DB" "${READ_ARGS[@]}" --tool-prefix "$DEV_ENV" \
+        --expect-kma 1.6.18 --expect-spades 3.15.5 --out-prefix "$OUT/panres/F5"
+    status=0
+    python slurm/m3_parity_compare.py --perl "$OUT/perl/F5" --python "$OUT/targets/F5" --report "$OUT/parity.json" || status=1
+    python slurm/m3_annotation_compare.py --targets-run "$OUT/targets/F5" --panres-run "$OUT/panres/F5" \
+        --report "$OUT/annotation.json" || status=1
+    echo "finished:  $(date --iso-8601=seconds); exit status $status"
+    exit $status
+fi
 
 if [[ $TASK -eq 14 ]]; then
     echo "== resume check: uninterrupted Python run"
