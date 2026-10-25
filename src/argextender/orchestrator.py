@@ -6,7 +6,7 @@ scaffolds with a hit to the selection database (the initial targets, as in
 targetAsm.pl). Under schedule A the pool is reset after every assembly.
 Rounds are counted explicitly; stopping follows `argextender.stop`.
 
-Deliberate differences from targetAsm.pl (M3 plan §1): mates are paired by
+Intentional improvements over targetAsm.pl (approved, plan D47; M3 plan §1): mates are paired by
 record position after input validation instead of by name (identical on
 consistently named inputs); an empty singletons file is accepted; the loop
 stops correctly after a plateau (the stopping-corrected comparator's rule);
