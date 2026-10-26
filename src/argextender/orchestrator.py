@@ -45,7 +45,14 @@ from argextender.assemble.spades import Assembly, LegacySpades
 from argextender.config import RunConfig
 from argextender.errors import ConfigError, InputError
 from argextender.extract.scaffolds import LegacyScaffoldSelection, Selection
-from argextender.fastq import ReadSet, load_reads, parse_internal_id, write_internal_copies, write_records
+from argextender.fastq import (
+    ReadSet,
+    internal_id,
+    load_reads,
+    parse_internal_id,
+    write_internal_copies,
+    write_records,
+)
 from argextender.graph.targets import GraphTargets
 from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
@@ -160,7 +167,8 @@ class Workflow:
             stop = StopState(cfg.stop_rule, cfg.max_loop_rounds)
             stop.stopped_by = "no_detected_references"
             return self.finish(stop, kma, events, t0)
-        return self.loop(reads, internal, kma, spades, events, t0, start_round=0, stop=None)
+        loop = self.loop_periodic if cfg.schedule in ("B", "C") else self.loop
+        return loop(reads, internal, kma, spades, events, t0, start_round=0, stop=None)
 
     def resume(self, argv: list[str] | None = None, allow_code_change: bool = False) -> dict[str, Any]:
         """Continue an interrupted run from its last completed round (same config, tools, inputs)."""
@@ -192,7 +200,8 @@ class Workflow:
             if no_seeds:
                 stop.stopped_by = "no_detected_references"
             return self.finish(stop, kma, events, t0)
-        return self.loop(reads, internal, kma, spades, events, t0, start_round=len(completed), stop=stop)
+        loop = self.loop_periodic if cfg.schedule in ("B", "C") else self.loop
+        return loop(reads, internal, kma, spades, events, t0, start_round=len(completed), stop=stop)
 
     # --- setup and verification ----------------------------------------------------
 
@@ -428,6 +437,198 @@ class Workflow:
                     read, mate, int(record), int(first_round), int(first_cycle), provenance
                 )
 
+    # --- schedules B and C (plan 08): assembly only after scheduled rounds -------------------
+
+    def loop_periodic(
+        self,
+        reads: ReadSet,
+        internal: dict[str, Path],
+        kma: Kma,
+        spades: LegacySpades,
+        events: EventLog,
+        t0: float,
+        start_round: int,
+        stop: StopState | None,
+    ) -> dict[str, Any]:
+        """Schedules B(N) and C: recruitment every round, assembly only after the scheduled rounds.
+
+        Templates of a round = the cycle-start targets (the seeds, or the targets built from the last
+        assembly) plus the whole active pool as read templates (D29). After an assembly the pool is
+        reset (D30, B) and the next cycle-start targets are built exactly as under A (graph components
+        or scaffolds); C assembles once, after the last round, and builds no intermediate targets.
+        The history keeps every read's first round and cycle (D31).
+        """
+        cfg = self.config
+        plan = cfg.schedule_plan
+        assert plan is not None  # B and C require fixed-rounds, hence a round limit
+        extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
+        seed_lengths = {h.split()[0]: len(s) for h, s in read_fasta_records(self.work / "seeds.fasta")}
+        next_targets = GraphTargets(
+            cfg.target_source,
+            kma,
+            self.work / "db" / "selection",
+            seed_lengths,
+            cfg.graph_depth,
+            cfg.graph_min_length,
+            cfg.graph_policy,
+        )
+        stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
+        cycle_targets, cycle, pool_pairs, pool_singles = self.periodic_state(start_round)
+        rnd = start_round
+        while True:
+            r_t0 = time.perf_counter()
+            k = rnd + 1  # A/B/C numbering
+            assemble = plan.assemble_after(k)
+            rd = round_dir(self.work, rnd)
+            rd.mkdir()
+            n_cycle, bp_cycle = fasta_stats(cycle_targets)
+            pool_before = 2 * len(pool_pairs) + len(pool_singles)
+            self.write_templates(cycle_targets, reads, pool_pairs, pool_singles, rd / "target.fasta")
+            kma.index(rd / "target.fasta", rd / "target_db")
+            kma.recruit([internal[m] for m in ("1", "2", "s") if m in internal], rd / "target_db", rd / "recruit")
+            frag = rd / "recruit.frag.gz"
+            names = frag_query_names(frag) if frag.is_file() else set()
+            direct = {parse_internal_id(n) for n in names}
+            readcount = sum_read_count_aln(rd / "recruit.mapstat")
+            files = reads.files()
+            recruited = sorted({files[m][i].name for i, m in direct})
+            (rd / "recruited_reads.txt").write_text("".join(f"{n}\n" for n in recruited))
+            pairs = {i for i, m in direct if m in ("1", "2")}
+            rescued = {(i, m) for i in pairs for m in ("1", "2") if (i, m) not in direct}
+            new = []
+            for key, provenance in [
+                *((x, "direct") for x in sorted(direct)),
+                *((x, "rescued") for x in sorted(rescued)),
+            ]:
+                if key not in self.history:
+                    i, m = key
+                    self.history[key] = HistoryEntry(files[m][i].name, m, i, rnd, cycle, provenance)
+                    new.append(self.history[key])
+            write_history(new, rd / "history_new.tsv.gz")
+            pool_pairs = pool_pairs | pairs
+            pool_singles = pool_singles | {i for i, m in direct if m == "s"}
+            pool = 2 * len(pool_pairs) + len(pool_singles)
+            assembly: Assembly | None = None
+            selection = Selection(rd / "selected.fasta", None, None, 0)
+            rt = None
+            if assemble and pool:
+                write_records([reads.r1[i] for i in sorted(pool_pairs)], rd / "pool_1.fq")
+                write_records([reads.r2[i] for i in sorted(pool_pairs)], rd / "pool_2.fq")
+                write_records([reads.singletons[i] for i in sorted(pool_singles)], rd / "pool_s.fq")
+                assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades")
+                selection = extractor.extract(assembly, rd)
+            else:
+                (rd / "selected.fasta").write_text("")
+            assembled = assembly is not None and assembly.mode is not None
+            round_cycle = cycle
+            targets_empty = False
+            if assemble:
+                cycle += 1  # an assembly closes its cycle
+                if plan.name == "B" and k < plan.total_rounds:  # the next cycle-start targets, as under A
+                    rt = next_targets.build(rd, assembly, selection)
+                    targets_empty = rt.records == 0
+                    cycle_targets = rt.path
+                    pool_pairs, pool_singles = set(), set()  # D30
+            (rd / "pool_after.json").write_text(
+                json.dumps({"pairs": sorted(pool_pairs), "singles": sorted(pool_singles)}) + "\n"
+            )
+            stopping = (
+                stop.after_round_zero(targets_empty)
+                if rnd == 0
+                else stop.after_loop_round(rnd, readcount, targets_empty)
+            )
+            n_t, bp_t = fasta_stats(rd / "target.fasta")
+            n_sc, bp_sc = fasta_stats(rd / "spades" / "scaffolds.fasta")
+            n_sel, bp_sel = fasta_stats(selection.targets)
+            new_direct = sum(1 for x in direct if self.history[x].first_round == rnd)
+            new_rescued = sum(1 for x in rescued if self.history[x].first_round == rnd)
+            row = RoundRow(
+                rnd,
+                round_cycle,
+                n_t,
+                bp_t,
+                len(names),
+                len(direct),
+                len(rescued),
+                new_direct,
+                new_rescued,
+                pool,
+                len(self.history),
+                readcount,
+                assembled,
+                (assembly.mode or "") if assembly else "",
+                n_sc,
+                bp_sc,
+                n_sel,
+                bp_sel,
+                stop.stopped_by or "",
+                round(time.perf_counter() - r_t0, 3),
+            )
+            self.rows.append(row)
+            self.checkpoint["rounds"].append(
+                {
+                    "round": rnd,
+                    "valid": round_valid(rd),
+                    "selected_sha256": sha256_file(rd / "selected.fasta"),
+                    "recruited_sha256": sha256_file(rd / "recruited_reads.txt"),
+                    "next_targets_sha256": sha256_file(rt.path) if rt is not None else None,
+                    "targets": {kk: v for kk, v in asdict(rt).items() if kk != "path"} if rt is not None else {},
+                    "row": asdict(row),
+                    "schedule": {
+                        "schedule": plan.label,
+                        "recruitment_round": k,
+                        "assembly_scheduled": assemble,
+                        "assembled": assembled,
+                        "cycle": round_cycle,
+                        "cycle_target_records": n_cycle,
+                        "cycle_target_bp": bp_cycle,
+                        "pool_reads_before": pool_before,
+                        "pool_reads": pool,
+                        "new_reads": len(new),
+                        "no_new_reads": not new,
+                        "cycle_targets_after": str(cycle_targets),
+                        "cycle_after": cycle,
+                    },
+                }
+            )
+            self.checkpoint["stop"] = {"best": stop.best, "stopped_by": stop.stopped_by}
+            self.save_checkpoint()
+            events(
+                "round_done",
+                round=rnd,
+                recruitment_round=k,
+                assembled=assembled,
+                direct=len(direct),
+                rescued=len(rescued),
+                pool=pool,
+                new_reads=len(new),
+                stopped_by=stop.stopped_by,
+            )
+            if stopping:
+                break
+            rnd += 1
+        return self.finish(stop, kma, events, t0)
+
+    def periodic_state(self, start_round: int) -> tuple[Path, int, set[int], set[int]]:
+        """Cycle-start targets, cycle and active pool before round `start_round` (resume: from the last round)."""
+        if start_round == 0:
+            return self.work / "seeds.fasta", 0, set(), set()
+        last = self.checkpoint["rounds"][start_round - 1]["schedule"]
+        pool = json.loads((round_dir(self.work, start_round - 1) / "pool_after.json").read_text())
+        return Path(last["cycle_targets_after"]), last["cycle_after"], set(pool["pairs"]), set(pool["singles"])
+
+    @staticmethod
+    def write_templates(
+        cycle_targets: Path, reads: ReadSet, pool_pairs: set[int], pool_singles: set[int], out: Path
+    ) -> None:
+        """The round's KMA templates: cycle-start targets, then every pool read (both mates; D29)."""
+        with out.open("w") as handle:
+            handle.write(cycle_targets.read_text())
+            for i in sorted(pool_pairs):
+                handle.write(f">{internal_id(i, '1')}\n{reads.r1[i].seq}\n>{internal_id(i, '2')}\n{reads.r2[i].seq}\n")
+            for i in sorted(pool_singles):
+                handle.write(f">{internal_id(i, 's')}\n{reads.singletons[i].seq}\n")
+
     # --- outputs ----------------------------------------------------------------------
 
     def finish(self, stop: StopState, kma: Kma, events: EventLog, t0: float) -> dict[str, Any]:
@@ -438,6 +639,8 @@ class Workflow:
         write_rounds(self.rows, Path(f"{cfg.out_prefix}.rounds.tsv"))
         self.write_targets_table(Path(f"{cfg.out_prefix}.targets.tsv"))
         write_history(list(self.history.values()), Path(f"{cfg.out_prefix}.reads_history.tsv.gz"))
+        if any("schedule" in e for e in self.checkpoint["rounds"]):
+            self.write_schedule_table(Path(f"{cfg.out_prefix}.schedule.tsv"))
         contigs = read_fasta_records(Path(f"{cfg.out_prefix}.fasta"))
         seeds = read_fasta_records(self.work / "seeds.fasta")
         hits = find_arg_hits(contigs, seeds)
@@ -478,6 +681,10 @@ class Workflow:
             },
             "rounds": len(self.rows),
             "loop_rounds": max(len(self.rows) - 1, 0),
+            # A/B/C numbering (plan 08 §1): recruitment rounds 1..N = internal rounds 0..N-1
+            "recruitment_rounds": len(self.rows),
+            "assemble_every": cfg.assemble_every,
+            "assembly_rounds": [r.round + 1 for r in self.rows if r.assembled],
             "stopped_by": stop.stopped_by,
             "outputs_from_round": from_round,
             "frag_annotation": "selection run" if cfg.final_annotation_db is None else str(cfg.final_annotation_db),
@@ -530,6 +737,8 @@ class Workflow:
             handle.write("\t".join(columns) + "\n")
             previous_bp: int | None = None
             for entry in self.checkpoint["rounds"]:
+                if "schedule" in entry and not entry.get("targets"):
+                    continue  # B/C: no targets were built after this round
                 tg = dict(entry.get("targets", {}))
                 # growth of the target set relative to the previous round's (runaway-expansion monitor)
                 tg["growth_ratio"] = round(tg["bp"] / previous_bp, 3) if previous_bp and "bp" in tg else None
@@ -538,6 +747,29 @@ class Workflow:
                 handle.write(
                     "\t".join("" if v is None else str(int(v) if isinstance(v, bool) else v) for v in values) + "\n"
                 )
+
+    def write_schedule_table(self, path: Path) -> None:
+        """B/C: per recruitment round (1-based), whether it assembled, its cycle, templates and pool growth."""
+        columns = (
+            "recruitment_round",
+            "round",
+            "schedule",
+            "cycle",
+            "assembly_scheduled",
+            "assembled",
+            "cycle_target_records",
+            "cycle_target_bp",
+            "pool_reads_before",
+            "pool_reads",
+            "new_reads",
+            "no_new_reads",
+        )
+        with path.open("w") as handle:
+            handle.write("\t".join(columns) + "\n")
+            for entry in self.checkpoint["rounds"]:
+                sc = {**entry["schedule"], "round": entry["round"]}
+                values = [sc[c] for c in columns]
+                handle.write("\t".join(str(int(v)) if isinstance(v, bool) else str(v) for v in values) + "\n")
 
     def tool_calls(self) -> dict[str, int]:
         """Commands run per tool over all sessions (from tools.log)."""

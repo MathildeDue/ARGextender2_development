@@ -172,7 +172,14 @@ def make_config(**kw: Any) -> RunConfig:
 )
 @click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (one-link).")
 @click.option("--graph-min-length", type=int, default=0, show_default=True, help="Minimum neighbour length (msg).")
-@click.option("--schedule", type=click.Choice(["A"]), default="A", show_default=True)
+@click.option(
+    "--schedule",
+    type=click.Choice(["A", "B", "C"]),
+    default="A",
+    show_default=True,
+    help="A: assemble after every round; B: every --assemble-every rounds and at the end; C: only at the end.",
+)
+@click.option("--assemble-every", type=int, default=None, help="Schedule B: assemble after every N-th round.")
 @click.option(
     "--stop-rule",
     type=click.Choice(["legacy-corrected", "fixed-rounds"]),
@@ -187,6 +194,13 @@ def make_config(**kw: Any) -> RunConfig:
     show_default=True,
     help="Loop rounds after round 0 (legacy iter); -1 = no limit (legacy-corrected only).",
 )
+@click.option(
+    "--total-rounds",
+    type=int,
+    default=None,
+    help="A/B/C numbering: recruitment rounds 1..N in total, including the seed round "
+    "(= --max-rounds N-1); overrides --max-rounds.",
+)
 @click.option("--threads", type=int, default=1, show_default=True)
 @click.option("--expect-kma", default="1.6.18", show_default=True)
 @click.option("--expect-spades", default="3.15.5", show_default=True)
@@ -199,8 +213,10 @@ def run(
     graph_depth: int,
     graph_min_length: int,
     schedule: str,
+    assemble_every: int | None,
     stop_rule: str,
     max_rounds: int,
+    total_rounds: int | None,
     threads: int,
     expect_kma: str,
     expect_spades: str,
@@ -217,11 +233,12 @@ def run(
         graph_depth=graph_depth,
         graph_min_length=graph_min_length,
         schedule=schedule,
+        assemble_every=assemble_every,
         out_prefix=out_prefix,
         tool_prefix=tool_prefix,
         expected_versions={"kma": expect_kma, "spades.py": expect_spades},
         stop_rule=stop_rule,
-        max_loop_rounds=None if max_rounds < 0 else max_rounds,
+        max_loop_rounds=(total_rounds - 1) if total_rounds is not None else (None if max_rounds < 0 else max_rounds),
         threads=threads,
     )
     manifest = run_workflow(config, sys.argv)

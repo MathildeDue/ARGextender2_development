@@ -49,7 +49,11 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - F3, F4: unchanged (both F4 allele branches are anchors).
   - F2: unchanged. The extension through the IS region is kept, and repeat spread into the chromosome (2,315 reads) remains a separate, traversal-level issue.
   - No incorrect joins or fallbacks.
-- **A/B/C** (`planning/08_ABC_plan.md`): pilot plan with 15 recruitment rounds in total, numbered 1–15: A assembles after every round (15 assemblies), B(3) after rounds 3/6/9/12/15 (5), C after round 15 (1). Same 15 KMA passes, seeds, tools and reads in every strategy; `fixed-rounds` stop. The main benchmark keeps 25 rounds in total provisionally. Correct-flank and recruitment-progression curves will show whether more rounds help. No code and no jobs yet.
+- **A/B/C (M4, implementation started; `planning/08_ABC_plan.md`):**
+  - Pilot: 15 recruitment rounds in total (rounds 1–15). A assembles after every round, B(3) after rounds 3/6/9/12/15, C only after round 15, with no intermediate diagnostic assemblies.
+  - The round limit is an experimental parameter; 25 iterations is recorded as the historical reference only.
+  - Implemented with deterministic tests: schedules, config/CLI (`--schedule`, `--assemble-every`, `--total-rounds`), the B/C loop (templates = cycle targets + pool, pool reset, history), resume mid-cycle. A and `compat` are unchanged.
+  - Next: the A/B/C analysis script, then the pilot job plan for review. No real-tool A/B/C jobs yet.
 - Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
 ## Next three actions

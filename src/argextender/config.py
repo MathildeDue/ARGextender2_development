@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from argextender.assemble.spades import LEGACY_SPADES_FLAGS
 from argextender.recruit.kma import INDEX_FLAGS, RECRUIT_FLAGS, SELECT_FLAGS
+from argextender.schedule import SCHEDULES, Schedule
 from argextender.stop import STOP_RULES
 
 # Tool versions for ARGextender 2.0 (plan D7, D44).
@@ -55,6 +56,7 @@ class RunConfig(BaseModel):
     )
     graph_depth: int = 1  # links from ARG segments (msg, one-link policy only)
     graph_min_length: int = 0  # minimum neighbour length (msg, one-link policy only)
+    assemble_every: int | None = Field(None, description="schedule B: assemble after every N-th recruitment round")
 
     @field_validator("profile")
     @classmethod
@@ -66,8 +68,8 @@ class RunConfig(BaseModel):
     @field_validator("schedule")
     @classmethod
     def _schedule(cls, v: str) -> str:
-        if v != "A":
-            raise ValueError("only schedule A exists in M3 (B and C are M4)")
+        if v not in SCHEDULES:
+            raise ValueError(f"schedule must be one of {SCHEDULES}")
         return v
 
     @field_validator("stop_rule")
@@ -90,8 +92,10 @@ class RunConfig(BaseModel):
             raise ValueError("target_source must be scaffolds, strain-graph or final-graph")
         if self.profile == "compat" and self.target_source != "scaffolds":
             raise ValueError("graph targets need --profile msg; compat keeps the legacy scaffold targets")
-        if self.profile == "msg" and self.target_source == "scaffolds":
+        if self.profile == "msg" and self.target_source == "scaffolds" and self.schedule != "C":
             raise ValueError("profile msg needs --target-source strain-graph or final-graph")
+        if self.schedule == "C" and self.target_source != "scaffolds":
+            raise ValueError("schedule C builds no intermediate targets; leave --target-source at scaffolds")
         if self.graph_policy not in ("component", "one-link"):
             raise ValueError("graph_policy must be component or one-link")
         if self.graph_depth < 1 or self.graph_min_length < 0:
@@ -120,7 +124,24 @@ class RunConfig(BaseModel):
             raise ValueError("max_loop_rounds must be >= 0 (None = no limit)")
         if self.stop_rule == "fixed-rounds" and self.max_loop_rounds is None:
             raise ValueError("fixed-rounds needs max_loop_rounds")
+        if self.schedule in ("B", "C") and self.stop_rule != "fixed-rounds":
+            raise ValueError("schedules B and C use the fixed-rounds stop rule (plan 08 §2)")
+        if (self.schedule == "B") != (self.assemble_every is not None):
+            raise ValueError("assemble_every is required for schedule B and only applies to B")
+        if self.assemble_every is not None and self.assemble_every < 1:
+            raise ValueError("assemble_every must be >= 1")
         return self
+
+    @property
+    def total_rounds(self) -> int | None:
+        """Recruitment rounds in A/B/C numbering (1..total): internal round 0 plus the loop rounds."""
+        return None if self.max_loop_rounds is None else self.max_loop_rounds + 1
+
+    @property
+    def schedule_plan(self) -> Schedule | None:
+        if self.total_rounds is None:
+            return None
+        return Schedule(self.schedule, self.total_rounds, self.assemble_every)
 
     @property
     def work_dir(self) -> Path:
