@@ -369,6 +369,58 @@ def recruitment_scores(
     return out
 
 
+FRONTIER_MAX_GAP_BP = 500  # recruited reads closer than this (about one insert) continue the frontier
+
+
+def recruitment_frontier(
+    recruited: Iterable[str],
+    origins: Mapping[str, list[ReadOrigin]],
+    truth: Truth,
+    targets: list[Instance],
+    max_gap: int = FRONTIER_MAX_GAP_BP,
+) -> dict[tuple[str, str], int]:
+    """How far recruited reads reach into each target instance's genuine flanks (bp beyond the gene end).
+
+    Per instance and side ("up" = before the gene's 5' end, "down" = after its 3' end, gene orientation):
+    starting at the gene end, the outermost true position reached by a chain of recruited reads in which
+    consecutive reads are at most `max_gap` bp apart. Reads elsewhere (another replicon, or beyond a larger
+    gap, e.g. a repeat copy) do not extend it. Circular replicons wrap; a side is capped at half the
+    replicon so that the two sides of a small plasmid are not counted twice.
+    """
+    recruited_set = set(recruited)
+    reads = [o for n in recruited_set for o in origins.get(n, [])]
+    out: dict[tuple[str, str], int] = {}
+    for inst in targets:
+        rep = truth.replicons[inst.replicon]
+        length = len(rep.sequence)
+        cap = length // 2 if rep.circular else length
+        mine = [o for o in reads if o.replicon == inst.replicon]
+        for direction in ("right", "left"):
+            spans = []
+            for o in mine:
+                if direction == "right":  # distance beyond inst.end, increasing coordinates
+                    d0, d1 = o.start - inst.end, o.end - inst.end
+                else:  # distance beyond inst.start, decreasing coordinates
+                    d0, d1 = inst.start - o.end, inst.start - o.start
+                if rep.circular:  # bring the read start into [-L/2, L/2) relative to the gene end
+                    width = d1 - d0
+                    d0 = (d0 + length // 2) % length - length // 2
+                    d1 = d0 + width
+                spans.append((max(d0, 0), min(d1, cap)))
+            frontier = 0
+            for d0, d1 in sorted(x for x in spans if x[1] > 0 and x[0] <= cap):
+                if d0 > frontier + max_gap:
+                    break
+                frontier = max(frontier, d1)
+            side = (
+                ("down" if direction == "right" else "up")
+                if inst.strand == "+"
+                else ("up" if direction == "right" else "down")
+            )
+            out[(inst.id, side)] = frontier
+    return out
+
+
 def feature_recruitment(
     recruited: Iterable[str], origins: Mapping[str, list[ReadOrigin]], truth: Truth, feature: str = "paralog"
 ) -> dict[str, int]:

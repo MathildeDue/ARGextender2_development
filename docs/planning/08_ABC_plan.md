@@ -142,3 +142,41 @@ The run-level target-growth stop is decided in M4 (S4).
 | S10 | Diagnostic intermediate assemblies of C | **Decided:** none in the pilot; reconsider later if needed |
 | S11 | Benchmark limit (25 vs 26 passes) | **Superseded** by §5: the limit is chosen from the pilot |
 | S12 | The §5 thresholds (frontier 150 bp, flank 100 bp, precision 0.02, 3-round window, 3-round margin) | **Proposed**; to be fixed before the pilot runs |
+
+## 9. Real-tool job plan (prepared 2026-10-26, **not submitted**)
+
+All runs: 15 recruitment rounds (`--stop-rule fixed-rounds --total-rounds 15`), 1 thread, KMA 1.6.18 and SPAdes 3.15.5 from `argextender-dev`, the M2 fixture reads, the 27-gene fixture database as seeds. Plateaus never stop a run; a run ends early only on an unrecoverable condition: empty targets after an assembly (nothing left to recruit with), a failed tool, or a SLURM limit. Saturation measures are exploratory (S12).
+
+| Arm (task % 4) | Arguments |
+|---|---|
+| 0 A-graph | `--profile msg --target-source strain-graph --graph-policy component --schedule A` |
+| 1 A-scaffold | `--profile compat --schedule A` |
+| 2 B3-graph | `--profile msg --target-source strain-graph --graph-policy component --schedule B --assemble-every 3` |
+| 3 C | `--profile compat --schedule C` |
+
+```bash
+cd /hpc/projects/2026/unseenbio/ARGprofiler2 && mkdir -p runs/slurm
+# 1. smoke test: F1, F2 x 4 arms (8 tasks) + analysis
+j=$(sbatch --parsable --array=0-7 slurm/abc_pilot.sbatch)
+sbatch --dependency=afterany:$j slurm/abc_analysis.sbatch $j --scenarios F1_single_context,F2_is_flanked_plasmid
+# 2. after review of 1: full pilot F1-F6 x 4 arms (24 tasks; F1/F2 rerun so the pilot is one job) + analysis
+j=$(sbatch --parsable --array=0-23 slurm/abc_pilot.sbatch)
+sbatch --dependency=afterany:$j slurm/abc_analysis.sbatch $j
+# 3. independent, analysis only: rounds 16-26 of the existing 26-round A runs
+sbatch slurm/abc_history.sbatch
+```
+
+**Resources.** Each task: 1 CPU, 4 GB, 30 min. Each analysis: 1 CPU, 4 GB, 30 min.
+- Reference: the 26-round A runs took ≤ 3 min 19 s and ≤ 55 MB.
+- C's template set and final pool are the largest of any arm. Their cost is measured in the smoke test before the full pilot.
+
+**Smoke-test acceptance** (F1, F2 × 4 arms):
+1. All 8 runs complete 15 recruitment rounds (`stopped_by = max_rounds`), with identical settings and seeds (`abc_compare` reports 0 problems).
+2. Assembly rounds: A 1–15, B(3) 3/6/9/12/15, C 15 only; 15 KMA recruitment passes in each run.
+3. Every table has a row for every round; every scheduled assembly is scored; C is scored only at round 15.
+4. No incorrect joins in any arm. A-scaffold F1 matches the corresponding rounds of the M3 control (180826), which shows A is unchanged.
+5. The C and B pools and the read history are kept (`pool.json`, `reads_history.tsv.gz`). Runtime and memory are within the limits, with C's recorded.
+
+**Full pilot:** the same criteria on F1–F6. It is then reported against the questions in §3 and §5. No round limit is chosen from it automatically.
+
+**History analysis:** 12 historical runs (A-scaffold and A-graph, F1–F6). Per run it reports round 15 against rounds 16–26 (correct flank, context recall, incorrect joins, frontier, pool precision and off-target reads, wall time). F2 A-scaffold stopped after 4 rounds and is reported as not informative.

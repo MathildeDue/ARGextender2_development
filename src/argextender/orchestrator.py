@@ -508,6 +508,10 @@ class Workflow:
             pool_pairs = pool_pairs | pairs
             pool_singles = pool_singles | {i for i, m in direct if m == "s"}
             pool = 2 * len(pool_pairs) + len(pool_singles)
+            # the round's active pool (before any reset): what an assembly after this round would receive
+            (rd / "pool.json").write_text(
+                json.dumps({"pairs": sorted(pool_pairs), "singles": sorted(pool_singles)}) + "\n"
+            )
             assembly: Assembly | None = None
             selection = Selection(rd / "selected.fasta", None, None, 0)
             rt = None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from typing import Any
 
 import pytest
 
@@ -222,3 +223,51 @@ def test_cluster_rule_excludes_homologs_of_other_clusters() -> None:
     assert [i.id for i in target_instances(t, {"g"}, rule="identity", seed_sequences={"g": GENE})] == ["chr:g", "h:h"]
     with pytest.raises(ValueError):
         target_instances(t, {"unknown_seed"})
+
+
+# --- recruitment frontier ------------------------------------------------------------------------
+
+
+def frontier_truth(circular: bool, strand: str = "+") -> tuple[Any, Any]:
+    from argextender.eval.truth import Instance, Replicon, Truth
+
+    rep = Replicon("r", "A" * 10_000, circular)
+    inst = Instance("i1", "pan_27", "r", 4_001, 5_000, strand)
+    return Truth({"r": rep}, [inst], []), inst
+
+
+def origins_of(spans: list[tuple[int, int]]) -> dict[str, list[Any]]:
+    from argextender.eval.truth import ReadOrigin
+
+    return {f"q{k}": [ReadOrigin(f"q{k}", 1, "r", a, b)] for k, (a, b) in enumerate(spans)}
+
+
+def test_frontier_follows_a_chain_of_reads_and_stops_at_a_gap() -> None:
+    from argextender.eval.metrics import recruitment_frontier
+
+    truth, inst = frontier_truth(circular=False)
+    # downstream: a chain of reads to 749 bp, then a 2 kb gap (a far copy does not extend it);
+    # upstream: one read 151-300 bp before the gene start
+    o = origins_of([(4_900, 5_049), (5_100, 5_249), (5_600, 5_749), (7_800, 7_949), (3_701, 3_850)])
+    fr = recruitment_frontier(o, o, truth, [inst])
+    assert fr[("i1", "down")] == 749 and fr[("i1", "up")] == 300
+    # a gap larger than max_gap stops the chain
+    assert recruitment_frontier(o, o, truth, [inst], max_gap=100)[("i1", "down")] == 249
+
+
+def test_frontier_minus_strand_and_circular_wrap() -> None:
+    from argextender.eval.metrics import recruitment_frontier
+
+    truth, inst = frontier_truth(circular=False, strand="-")
+    o = origins_of([(5_001, 5_200)])
+    assert recruitment_frontier(o, o, truth, [inst]) == {("i1", "up"): 200, ("i1", "down"): 0}
+    # circular: a read just before position 1 continues past the replicon end downstream of a gene near it
+    from argextender.eval.truth import Instance
+
+    truth, _ = frontier_truth(circular=True)
+    near_end = Instance("i2", "pan_27", "r", 9_001, 9_900, "+")
+    o = origins_of([(9_850, 10_049), (10_040, 10_199)])  # the second read wraps to positions 40-199
+    fr = recruitment_frontier(o, o, truth, [near_end])
+    assert fr[("i2", "down")] == 299 and fr[("i2", "up")] == 0
+    o = origins_of([(150, 349)])  # after the origin: 250-449 bp downstream of the gene end
+    assert recruitment_frontier(o, o, truth, [near_end], max_gap=300)[("i2", "down")] == 449
