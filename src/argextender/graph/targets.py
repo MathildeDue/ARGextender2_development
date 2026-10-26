@@ -2,11 +2,13 @@
 
 After each round's assembly the legacy scaffold selection still runs (it
 gives the four final outputs, D39). In graph-target mode the **next round's
-targets** are instead the ARG-associated segments of the round's
-`strain_graph.gfa` (or, as a control, `assembly_graph_with_scaffolds.gfa`)
-and their one-link neighbours, each written unchanged as its own sequence
-(never joined, so contexts meeting at a branch are not combined). ARG
-segments are found with the pinned KMA (`argextender.graph.kma_segments`).
+targets** are instead taken from the round's `strain_graph.gfa` (or, as a
+control, `assembly_graph_with_scaffolds.gfa`): by default every segment of
+every ARG-connected component (policy `component`, plan D48), or, as a
+control, the ARG segments and their one-link neighbours (policy `one-link`);
+each segment is written unchanged as its own sequence (never joined, so
+contexts meeting at a branch are not combined). ARG segments are found with
+the pinned KMA (`argextender.graph.kma_segments`).
 
 If the graph is missing (e.g. SPAdes ran in `--sc` mode, or no assembly),
 unusable (malformed), or holds no ARG segment, the round falls back to the
@@ -46,6 +48,15 @@ class RoundTargets:
     arg_segments: int = 0
     neighbour_segments: int = 0
     ambiguous: bool = False
+    policy: str = ""
+    arg_components: int = 0
+    excluded_components: int = 0
+    excluded_segments: int = 0
+    excluded_bp: int = 0
+    branching_segments: int = 0
+    max_end_degree: int = 0
+    max_link_distance: int = 0
+    repeat_suspects: int = 0
 
 
 def fasta_counts(path: Path) -> tuple[int, int]:
@@ -68,6 +79,7 @@ class GraphTargets:
     seed_lengths: dict[str, int]
     depth: int = 1
     min_length: int = 0
+    policy: str = "component"
 
     def __post_init__(self) -> None:
         if self.source not in TARGET_SOURCES:
@@ -115,7 +127,7 @@ class GraphTargets:
             )
             for h in hits
         ]
-        hood = neighbourhood(graph, args, self.depth, self.min_length)
+        hood = neighbourhood(graph, args, self.depth, self.min_length, self.policy)
         write_targets(graph, hood, out)
         chosen = set(hood.segments)
         provenance.update(
@@ -140,14 +152,43 @@ class GraphTargets:
                 "disconnected": hood.disconnected,
                 "multi_seed_segments": hood.multi_seed_segments,
                 "ambiguous": hood.ambiguous,
-                "depth": self.depth,
+                "policy": hood.policy,
+                "depth": self.depth if hood.policy == "one-link" else None,
                 "min_length": self.min_length,
+                "link_distance": hood.distance,
+                "components_included": hood.components_included,
+                "excluded": {
+                    "components": hood.excluded_components,
+                    "segments": hood.excluded_segments,
+                    "bp": hood.excluded_bp,
+                },
+                "branching_segments": hood.branching_segments,
+                "max_end_degree": hood.max_end_degree,
+                "repeat_suspects": hood.repeat_suspects,
             }
         )
         (rd / "targets_provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         n, bp = fasta_counts(out)
         n_args = sum(1 for s in hood.segments if hood.roles[s] == "arg")
-        return RoundTargets(out, self.source, None, n, bp, n_args, n - n_args, hood.ambiguous)
+        return RoundTargets(
+            out,
+            self.source,
+            None,
+            n,
+            bp,
+            n_args,
+            n - n_args,
+            hood.ambiguous,
+            hood.policy,
+            len(hood.components_included),
+            hood.excluded_components,
+            hood.excluded_segments,
+            hood.excluded_bp,
+            len(hood.branching_segments),
+            hood.max_end_degree,
+            max(hood.distance.values(), default=0),
+            len(hood.repeat_suspects),
+        )
 
     def _scaffolds(
         self, out: Path, selection: Selection, reason: str | None, provenance: dict[str, Any], rd: Path

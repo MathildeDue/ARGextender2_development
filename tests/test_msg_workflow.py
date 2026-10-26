@@ -97,6 +97,13 @@ with open(os.path.join(out, "scaffolds.fasta"), "w") as f:
     f.write(f">NODE_1_length_{len(left + gene + right)}_cov_10.0\n{left + gene + right}\n")
 graph = (f"S\t2\t{arg}\tDP:f:20.0\tKC:i:1000\nS\t1\t{left}\tDP:f:10.0\nS\t3\t{right}\tDP:f:10.0\n"
          "L\t1\t+\t2\t+\t87M\nL\t2\t+\t3\t+\t87M\n")
+if os.environ.get("FAKE_GRAPH") == "multi":
+    # ARG -- {4 | 5} -- 6 -- 7 (outermost flank, 3 links away), plus a disconnected pair 8 -- 9
+    s = lambda n, k: "".join("ACGT"[(i * k + i // 7) % 4] for i in range(n))
+    graph += (f"S\t4\t{s(150, 5)}\tDP:f:9.0\nS\t5\t{s(150, 7)}\tDP:f:11.0\nS\t6\t{s(500, 11)}\tDP:f:10.0\n"
+              f"S\t7\t{s(700, 13)}\tDP:f:10.0\nS\t8\t{s(300, 17)}\tDP:f:4.0\nS\t9\t{s(200, 19)}\tDP:f:4.0\n"
+              "L\t3\t+\t4\t+\t87M\nL\t3\t+\t5\t+\t87M\nL\t4\t+\t6\t+\t87M\nL\t5\t+\t6\t+\t87M\n"
+              "L\t6\t+\t7\t-\t87M\nL\t8\t+\t9\t+\t87M\n")
 with open(os.path.join(out, "assembly_graph_with_scaffolds.gfa"), "w") as f:
     f.write(graph.replace("S\t2\t", "S\t20\t").replace("\t2\t", "\t20\t"))
 if os.environ.get("FAKE_NO_STRAIN") != "1":
@@ -151,7 +158,7 @@ def records(path: Path) -> list[str]:
 
 
 def test_strain_graph_targets_are_the_arg_neighbourhood(env: dict[str, Any]) -> None:
-    c = cfg(env)
+    c = cfg(env, graph_policy="one-link")
     m = run_workflow(c)
     assert m["target_source"] == "strain-graph" and m["profile"] == "msg" and m["target_fallbacks"] == []
     r0 = c.work_dir / "round_000"
@@ -237,3 +244,45 @@ def test_graph_mode_resumes_to_identical_outputs(env: dict[str, Any], monkeypatc
     a = gzip.decompress(Path(f"{whole.out_prefix}.reads_history.tsv.gz").read_bytes())
     b = gzip.decompress(Path(f"{broken.out_prefix}.reads_history.tsv.gz").read_bytes())
     assert a == b
+
+
+def test_component_policy_reaches_the_outermost_flank(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """With several links between the ARG and the outermost flank, the policies select different targets."""
+    monkeypatch.setenv("FAKE_GRAPH", "multi")
+    comp, one = cfg(env, "component"), cfg(env, "one-link", graph_policy="one-link")
+    mc, mo = run_workflow(comp), run_workflow(one)
+    rc = records(comp.work_dir / "round_000" / "next_targets.fasta")
+    ro = records(one.work_dir / "round_000" / "next_targets.fasta")
+    assert rc == [
+        "seg_2_arg",
+        "seg_1_component",
+        "seg_3_component",
+        "seg_4_component",
+        "seg_5_component",
+        "seg_6_component",
+        "seg_7_component",
+    ]
+    assert ro == ["seg_2_arg", "seg_1_neighbour", "seg_3_neighbour"]
+    tc, to = targets_table(comp.out_prefix)[0], targets_table(one.out_prefix)[0]
+    assert (tc["policy"], tc["max_link_distance"], tc["excluded_components"], tc["excluded_segments"]) == (
+        "component",
+        "4",
+        "1",
+        "2",
+    )
+    assert (to["policy"], to["max_link_distance"], to["excluded_components"], to["excluded_segments"]) == (
+        "one-link",
+        "1",
+        "1",
+        "6",
+    )
+    assert tc["excluded_bp"] == "500" and tc["branching_segments"] == "2" and tc["arg_components"] == "1"
+    prov = json.loads((comp.work_dir / "round_000" / "targets_provenance.json").read_text())
+    assert prov["policy"] == "component" and prov["link_distance"]["7"] == 4
+    assert prov["excluded"] == {"components": 1, "segments": 2, "bp": 500}
+    assert len(prov["links"]) == 7 and prov["links_leaving"] == []  # the whole component, all links kept
+    rows = targets_table(comp.out_prefix)
+    assert rows[0]["growth_ratio"] == "" and all(r["growth_ratio"] for r in rows[1:])
+    # the four outputs are unaffected by the target policy (legacy scaffold selection, D39)
+    assert Path(mc["outputs"][".fasta"]["path"]).read_text().startswith(">NODE_1_length_")
+    assert mo["target_source"] == mc["target_source"] == "strain-graph"

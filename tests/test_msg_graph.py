@@ -150,7 +150,7 @@ def test_depth_and_minimum_length(tmp_path: Path) -> None:
     args = find_arg_segments(g, SEED)
     assert neighbourhood(g, args).segments == ["arg", "n1", "n2", "short"]
     assert neighbourhood(g, args, min_length=100).segments == ["arg", "n1", "n2"]
-    assert neighbourhood(g, args, depth=2).segments == ["arg", "far", "n1", "n2", "short"]
+    assert neighbourhood(g, args, depth=2).segments == ["arg", "n1", "n2", "short", "far"]  # by link distance
 
 
 def test_disconnected_arg_segment(tmp_path: Path) -> None:
@@ -206,3 +206,98 @@ def test_cigar_with_plain_m_is_refused(tmp_path: Path) -> None:
         parse_cigar("100M")
     with pytest.raises(ValueError, match="bad CIGAR"):
         parse_cigar("10=Z")
+
+
+# --- whole-component policy (plan D48) ---------------------------------------------------------
+
+
+def multi_link_graph(tmp_path: Path) -> Path:
+    """ARG -- {b1a | b1b} -- n2 -- outer (the outermost genuine flank, 3 links away), plus a disconnected pair.
+
+    The two first-link segments are alternative branches (a bubble) that rejoin at n2; the left side has its
+    own flank. Links are written in both orientations on purpose.
+    """
+    gene = DB["pan_27"]
+    seg = lambda n, seed: "".join("ACGT"[(i * seed + i // 7) % 4] for i in range(n))  # noqa: E731
+    gfa = tmp_path / "multi.gfa"
+    gfa.write_text(
+        f"S\targ\t{gene}\tDP:f:20\n"
+        f"S\tleft\t{seg(400, 3)}\tDP:f:10\n"
+        f"S\tb1a\t{seg(150, 5)}\tDP:f:9\n"
+        f"S\tb1b\t{seg(150, 7)}\tDP:f:11\n"
+        f"S\tn2\t{seg(500, 11)}\tDP:f:10\n"
+        f"S\touter\t{seg(700, 13)}\tDP:f:10\n"
+        f"S\tx1\t{seg(300, 17)}\tDP:f:4\n"
+        f"S\tx2\t{seg(200, 19)}\tDP:f:4\n"
+        "L\tleft\t+\targ\t+\t87M\n"
+        "L\targ\t+\tb1a\t+\t87M\n"
+        "L\tb1b\t-\targ\t-\t87M\n"  # = arg+ -> b1b+
+        "L\tb1a\t+\tn2\t+\t87M\n"
+        "L\tb1b\t+\tn2\t+\t87M\n"
+        "L\tn2\t+\touter\t-\t87M\n"
+        "L\tx1\t+\tx2\t+\t87M\n"
+    )
+    return gfa
+
+
+def test_component_and_one_link_select_different_targets(tmp_path: Path) -> None:
+    g = parse_gfa(multi_link_graph(tmp_path))
+    args = find_arg_segments(g, SEED)
+    assert [a.segment for a in args] == ["arg"]
+    one = neighbourhood(g, args, policy="one-link")
+    comp = neighbourhood(g, args, policy="component")
+    assert one.segments == ["arg", "b1a", "b1b", "left"]
+    assert comp.segments == ["arg", "b1a", "b1b", "left", "n2", "outer"]  # both branches and the outermost flank
+    assert comp.distance == {"arg": 0, "b1a": 1, "b1b": 1, "left": 1, "n2": 2, "outer": 3}
+    assert {comp.roles[s] for s in comp.segments[1:]} == {"component"}
+    # the disconnected pair is excluded and counted; one-link also leaves n2 and outer of the ARG component out
+    assert (comp.excluded_components, comp.excluded_segments, comp.excluded_bp) == (1, 2, 500)
+    assert (one.excluded_components, one.excluded_segments, one.excluded_bp) == (1, 4, 1700)
+    assert comp.components_included == [
+        {"segments": 6, "bp": 876 + 400 + 150 + 150 + 500 + 700, "arg_segments": 1, "selected_segments": 6, "links": 6}
+    ]
+    # branching is recorded, never removed: arg has two links at its right end, n2 two at its left
+    assert comp.branching_segments == ["arg", "n2"] and comp.max_end_degree == 2
+
+
+def test_component_policy_is_deterministic(tmp_path: Path) -> None:
+    gfa = multi_link_graph(tmp_path)
+    runs = [
+        neighbourhood(parse_gfa(gfa), find_arg_segments(parse_gfa(gfa), SEED), policy="component") for _ in range(3)
+    ]
+    assert all(r.segments == runs[0].segments and r.distance == runs[0].distance for r in runs)
+
+
+def test_component_targets_are_unchanged_segments(tmp_path: Path) -> None:
+    g = parse_gfa(multi_link_graph(tmp_path))
+    hood = neighbourhood(g, find_arg_segments(g, SEED), policy="component")
+    out = tmp_path / "t.fasta"
+    write_targets(g, hood, out)
+    records = read_fasta(out)
+    assert list(records) == [f"seg_{s}_{hood.roles[s]}" for s in hood.segments]
+    assert all(records[f"seg_{s}_{hood.roles[s]}"] == g.segments[s].sequence for s in hood.segments)  # never joined
+
+
+def test_repeat_suspects_are_flagged_not_removed(tmp_path: Path) -> None:
+    gfa = multi_link_graph(tmp_path)
+    gfa.write_text(gfa.read_text().replace("\tDP:f:9\n", "\tDP:f:40\n"))  # b1a at 4x the component's median depth
+    g = parse_gfa(gfa)
+    hood = neighbourhood(g, find_arg_segments(g, SEED), policy="component")
+    assert hood.repeat_suspects == ["b1a"] and "b1a" in hood.segments
+
+
+def test_f6_off_target_components_are_excluded_and_counted() -> None:
+    g = parse_gfa(GRAPHS / "F6_round025_strain_graph.gfa")
+    hood = neighbourhood(g, find_arg_segments(g, SEED), policy="component")
+    assert hood.segments == ["7"]  # the ARG context only
+    assert (hood.excluded_components, hood.excluded_segments, hood.excluded_bp) == (2, 2, 3264 + 1182)
+
+
+@pytest.mark.parametrize(
+    "name", ["F3_round000_strain_graph.gfa", "F4_round000_strain_graph.gfa", "F2_round003_strain_graph.gfa"]
+)
+def test_policies_agree_on_the_small_fixture_graphs(name: str) -> None:
+    """In these 1-8 segment graphs one link already reaches the whole ARG component (as the inventory found)."""
+    g = parse_gfa(GRAPHS / name)
+    args = find_arg_segments(g, SEED)
+    assert set(neighbourhood(g, args, policy="component").segments) == set(neighbourhood(g, args).segments)

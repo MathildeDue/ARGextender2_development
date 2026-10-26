@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# M-sg integration experiment: graph targets vs scaffold targets (plan §7.2,
-# docs/planning/06_Msg_plan.md §7). Python `argextender run --profile msg`
-# with next-round targets from the ARG neighbourhood (depth 1) of
-#   tasks 0-5   strain_graph.gfa                   (--target-source strain-graph)
-#   tasks 6-11  assembly_graph_with_scaffolds.gfa  (--target-source final-graph; control)
+# M-sg integration experiment: graph targets vs scaffold targets (plan §7.2, D48,
+# docs/planning/06_Msg_plan.md). Python `argextender run --profile msg` with
+# next-round targets from
+#   tasks 0-5   strain_graph.gfa, whole ARG-connected components  (--graph-policy component; the default, D48)
+#   tasks 6-11  strain_graph.gfa, ARG segments + one-link neighbours (--graph-policy one-link; control)
+#   tasks 12-17 assembly_graph_with_scaffolds.gfa, whole components  (final-graph control)
 # on F1, F2, F3, F4, F5, F6 (task % 6). Everything else exactly as the M3
 # scaffold-only control runs (KMA 1.6.18 and SPAdes 3.15.5 from argextender-dev,
 # schedule A, legacy-corrected stop, max rounds 25, threads 1, 27-gene fixture
@@ -17,7 +18,7 @@
 #
 #SBATCH --job-name=argx_msg_targets
 #SBATCH --partition=standard
-#SBATCH --array=0-11
+#SBATCH --array=0-17
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --time=00:30:00
@@ -35,18 +36,20 @@ SCENARIOS=(F1_single_context F2_is_flanked_plasmid F3_two_contexts F4_near_ident
 TASK=${SLURM_ARRAY_TASK_ID:?run as an array job}
 NAME=${SCENARIOS[$((TASK % 6))]}
 case $((TASK / 6)) in
-    0) SOURCE=strain-graph ;;
-    1) SOURCE=final-graph ;;
+    0) SOURCE=strain-graph; POLICY=component ;;
+    1) SOURCE=strain-graph; POLICY=one-link ;;
+    2) SOURCE=final-graph; POLICY=component ;;
     *) echo "error: task $TASK out of range" >&2; exit 2 ;;
 esac
+ARM=$SOURCE-$POLICY
 READS=$FIXTURES/$NAME
-OUT=$RUNS/msg/$JOB_ID/$SOURCE/$NAME
+OUT=$RUNS/msg/$JOB_ID/$ARM/$NAME
 mkdir -p "$OUT"
 use_job_tmp "$OUT"
 job_header | tee "$OUT/job_header.txt"
-echo "scenario:  $NAME; target source: $SOURCE" | tee -a "$OUT/job_header.txt"
+echo "scenario:  $NAME; target source: $SOURCE; graph policy: $POLICY" | tee -a "$OUT/job_header.txt"
 
-argextender run --profile msg --target-source "$SOURCE" --graph-depth 1 --graph-min-length 0 \
+argextender run --profile msg --target-source "$SOURCE" --graph-policy "$POLICY" \
     --schedule A --stop-rule legacy-corrected --max-rounds "$LEGACY_ITER" --threads 1 --targets "$M2_DB" \
     --reads-1 "$READS/reads_1.fastq" --reads-2 "$READS/reads_2.fastq" --singletons "$READS/reads_singleton.fastq" \
     --tool-prefix "$DEV_ENV" --expect-kma 1.6.18 --expect-spades 3.15.5 --out-prefix "$OUT/$NAME"

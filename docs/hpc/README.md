@@ -73,7 +73,7 @@ All scripts source `slurm/config.sh` (paths, environments, scenario list, `TMPDI
 | `m2_stopfix.sbatch` | array 0–11: the stopping-corrected comparator on F2–F5 × (KMA 1.4.9 + 27-gene DB, KMA 1.6.18 + 27-gene DB, KMA 1.4.9 + `pan_27` only) | per task 1 CPU, 4 GB, 30 min |
 | `m2_stopfix_analysis.sbatch` | compare each corrected run with the pilot run on the same inputs (iteration by iteration) and score all runs | 1 CPU, 4 GB, 1 h |
 | `m3_parity.sbatch` | M3 parity: Python `compat` vs the corrected comparator (KMA 1.6.18, SPAdes 3.15.5), round by round; tasks 0–1 run both (F1, fixture #1), 2–5 Python only against the job-180690 comparator runs (F2–F5), 6–13 both (error, naming, paralog, decoy and coverage scenarios), 14 a real-tool kill-and-resume check on F1 | per task 1 CPU, 4 GB, 30 min |
-| `msg_targets.sbatch` | M-sg: Python `--profile msg` with strain-graph (tasks 0–5) and final-graph (6–11) targets on F1–F6, otherwise identical to the M3 controls | per task 1 CPU, 4 GB, 30 min |
+| `msg_targets.sbatch` | M-sg: Python `--profile msg` on F1–F6 with strain-graph whole-component targets (tasks 0–5, the D48 default), strain-graph one-link (6–11) and final-graph whole-component (12–17), otherwise identical to the M3 controls | per task 1 CPU, 4 GB, 30 min |
 | `msg_analysis.sbatch` | M-sg comparison with the M3 scaffold-only controls (`msg_compare.py`) | 1 CPU, 4 GB, 30 min |
 | `m2_empty_singletons.sbatch` | targeted check, separate from the strategy comparison: does KMA 1.6.18 accept an empty singletons FASTQ (KMA alone, both versions; Perl script with 1.6.18) | 1 CPU, 4 GB, 1 h |
 

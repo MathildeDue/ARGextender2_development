@@ -287,7 +287,13 @@ class Workflow:
         extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
         seed_lengths = {h.split()[0]: len(s) for h, s in read_fasta_records(self.work / "seeds.fasta")}
         next_targets = GraphTargets(
-            cfg.target_source, kma, self.work / "db" / "selection", seed_lengths, cfg.graph_depth, cfg.graph_min_length
+            cfg.target_source,
+            kma,
+            self.work / "db" / "selection",
+            seed_lengths,
+            cfg.graph_depth,
+            cfg.graph_min_length,
+            cfg.graph_policy,
         )
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         rnd = start_round
@@ -501,17 +507,31 @@ class Workflow:
         columns = (
             "round",
             "source",
+            "policy",
             "fallback_reason",
             "records",
             "bp",
+            "growth_ratio",
             "arg_segments",
             "neighbour_segments",
+            "arg_components",
+            "excluded_components",
+            "excluded_segments",
+            "excluded_bp",
+            "branching_segments",
+            "max_end_degree",
+            "max_link_distance",
+            "repeat_suspects",
             "ambiguous",
         )
         with path.open("w") as handle:
             handle.write("\t".join(columns) + "\n")
+            previous_bp: int | None = None
             for entry in self.checkpoint["rounds"]:
-                tg = entry.get("targets", {})
+                tg = dict(entry.get("targets", {}))
+                # growth of the target set relative to the previous round's (runaway-expansion monitor)
+                tg["growth_ratio"] = round(tg["bp"] / previous_bp, 3) if previous_bp and "bp" in tg else None
+                previous_bp = tg.get("bp") or None
                 values = [entry["round"], *(tg.get(c) for c in columns[1:])]
                 handle.write(
                     "\t".join("" if v is None else str(int(v) if isinstance(v, bool) else v) for v in values) + "\n"

@@ -12,8 +12,13 @@ Alignment: the local gapless aligner of `arg_hits` (synthetic testing only;
 the indel-aware aligner for real data is decided before CAMI, see
 docs/planning/05_minimap2_validation.md).
 
-**Neighbourhood.** The ARG segments plus every segment within `depth` links
-(default 1). Each is written **as its own sequence**, exactly as in the graph:
+**Target policies.** `component` (the default, decided 2026-10-26, plan D48):
+every segment of every connected component that contains an ARG segment,
+with all branches and orientations, so newly extended regions can recruit
+reads further out in the next round. `one-link` (control): the ARG segments
+plus every segment within `depth` links (default 1). Components without an
+ARG segment are excluded and counted. Each segment is written **as its own
+sequence**, exactly as in the graph:
 no joining across links, so contexts that meet at a branch are never combined
 into one sequence. The report records where combining would have been
 ambiguous: branching ends (more than one neighbour at an ARG-segment end),
@@ -62,6 +67,15 @@ class Neighbourhood:
     repeats: list[str] = field(default_factory=list)  # segments linked to both ends of one ARG segment
     disconnected: list[str] = field(default_factory=list)
     multi_seed_segments: list[str] = field(default_factory=list)
+    policy: str = "one-link"
+    distance: dict[str, int] = field(default_factory=dict)  # selected segment -> links from the nearest ARG segment
+    components_included: list[dict[str, int]] = field(default_factory=list)  # per ARG component: segments, bp, ...
+    excluded_components: int = 0  # components without an ARG segment (or, one-link: segments beyond depth)
+    excluded_segments: int = 0
+    excluded_bp: int = 0
+    branching_segments: list[str] = field(default_factory=list)  # selected segments with > 1 link at an end
+    max_end_degree: int = 0
+    repeat_suspects: list[str] = field(default_factory=list)  # selected non-ARG segments with depth >= 2x median
 
     @property
     def ambiguous(self) -> bool:
@@ -100,23 +114,93 @@ def find_arg_segments(
     return out
 
 
-def neighbourhood(graph: Graph, arg_segments: list[ArgSegment], depth: int = 1, min_length: int = 0) -> Neighbourhood:
-    """ARG segments and the segments within `depth` links of them (neighbours shorter than min_length dropped)."""
-    args = sorted({a.segment for a in arg_segments}, key=_natural)
-    roles = {s: "arg" for s in args}
-    frontier = set(args)
-    for _ in range(depth):
-        nxt = set()
-        for s in frontier:
-            nxt |= graph.neighbours(s)
-        nxt -= set(roles)
-        for s in nxt:
-            if len(graph.segments[s].sequence) >= min_length:
-                roles[s] = "neighbour"
-        frontier = {s for s in nxt if s in roles}
-    result = Neighbourhood(
-        arg_segments, [*args, *sorted((s for s in roles if roles[s] == "neighbour"), key=_natural)], roles
+def components(graph: Graph) -> list[set[str]]:
+    """Connected components (links in either direction), largest first, ties by first segment name."""
+    parent = {s: s for s in graph.segments}
+
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for link in graph.links:
+        parent[find(link.a)] = find(link.b)
+    groups: dict[str, set[str]] = {}
+    for s in graph.segments:
+        groups.setdefault(find(s), set()).add(s)
+    return sorted(
+        groups.values(),
+        key=lambda c: (-sum(len(graph.segments[s].sequence) for s in c), min(_natural(s) for s in c)),
     )
+
+
+def link_distances(graph: Graph, sources: set[str], limit: int | None = None) -> dict[str, int]:
+    """Breadth-first number of links from the nearest source segment (up to `limit` links)."""
+    dist = {s: 0 for s in sources}
+    frontier = sorted(sources, key=_natural)
+    while frontier and (limit is None or dist[frontier[0]] < limit):
+        nxt = []
+        for s in frontier:
+            for n in sorted(graph.neighbours(s), key=_natural):
+                if n not in dist:
+                    dist[n] = dist[s] + 1
+                    nxt.append(n)
+        frontier = nxt
+    return dist
+
+
+def neighbourhood(
+    graph: Graph, arg_segments: list[ArgSegment], depth: int = 1, min_length: int = 0, policy: str = "one-link"
+) -> Neighbourhood:
+    """Target segments for one policy: `one-link` (within `depth` links) or `component` (whole ARG components).
+
+    Order: ARG segments, then by link distance from the nearest ARG segment, then by segment name
+    (deterministic). `min_length` drops short non-ARG segments (one-link only; 0 keeps all).
+    """
+    if policy not in ("one-link", "component"):
+        raise ValueError(f"unknown graph policy {policy!r}")
+    args = sorted({a.segment for a in arg_segments}, key=_natural)
+    arg_set = set(args)
+    dist = link_distances(graph, arg_set, None if policy == "component" else depth)
+    roles = {s: "arg" for s in args}
+    other = "component" if policy == "component" else "neighbour"
+    for s in dist:
+        if s not in roles and (policy == "component" or len(graph.segments[s].sequence) >= min_length):
+            roles[s] = other
+    ordered = [*args, *sorted((s for s in roles if s not in arg_set), key=lambda s: (dist[s], _natural(s)))]
+    result = Neighbourhood(arg_segments, ordered, roles, policy=policy, distance={s: dist[s] for s in ordered})
+    chosen = set(ordered)
+    for comp in components(graph):
+        if comp & arg_set:
+            kept = comp & chosen
+            result.components_included.append(
+                {
+                    "segments": len(comp),
+                    "bp": sum(len(graph.segments[s].sequence) for s in comp),
+                    "arg_segments": len(comp & arg_set),
+                    "selected_segments": len(kept),
+                    "links": sum(1 for lk in graph.links if lk.a in comp),
+                }
+            )
+            left_out = comp - kept
+        else:
+            result.excluded_components += 1
+            left_out = comp
+        result.excluded_segments += len(left_out)
+        result.excluded_bp += sum(len(graph.segments[s].sequence) for s in left_out)
+    for s in ordered:
+        ends = graph.ends(s)
+        degree = max(len(ends["left"]), len(ends["right"]))
+        result.max_end_degree = max(result.max_end_degree, degree)
+        if degree > 1:
+            result.branching_segments.append(s)
+    depths = sorted(graph.segments[s].depth or 0.0 for s in ordered if s not in arg_set)
+    if depths:
+        median = depths[len(depths) // 2]
+        result.repeat_suspects = [
+            s for s in ordered if s not in arg_set and median > 0 and (graph.segments[s].depth or 0.0) >= 2 * median
+        ]
     for s in args:
         ends = graph.ends(s)
         result.branching_ends[s] = {end: len(ends[end]) for end in ("left", "right")}

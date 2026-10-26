@@ -1,4 +1,5 @@
-"""M-sg analysis: scaffold targets (M3 control) vs strain-graph vs final-graph targets, per scenario.
+"""M-sg analysis: scaffold targets (M3 control) vs graph targets (strain-graph whole components, the D48 default;
+strain-graph one-link; final-graph whole components), per scenario.
 
 For every scenario and arm: a settings check against the control (everything
 but the target source must be identical: reads, database, tool executables,
@@ -95,8 +96,10 @@ def main() -> None:
         targets = target_instances(truth, [args.seed], clusters)
         arms = {
             "scaffolds (M3 control)": args.runs / "m3" / CONTROL_JOBS.get(sc, "180829") / sc / "python" / sc,
-            "strain-graph": args.runs / "msg" / args.msg_job / "strain-graph" / sc / sc,
-            "final-graph": args.runs / "msg" / args.msg_job / "final-graph" / sc / sc,
+            **{
+                arm: args.runs / "msg" / args.msg_job / arm / sc / sc
+                for arm in ("strain-graph-component", "strain-graph-one-link", "final-graph-component")
+            },
         }
         manifests: dict[str, dict[str, Any]] = {}
         for arm, prefix in arms.items():
@@ -137,6 +140,24 @@ def main() -> None:
                     "round": r,
                     "target_source": sources.get(r, {}).get("source", "scaffolds"),
                     "fallback_reason": sources.get(r, {}).get("fallback_reason", ""),
+                    # target-set size, connectivity and branching (targets.tsv; empty for the scaffold control)
+                    **{
+                        key: sources.get(r, {}).get(key, "")
+                        for key in (
+                            "policy",
+                            "records",
+                            "bp",
+                            "growth_ratio",
+                            "arg_components",
+                            "excluded_components",
+                            "excluded_segments",
+                            "excluded_bp",
+                            "branching_segments",
+                            "max_end_degree",
+                            "max_link_distance",
+                            "repeat_suspects",
+                        )
+                    },
                     "template_bp": rounds_tsv[r]["template_bp"] if r < len(rounds_tsv) else "",
                     "direct": len(direct),
                     "rescued": len(rescued),

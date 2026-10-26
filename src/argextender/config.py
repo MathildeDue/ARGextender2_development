@@ -48,8 +48,13 @@ class RunConfig(BaseModel):
         description="next-round targets: scaffolds (legacy selection, compat) or the ARG neighbourhood of "
         "strain-graph / final-graph (profile msg, M-sg)",
     )
-    graph_depth: int = 1  # links from ARG segments (msg)
-    graph_min_length: int = 0  # minimum neighbour length (msg)
+    graph_policy: str = Field(
+        "component",
+        description="msg: 'component' = every segment of every ARG-connected component (default, plan D48); "
+        "'one-link' = ARG segments + segments within graph_depth links (control)",
+    )
+    graph_depth: int = 1  # links from ARG segments (msg, one-link policy only)
+    graph_min_length: int = 0  # minimum neighbour length (msg, one-link policy only)
 
     @field_validator("profile")
     @classmethod
@@ -87,8 +92,12 @@ class RunConfig(BaseModel):
             raise ValueError("graph targets need --profile msg; compat keeps the legacy scaffold targets")
         if self.profile == "msg" and self.target_source == "scaffolds":
             raise ValueError("profile msg needs --target-source strain-graph or final-graph")
+        if self.graph_policy not in ("component", "one-link"):
+            raise ValueError("graph_policy must be component or one-link")
         if self.graph_depth < 1 or self.graph_min_length < 0:
             raise ValueError("graph_depth must be >= 1 and graph_min_length >= 0")
+        if self.graph_policy == "component" and (self.graph_depth != 1 or self.graph_min_length != 0):
+            raise ValueError("graph_depth and graph_min_length apply to the one-link policy only")
         return self
 
     @model_validator(mode="after")

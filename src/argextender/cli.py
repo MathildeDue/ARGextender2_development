@@ -163,7 +163,14 @@ def make_config(**kw: Any) -> RunConfig:
     show_default=True,
     help="Next-round targets (graph sources need --profile msg).",
 )
-@click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (msg).")
+@click.option(
+    "--graph-policy",
+    type=click.Choice(["component", "one-link"]),
+    default="component",
+    show_default=True,
+    help="msg: whole ARG-connected components (default) or ARG segments + neighbours within --graph-depth links.",
+)
+@click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (one-link).")
 @click.option("--graph-min-length", type=int, default=0, show_default=True, help="Minimum neighbour length (msg).")
 @click.option("--schedule", type=click.Choice(["A"]), default="A", show_default=True)
 @click.option(
@@ -188,6 +195,7 @@ def run(
     tool_prefix: Path | None,
     profile: str,
     target_source: str,
+    graph_policy: str,
     graph_depth: int,
     graph_min_length: int,
     schedule: str,
@@ -205,6 +213,7 @@ def run(
         **inputs,
         profile=profile,
         target_source=target_source,
+        graph_policy=graph_policy,
         graph_depth=graph_depth,
         graph_min_length=graph_min_length,
         schedule=schedule,

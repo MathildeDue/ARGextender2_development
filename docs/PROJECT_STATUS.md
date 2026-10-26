@@ -14,7 +14,7 @@ ARGextender recovers the genomic context (flanks) of antimicrobial-resistance ge
 | V1 KMA with read and short-segment templates | **Complete** (qualified GO / GO) |
 | M2 Fixtures, evaluation, baseline characterisation | **Partly complete, rest deferred**: fixtures, truth, evaluation spec v3, scoring, pilot and the **stopping-corrected comparator validation** (12/12) done; full arrays deferred |
 | M3 Python core (`compat`) | **Complete** (2026-10-25, `reports/M3_report.md`): identical to the corrected comparator on all 14 synthetic scenarios; real-tool resume verified; complete-PanRes annotation changes only `.frag` files |
-| M-sg Strain-graph targets | **In progress** (`planning/06_Msg_plan.md`): graph-target mode (profile `msg`) implemented and tested; KMA-based ARG-segment detection validated on synthetic truth (24/24, one known seeding limit); integration experiment prepared |
+| M-sg Strain-graph targets | **In progress** (`planning/06_Msg_plan.md`): graph-target mode (profile `msg`) with the **whole ARG-connected component as default policy** (D48) and one-link as control; KMA-based ARG-segment detection validated on synthetic truth (24/24, one known seeding limit); integration experiment (18 tasks) prepared |
 | M4, M5, M6 | Not started |
 
 ## Controls used in M2 (synthetic fixtures)
@@ -47,6 +47,6 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 
 ## Next three actions
 
-1. M-sg: approve and run the integration experiment (`slurm/msg_targets.sbatch` + `msg_analysis.sbatch`, `planning/06_Msg_plan.md` §9).
+1. M-sg: decide the runaway-expansion safeguards (`planning/06_Msg_plan.md` §10) and approve the integration experiment (18 tasks: component, one-link, final-graph component on F1–F6).
 2. Before CAMI: validate and adopt an indel-aware aligner for `arg_hits.tsv` and evaluation (`planning/05_minimap2_validation.md`).
 3. Later: the full M2 arrays and the full-PanRes control.
