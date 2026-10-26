@@ -38,6 +38,8 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 6. **The KMA version** (1.4.9 vs 1.6.18) changes how much disconnected context is recruited, not the final ARG-flank result on these fixtures.
 7. **Empty singletons file**: the baseline fails with KMA 1.4.9 (documented legacy limitation); KMA 1.6.18 accepts it.
 
+8. **Target scope (investigation, `planning/07_target_scope_investigation.md`):** on the fixtures' strain graphs, all genuine ARG flank lies in the ARG-connected component; disconnected components held only off-target DNA (F6 paralog and homolog) apart from two ~250 bp frontier fragments in F1e that the next round covered anyway. Keeping all segments would add off-target targets without preserving more context; the F3/F4 flank loss is a branch the short reads cannot resolve, not a selection problem.
+
 ## Ongoing
 
 - **M-sg** (planning): using SPAdes' `strain_graph.gfa` to find ARG-associated segments and their directly linked neighbours as the next recruitment targets, compared with the scaffold-only rule under schedule A with the same KMA, SPAdes and rounds. Graph parser and unit tests on existing synthetic snapshots; integration experiment prepared for review.
