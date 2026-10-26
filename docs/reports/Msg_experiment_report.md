@@ -39,3 +39,22 @@ The whole strain-graph component extended through the IS repeat, which also occu
 1. **Whole component vs one-link:** a measurable difference only in F2, where the whole component extends further (more far flank, +174 bp correct flank) but also recruits through a repeat into an unrelated replicon. Elsewhere identical.
 2. **The largest off-target effect comes from ARG-segment detection, not from the traversal policy:** the local-window criterion (≥ 90% over ≥ 100 bp) lets a divergent homolog qualify.
 3. Final outputs were never harmed on these fixtures (selection of the final scaffolds is unchanged); the costs are off-target recruitment and runtime.
+
+## Anchor-fix validation (D49; jobs 181041 and 181042, 2026-10-26)
+
+**Design.** The strain-graph arms (whole component, the D48 default, and one-link) on F2, F3, F4 and F6, run with the seed-consistent anchor rule (≥ 0.97, provisional). Everything else was identical to job 181007 and to the M3 scaffold-only controls (180829, 180838), which were not rerun. Before submission I checked:
+- the mapping of task indices to scenarios and arms;
+- that the control and 181007 manifests exist and their input checksums match the current fixture and database files;
+- that the KMA and SPAdes executables have the same hashes.
+
+All 8 runs completed (45 s to 2 min 45 s on 1 CPU / 4 GB). The analysis (`runs/msg/analysis_181041/`) reported 20 runs with **0 problems**.
+
+| Scenario | Result |
+|---|---|
+| **F6** | The homolog's segment (`pan_27` at 0.8995 substitution identity over 876 bp) was a candidate-only hit in **all 26 rounds** and was never targeted; the ARG segment (1.0) is the only anchor. Last-round pool reads from the homolog's chromosome (`chr2`) fell from **2,716 to 185** (scaffold control 195), and the pool from 5,975 to 3,444 reads. Direct-read precision at 5 kb rose from 0.40 to 0.71 (control 0.71). Paralog-region reads were unchanged (581); this is KMA recruitment of ~90% paralogous reads (V1), which is also present in the control. Correct flank was unchanged at 12,196 bp. |
+| **F3** | Byte-identical to 181007 in every round: targets, recruited reads and final contigs. Both contexts are recruited (2,556 chromosome and 2,520 plasmid reads) and both are fully present in the last round's scaffolds (20 kb). As in every arm and in the control, the final selected contig still loses both contexts at the branch point (context recall 0, D39). That limitation is unrelated to anchors. |
+| **F4** | Byte-identical to 181007. In round 0, all 4 ARG segments are anchors, including both 175 bp allele branches. |
+| **F2** | Byte-identical to 181007; there are no candidate-only segments, so the anchor rule plays no part here. The component arm still extends through the IS region (correct flank 1,374 bp against 1,200 bp, no incorrect join), and one-link still plateaus after 9 rounds. Repeat-associated off-target recruitment remains: 2,315 of 11,048 pool reads come from the chromosome (component arm), 315 of 3,204 (one-link) and 0 in the control. |
+| All | No incorrect joins; flank precision 1.0 wherever scored; no fallback rounds. |
+
+**Conclusion.** The anchor rule removes the F6 off-target recruitment and leaves F2, F3 and F4 unchanged. The remaining off-target problem is repeat spread through whole components (F2), which is a traversal question (`06_Msg_plan.md` §10), not an anchor question.

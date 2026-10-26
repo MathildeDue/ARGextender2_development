@@ -158,7 +158,7 @@ Remaining limitations:
 
 **Tests:** `tests/test_msg_graph.py`. Every labelled case matches. The F6 homolog is a candidate but not an anchor. Partials, reverse strand, indels and both F4 branches are kept. Forced flank is trimmed while divergence is not. Workflow fallback reason. 222 passed, 5 skipped.
 
-**Validation (prepared, not submitted).** These are the strain-graph arms of `slurm/msg_targets.sbatch` on F2, F3, F4 and F6:
+**Validation (submitted as jobs 181041/181042; all criteria met, see `reports/Msg_experiment_report.md`).** These are the strain-graph arms of `slurm/msg_targets.sbatch` on F2, F3, F4 and F6:
 - whole component (default): tasks 1–3 and 5;
 - one-link (control): tasks 7–9 and 11.
 
@@ -180,3 +180,16 @@ Acceptance criteria:
 3. **F3, F4:** targets, recruited reads and final contigs are identical to 181007. In F4 round 0, all 4 ARG segments are anchors, including both allele branches.
 4. **F2:** the same anchors as 181007. The component arm should still extend through the IS region (correct flank ≥ 1,374 bp, far-flank reads present). The off-target replicon reads are reported as the measure of the remaining repeat problem; anchor detection is not expected to change them.
 5. No incorrect join; flank precision 1.0 wherever scored; no unexplained fallback.
+
+**Threshold scope.** Three separate criteria are in use:
+- **Legacy scaffold selection** (unchanged; `compat` and the four final outputs): KMA `-ID 50 -na -nc -a -proxi -0.7` with default scoring. Any scaffold with a hit to a seed is selected.
+- **Candidate ARG hit** (spec §3.1): ≥ 90% over ≥ 100 bp. It is used for `arg_hits.tsv`, for the evaluation, and to record candidate-only graph segments.
+- **Graph recruitment anchor** (D49, provisional): substitution identity ≥ 0.97 to a seed over the related part. It decides only where the graph traversal starts.
+
+KMA recruitment of reads is not affected by any of these.
+
+**Divergent real variants.** A sample can carry an ARG variant that is 90–97% identical to its closest PanRes seed. Such a segment is a candidate but not an anchor. Two things limit the consequences:
+- If the graph has no anchor at all, the round falls back to scaffold targets, and the legacy selection accepts the variant.
+- The final outputs always come from the legacy selection.
+
+The loss is graph extension around such a variant when another anchor exists elsewhere in the graph. One possible remedy, not implemented and to be decided before real data: promote the best candidate of a seed to an anchor when that seed has no anchor in the graph. That would separate "the sample's only copy is divergent" from "a homolog beside the true ARG" (F6).

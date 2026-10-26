@@ -77,4 +77,5 @@ The run-level target-growth stop is decided in M4 (S4).
 | S5 | **C templates**: seeds plus the whole pool for every round (D29 as written), or frontier-only templates (D29 [LATER]) | Whole pool (as decided); frontier-only remains a later experiment. |
 | S6 | **Outputs when the final assembly is unusable** (C has no earlier assembly) | Empty outputs, flagged `no_valid_assembly`, kept in the results (D35). |
 | S7 | **Which A arms enter the main comparison** | A-graph (D48/D49) as primary; A-scaffold (`compat`) as the control. |
+| S9 | **Equal recruitment opportunities.** Under `legacy-corrected`, A can stop early (F2 one-link stopped after 9 rounds) while C always runs to R. Round counting must be the same for all three strategies: here R counts loop rounds after round 0 (M3 runs report 26 = round 0 + 25). | `fixed-rounds` for all strategies in the main comparison. A round is one KMA pass; assemblies are counted separately. |
 | S8 | **The anchor threshold on real data** (0.97 is from synthetic cases; 96–97% undecided) | Re-check before CAMI on real reference genomes; not part of M4 coding. |
