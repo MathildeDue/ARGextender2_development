@@ -106,6 +106,9 @@ def main() -> None:
             mpath = Path(f"{prefix}.run_manifest.json")
             if not mpath.is_file():
                 problems.append(f"{sc}/{arm}: no run manifest (missing or failed run)")
+                # an explicit row, so an incomplete run can never disappear from the table
+                status = "MISSING: no run directory" if not prefix.parent.is_dir() else "FAILED: no run manifest"
+                summary.append({"scenario": sc, "arm": arm, "status": status})
                 continue
             manifests[arm] = json.loads(mpath.read_text())
         control = manifests.get("scaffolds (M3 control)")
@@ -187,11 +190,13 @@ def main() -> None:
                 {
                     "scenario": sc,
                     "arm": arm,
+                    "status": "completed",
                     "settings": valid,
                     "rounds": m["rounds"],
                     "stopped_by": m["stopped_by"],
                     "fallback_rounds": sum(1 for v in sources.values() if v.get("fallback_reason")),
                     "wall_seconds": m["resources"]["wall_seconds"],
+                    "peak_rss_kb_children": m["resources"].get("peak_rss_kb_children", ""),
                     "kma_calls": m.get("tool_calls", {}).get("kma", ""),
                     "spades_calls": m.get("tool_calls", {}).get("spades.py", ""),
                     "template_bp_last": rounds_tsv[-1]["template_bp"],
