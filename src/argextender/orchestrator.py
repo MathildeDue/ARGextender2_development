@@ -470,7 +470,8 @@ class Workflow:
             "tools": self.tools,
             "tool_calls": self.tool_calls(),
             "inputs": {
-                **{k: file_record(p) for k, p in files.items()},
+                # file records under their own key: the counts below once overwrote the singletons record
+                "files": {k: file_record(p) for k, p in files.items()},
                 "pairs": self.checkpoint["pairs"],
                 "singletons": self.checkpoint["singletons"],
                 "seeds": [h for h, _ in seeds],

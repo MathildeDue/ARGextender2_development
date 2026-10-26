@@ -245,7 +245,9 @@ def test_cli_run(setup: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None
     result = CliRunner().invoke(cli, args, standalone_mode=False, catch_exceptions=False)
     assert result.exit_code == 0, result.output
     assert "stopped by no_improvement" in result.output
-    assert json.loads(Path(f"{out}.run_manifest.json").read_text())["inputs"]["singletons"] == 0
+    inputs = json.loads(Path(f"{out}.run_manifest.json").read_text())["inputs"]
+    assert inputs["singletons"] == 0  # the count
+    assert len(inputs["files"]["singletons"]["sha256"]) == 64  # the file record is kept as well
 
 
 # --- parity comparison (argextender.legacy.parity) on hand-made Perl / Python run directories ---

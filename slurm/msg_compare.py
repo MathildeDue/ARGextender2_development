@@ -35,6 +35,7 @@ from argextender.eval.metrics import (
     target_instances,
 )
 from argextender.eval.truth import load_read_origins, load_truth, read_fasta
+from argextender.tools import sha256_file
 
 SCENARIOS = (
     "F1_single_context",
@@ -68,13 +69,38 @@ def fastq_names(path: Path) -> set[str]:
     return {line[1:].split()[0] for i, line in enumerate(path.read_text().splitlines()) if i % 4 == 0 and line}
 
 
+def input_checksums(m: dict[str, Any]) -> dict[str, str | None]:
+    """SHA-256 of reads_1, reads_2, singletons and targets from any of the manifest layouts.
+
+    Layouts: `inputs.files.<key>` (current); `inputs.<key>` records (M-sg runs of 2026-10-26, where the
+    singletons record was overwritten by the singletons count); `inputs.reads` list + `inputs.targets` (M3).
+    A checksum the manifest does not hold is computed from the file at the configured path.
+    """
+    inputs = m["inputs"]
+    out: dict[str, str | None] = {}
+    if isinstance(inputs.get("files"), dict):
+        out = {k: v.get("sha256") for k, v in inputs["files"].items() if isinstance(v, dict)}
+    elif isinstance(inputs.get("reads"), list):
+        keys = ["reads_1", "reads_2", "singletons"][: len(inputs["reads"])]
+        out = {k: r.get("sha256") for k, r in zip(keys, inputs["reads"], strict=False)}
+        out["targets"] = inputs.get("targets", {}).get("sha256")
+    else:
+        out = {k: v.get("sha256") for k, v in inputs.items() if isinstance(v, dict)}
+    for key in ("reads_1", "reads_2", "singletons", "targets"):
+        path = m["config"].get(key)
+        if out.get(key) is None and path and Path(path).is_file():
+            out[key] = sha256_file(Path(path))
+    return out
+
+
 def settings_problems(control: dict[str, Any], arm: dict[str, Any]) -> list[str]:
     out = [k for k in SAME_CONFIG if control["config"].get(k) != arm["config"].get(k)]
     out += [
         f"{t} executable" for t in ("kma", "spades.py") if control["tools"][t]["sha256"] != arm["tools"][t]["sha256"]
     ]
+    a, b = input_checksums(control), input_checksums(arm)
     for key in ("reads_1", "reads_2", "singletons", "targets"):
-        if control["inputs"].get(key, {}).get("sha256") != arm["inputs"].get(key, {}).get("sha256"):
+        if a.get(key) is None or a.get(key) != b.get(key):
             out.append(f"input {key}")
     return out
 
