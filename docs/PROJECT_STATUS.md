@@ -60,6 +60,11 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - Proposed: pilot on sample_4 (inventory → resource probe → 4-arm pilot). Awaiting approval.
 - Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
+- **CAMI sample_4 ground truth built and validated** (jobs 181219, 181228; `reports/CAMI_truth_sample4.md`):
+  - 291 microbial genomes, GSA coordinates exact, minimap2 2.28 in `argextender-eval`.
+  - 188 recoverable target ARG loci in 20 genomes, mostly with identical copies or shared contexts (labelled).
+  - Next: contig scorer and its validation, then recruited-read evaluation, before the CAMI pilot.
+
 ## Next three actions
 
 1. Review the validation (`reports/Msg_experiment_report.md`) and decide on the divergent-variant remedy (`06_Msg_plan.md` §11).
