@@ -49,7 +49,7 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - F3, F4: unchanged (both F4 allele branches are anchors).
   - F2: unchanged. The extension through the IS region is kept, and repeat spread into the chromosome (2,315 reads) remains a separate, traversal-level issue.
   - No incorrect joins or fallbacks.
-- **A/B/C** (`planning/08_ABC_plan.md`): implementation plan and the open decisions S1–S8; no code until the anchor fix passes validation.
+- **A/B/C** (`planning/08_ABC_plan.md`): pilot plan with 15 recruitment rounds in total, numbered 1–15: A assembles after every round (15 assemblies), B(3) after rounds 3/6/9/12/15 (5), C after round 15 (1). Same 15 KMA passes, seeds, tools and reads in every strategy; `fixed-rounds` stop. The main benchmark keeps 25 rounds in total provisionally. Correct-flank and recruitment-progression curves will show whether more rounds help. No code and no jobs yet.
 - Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
 ## Next three actions
