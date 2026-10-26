@@ -40,6 +40,8 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 
 8. **Target scope (investigation, `planning/07_target_scope_investigation.md`):** on the fixtures' strain graphs, all genuine ARG flank lies in the ARG-connected component; disconnected components held only off-target DNA (F6 paralog and homolog) apart from two ~250 bp frontier fragments in F1e that the next round covered anyway. Keeping all segments would add off-target targets without preserving more context; the F3/F4 flank loss is a branch the short reads cannot resolve, not a selection problem.
 
+9. **M-sg experiment (jobs 181007, 181026; `reports/Msg_experiment_report.md`):** graph targets change nothing in F1, F3, F4, F5. In F2 the whole strain-graph component extends further (+174 bp correct flank) but spreads through the IS repeat into the chromosome (18% of reads off-target); one-link plateaus. In F6 every graph arm extends the chromosome of a 90% non-target homolog (42% of reads off-target), because KMA-based ARG-segment detection accepts the homolog. No arm produced a false join.
+
 ## Ongoing
 
 - **M-sg** (planning): using SPAdes' `strain_graph.gfa` to find ARG-associated segments and their directly linked neighbours as the next recruitment targets, compared with the scaffold-only rule under schedule A with the same KMA, SPAdes and rounds. Graph parser and unit tests on existing synthetic snapshots; integration experiment prepared for review.
@@ -47,6 +49,6 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 
 ## Next three actions
 
-1. M-sg: decide the runaway-expansion safeguards (`planning/06_Msg_plan.md` §10) and approve the integration experiment (18 tasks: component, one-link, final-graph component on F1–F6).
+1. M-sg: decide the ARG-segment detection criterion (F6 homolog accepted) and how to handle repeat-mediated spread (F2), then repeat the experiment.
 2. Before CAMI: validate and adopt an indel-aware aligner for `arg_hits.tsv` and evaluation (`planning/05_minimap2_validation.md`).
 3. Later: the full M2 arrays and the full-PanRes control.
