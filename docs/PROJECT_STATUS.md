@@ -53,7 +53,11 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - Pilot: 15 recruitment rounds in total (rounds 1–15). A assembles after every round, B(3) after rounds 3/6/9/12/15, C only after round 15, with no intermediate diagnostic assemblies.
   - The round limit is an experimental parameter; 25 iterations is recorded as the historical reference only.
   - Implemented with deterministic tests: schedules, config/CLI (`--schedule`, `--assemble-every`, `--total-rounds`), the B/C loop (templates = cycle targets + pool, pool reset, history), resume mid-cycle. A and `compat` are unchanged.
-  - Analysis (`slurm/abc_compare.py`, `slurm/abc_history.py`) and SLURM scripts (`abc_pilot`, `abc_analysis`, `abc_history`) are ready and tested; the job plan is in `08_ABC_plan.md` §9. **Awaiting approval:** F1/F2 smoke test, then the 24-run pilot, and the history analysis. No real-tool A/B/C jobs yet.
+  - **Smoke test passed** (jobs 181171/181172, F1/F2 × 4 arms, 15 rounds; `reports/ABC_smoke_report.md`). History analysis (181173): on long unique flanks, rounds 16–26 still add ~5 kb of correct flank (F1, F5, F6). Where a repeat is reachable (F2), they add off-target reads. The full 24-run synthetic pilot is not required before CAMI.
+- **CAMI (`planning/09_CAMI_pilot_plan.md`):**
+  - Read-only inventory done. The inputs to run ARGextender are complete for samples 0/2/3/4/6.
+  - Scoring needs the genomes extracted, minimap2, and the reference-mode truth builder.
+  - Proposed: pilot on sample_4 (inventory → resource probe → 4-arm pilot). Awaiting approval.
 - Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
 ## Next three actions
