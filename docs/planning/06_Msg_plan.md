@@ -115,3 +115,68 @@ sbatch --dependency=afterany:$j slurm/msg_analysis.sbatch $j
 
 Decision needed: which of 2–4 to adopt, and the cap values (after the integration experiment).
 
+
+## 11. Recruitment anchors vs candidate ARG hits (2026-10-26, after jobs 181007/181026)
+
+**Problem.** In F6 every graph arm extended the chromosome of a 90% non-target homolog of `pan_27` for 25 rounds (42% of the pool off-target). ARG segments had been called with the spec's *candidate* rule applied to a local window (best window ≥ 90% over ≥ 100 bp). That window can pick a high-identity stretch from a divergent gene, so a homolog qualifies.
+
+**Method (`kma_segments.anchor_call`, used by `GraphTargets`).** Each segment is aligned by KMA 1.6.18 against the seeds, as before (`DETECTION_FLAGS`, incl. `-mrs 0`). Each raw (untrimmed) alignment is then classified in two steps.
+1. **Related window.** The best local window at 80% identity. This removes only the flank that KMA forces into the alignment past a gene end inside the segment (that flank is about 25–50% identical). A divergent homolog or an allele is kept whole, so a homolog cannot hide its divergence in a trimmed-off part.
+2. **Seed consistency.** In that window, the substitution identity m/(m+x) must be **≥ 0.97**, over ≥ 100 query bp and more than the link overlap. Indels are not counted, so alleles with indels and partial segments at either end are kept.
+
+Only *recruitment anchors* (both steps pass) start the component traversal. *Candidate ARG hits* that are not anchors (≥ 90% local window, e.g. the homolog) are recorded in `targets_provenance.json` (`candidate_only`) and in `targets.tsv` (`candidate_only_segments`), and recruit nothing. If a graph has no anchor, the round falls back to scaffolds with the reason `no recruitment anchor in the graph (n candidate-only segment(s))`. The candidate criterion of spec §3.1 for `arg_hits.tsv` and the evaluation is unchanged. Strand still comes from SEQ.
+
+**Comparison** (`slurm/msg_anchor_criteria.py`, one KMA run in the interactive allocation, 0.2 s; fixture `tests/fixtures/data/anchor_criteria/`). There are 50 cases against the 27-gene database (the runs' seeds):
+- the 25 synthetic detection cases (full, partial at 5′/3′, reverse, internal, short, indels of 3–30 bp, allele, decoy, divergent variants, overlap-only, random);
+- a random-substitution homolog panel of `pan_27` at 85–99%;
+- 15 real strain-graph segments: F6 ARG / homolog / paralog, F4 shared parts, allele branches and flanks, F3, F2.
+
+Labels: `anchor` ≥ 98%; `reject` ≤ 95% plus the non-ARG cases; `undecided` 96–97%.
+
+| Criterion | Anchors kept | Rejects rejected | Errors |
+|---|---|---|---|
+| local ≥ 0.90 (job 181007) | 27/27 | 13/21 | 5% and 8% random variants, homologs 88–95%, **F6 homolog** |
+| local ≥ 0.95 | 27/27 | 17/21 | 5%/8% random variants, homologs 94–95% |
+| local ≥ 0.97 | 27/27 | 19/21 | 5% random variant, homolog 95% |
+| local ≥ 0.98 | 26/27 | 21/21 | 2% variant (97.95%) |
+| local ≥ 0.99 | 25/27 | 21/21 | 2% variant, **F4 allele branch** (99.4%) |
+| **seed-consistent ≥ 0.97** | **27/27** | **21/21** | none |
+| seed-consistent ≥ 0.98 | 25/27 | 21/21 | 2% variant, homolog 98% (both 0.9795) |
+| seed-consistent ≥ 0.99 | 24/27 | 21/21 | as 0.98 plus homolog 99% |
+
+**Why this criterion.** Raising the local-window threshold does not separate the classes:
+- At thresholds that keep the alleles (≤ 0.97), a 95%-identical gene still contains a ≥ 97% window.
+- At thresholds that reject the homologs (≥ 0.98), true variants and the F4 allele branch begin to drop.
+
+Seed consistency measures divergence over the whole related part, so the separation is wide. The highest reject is 0.9498 and the F6 homolog is 0.8995; the lowest anchor is 0.9795, and the F4 branches are 0.9943 and 1.0.
+
+The threshold is 0.97 and not 0.98 because a 2% variant measures 0.9795. Cases at 96–97% are reported as undecided: one 97% panel case becomes an anchor. The threshold should be revisited on real data before CAMI; that check is not part of this step.
+
+Remaining limitations:
+- Evenly spaced substitutions every ≤ 12 bp (8.3%, 12.5%) give no KMA alignment at all. This is a seeding limitation; they are rejects anyway.
+- A mosaic gene with a long identical stretch and a divergent rest would be judged on the whole related part.
+
+**Tests:** `tests/test_msg_graph.py`. Every labelled case matches. The F6 homolog is a candidate but not an anchor. Partials, reverse strand, indels and both F4 branches are kept. Forced flank is trimmed while divergence is not. Workflow fallback reason. 222 passed, 5 skipped.
+
+**Validation (prepared, not submitted).** These are the strain-graph arms of `slurm/msg_targets.sbatch` on F2, F3, F4 and F6:
+- whole component (default): tasks 1–3 and 5;
+- one-link (control): tasks 7–9 and 11.
+
+The scaffold-only controls are the M3 runs (180829 and 180838), which anchor detection does not affect, so they are not rerun. Job 181007 (before the fix) is compared as extra arms.
+
+```bash
+cd /hpc/projects/2026/unseenbio/ARGprofiler2 && mkdir -p runs/slurm
+j=$(sbatch --parsable --array=1-3,5,7-9,11 slurm/msg_targets.sbatch)
+sbatch --dependency=afterany:$j slurm/msg_analysis.sbatch $j \
+    --scenarios F2_is_flanked_plasmid,F3_two_contexts,F4_near_identical_alleles,F6_homologs_and_paralogs \
+    --arms strain-graph-component,strain-graph-one-link --previous-job 181007
+```
+
+Resources: 8 × (1 CPU, 4 GB, 30 min); in job 181007 these runs took 56 s to 3 min 19 s and peaked at 43–55 MB. Analysis: 1 CPU, 4 GB, 30 min; the F6 smoke test took 6 s. The analysis adds, for the last round's pool, reads by true replicon, reads more than 20 kb from every target ARG instance, homolog-gene reads, and rounds with candidate-only segments.
+
+Acceptance criteria:
+1. All 8 runs complete, with settings identical to the control (config, executables, input checksums).
+2. **F6:** the homolog is recorded as candidate-only whenever its segment is in the graph. Last-round pool reads from the homolog's replicon (`chr2`) fall from 2,716 (181007) to the scaffold control's level (195), with at most 2× tolerance. Paralog reads are not above 181007.
+3. **F3, F4:** targets, recruited reads and final contigs are identical to 181007. In F4 round 0, all 4 ARG segments are anchors, including both allele branches.
+4. **F2:** the same anchors as 181007. The component arm should still extend through the IS region (correct flank ≥ 1,374 bp, far-flank reads present). The off-target replicon reads are reported as the measure of the remaining repeat problem; anchor detection is not expected to change them.
+5. No incorrect join; flank precision 1.0 wherever scored; no unexplained fallback.

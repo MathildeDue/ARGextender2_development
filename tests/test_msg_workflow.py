@@ -211,7 +211,7 @@ def test_graph_without_arg_segment_falls_back(env: dict[str, Any], monkeypatch: 
     monkeypatch.setenv("FAKE_NO_ARG_GRAPH", "1")
     c = cfg(env)
     run_workflow(c)
-    assert {r["fallback_reason"] for r in targets_table(c.out_prefix)} == {"no ARG segment in the graph"}
+    assert {r["fallback_reason"] for r in targets_table(c.out_prefix)} == {"no recruitment anchor in the graph"}
 
 
 def test_scaffold_control_is_unchanged(env: dict[str, Any]) -> None:

@@ -57,6 +57,7 @@ class SamAlignment:
     clipped: int
     query_length: int
     seq: str  # SAM SEQ (KMA: in the template's orientation)
+    cigar: str = ""  # the raw extended CIGAR of the whole alignment (before any window)
 
     @property
     def columns(self) -> int:
@@ -97,6 +98,11 @@ def parse_cigar(cigar: str) -> dict[str, int]:
 def cigar_ops(cigar: str) -> list[tuple[str, int]]:
     parse_cigar(cigar)  # validation
     return [(m.group(2), int(m.group(1))) for m in CIGAR_RE.finditer(cigar)]
+
+
+def weight_for(identity: float) -> int:
+    """Mismatch weight for a window rule: a window scores >= 0 exactly when its identity is >= `identity`."""
+    return round(identity / (1 - identity))
 
 
 def best_window(ops: list[tuple[str, int]], weight: int = MISMATCH_WEIGHT) -> tuple[int, int] | None:
@@ -150,6 +156,7 @@ def parse_sam(path: Path, local: bool = True) -> list[SamAlignment]:
                 c["S"],
                 query_len,
                 f[9],
+                cigar,
             )
         )
     return out
@@ -164,3 +171,66 @@ def arg_alignments(
     """Alignments that make their segment an ARG segment (candidate criterion, longer than the link overlap)."""
     floor = max(min_bp, link_overlap + 1)
     return [a for a in alignments if a.identity >= min_identity and a.aligned_query_bp >= floor]
+
+
+# --- recruitment anchors (seed-consistent ARG segments) -------------------------------------
+
+RELATED_IDENTITY = 0.80  # trims only parts unrelated to the seed (forced-in flank is ~25-50% identical)
+ANCHOR_IDENTITY = 0.97  # substitution identity of an anchor to its best seed (06_Msg_plan §11)
+
+
+@dataclass(frozen=True)
+class AnchorCall:
+    """How one KMA alignment of a graph segment to a seed is classified."""
+
+    candidate: bool  # candidate ARG hit: best local window >= 90% over >= 100 bp and > the link overlap
+    anchor: bool  # recruitment anchor: seed-consistent over the whole related part (see `anchor_call`)
+    related_bp: int  # query bases in the related window
+    related_start: int  # template interval of the related window (0-based, half-open)
+    related_end: int
+    substitution_identity: float  # matches / (matches + mismatches) in the related window (indels not counted)
+    indel_columns: int
+    reason: str
+
+
+def anchor_call(
+    a: SamAlignment,
+    link_overlap: int,
+    anchor_identity: float = ANCHOR_IDENTITY,
+    related_identity: float = RELATED_IDENTITY,
+    min_bp: int = MIN_HIT_BP,
+) -> AnchorCall:
+    """Candidate hit vs recruitment anchor for one raw (untrimmed) KMA alignment.
+
+    1. The alignment is trimmed to its best window at the *relatedness* level (80%): this removes only flank
+       that KMA forced into the alignment past a gene end inside the segment, and keeps a divergent homolog
+       or an allele whole (a homolog cannot hide its divergence in an untrimmed part).
+    2. In that window, substitution identity (matches / (matches + mismatches)) must be >= anchor_identity:
+       the segment carries the seed itself or a close allele; indels do not count against it.
+    3. The window must cover >= min_bp query bases and more than the graph's link overlap.
+    The candidate criterion (>= 90% over >= 100 bp, spec §3.1) is reported alongside, unchanged.
+    """
+    ops = cigar_ops(a.cigar)
+    columns = [op for op, n in ops if op in "=XID" for _ in range(n)]
+    floor = max(min_bp, link_overlap + 1)
+    cand = best_window(ops, weight_for(CANDIDATE_IDENTITY))
+    cand_bp = sum(1 for op in columns[cand[0] : cand[1]] if op in "=XI") if cand else 0
+    candidate = cand is not None and cand_bp >= floor
+    rel = best_window(ops, weight_for(related_identity))
+    if rel is None:
+        return AnchorCall(candidate, False, 0, a.ref_start, a.ref_start, 0.0, 0, "no related window")
+    i, j = rel
+    window = columns[i:j]
+    start = a.ref_start + sum(1 for op in columns[:i] if op in "=XD")
+    end = start + sum(1 for op in window if op in "=XD")
+    m, x = window.count("="), window.count("X")
+    indels = window.count("I") + window.count("D")
+    bp = sum(1 for op in window if op in "=XI")
+    sub_id = m / (m + x) if m + x else 0.0
+    if bp < floor:
+        reason = f"related part {bp} bp < {floor} bp"
+    elif sub_id < anchor_identity:
+        reason = f"substitution identity {sub_id:.4f} < {anchor_identity} (divergent: homolog-like)"
+    else:
+        reason = "seed-consistent"
+    return AnchorCall(candidate, reason == "seed-consistent", bp, start, end, round(sub_id, 4), indels, reason)

@@ -523,6 +523,7 @@ class Workflow:
             "max_end_degree",
             "max_link_distance",
             "repeat_suspects",
+            "candidate_only_segments",
             "ambiguous",
         )
         with path.open("w") as handle:

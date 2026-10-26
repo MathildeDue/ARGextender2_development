@@ -301,3 +301,70 @@ def test_policies_agree_on_the_small_fixture_graphs(name: str) -> None:
     g = parse_gfa(GRAPHS / name)
     args = find_arg_segments(g, SEED)
     assert set(neighbourhood(g, args, policy="component").segments) == set(neighbourhood(g, args).segments)
+
+
+# --- recruitment anchors vs candidate ARG hits (kma_segments.anchor_call) --------------------
+
+ANCHORS = Path(__file__).parent / "fixtures" / "data" / "anchor_criteria"
+
+
+def anchor_labels() -> dict[str, str]:
+    from argextender.graph.kma_segments import anchor_call, parse_sam
+
+    calls = {a.query: anchor_call(a, 87) for a in parse_sam(ANCHORS / "cases_vs_27genes.kma1.6.18.sam", local=False)}
+    return {q: "anchor" if c.anchor else "reject" for q, c in calls.items()}
+
+
+def test_anchor_criterion_matches_every_labelled_case() -> None:
+    expected = dict(line.split("\t") for line in (ANCHORS / "expected.tsv").read_text().splitlines()[1:])
+    got = anchor_labels()
+    wrong = {
+        c: (e, got.get(c, "reject")) for c, e in expected.items() if e != "undecided" and got.get(c, "reject") != e
+    }
+    assert wrong == {}
+
+
+def test_f6_homolog_is_a_candidate_but_not_an_anchor() -> None:
+    from argextender.graph.kma_segments import anchor_call, parse_sam
+
+    alignments = {a.query: a for a in parse_sam(ANCHORS / "cases_vs_27genes.kma1.6.18.sam", local=False)}
+    homolog = anchor_call(alignments["F6_round025_seg5"], 87)
+    assert homolog.candidate and not homolog.anchor  # the 90% homolog: a >= 90% local window, divergent overall
+    assert homolog.substitution_identity == pytest.approx(0.8995) and homolog.related_bp == 876
+    arg = anchor_call(alignments["F6_round025_seg7"], 87)
+    assert arg.candidate and arg.anchor and arg.substitution_identity == 1.0
+
+
+def test_anchor_keeps_partials_reverse_indels_and_allele_branches() -> None:
+    labels = anchor_labels()
+    for case in (
+        "partial_5prime_400",
+        "partial_3prime_reverse",
+        "short_120",
+        "insertion_30bp",
+        "deletion_30bp",
+        "indels_near_ends",
+        "allele_pan_81",
+        "F4_round000_seg15",  # the two 175 bp allele branches of the F4 bubble
+        "F4_round000_seg17",
+    ):
+        assert labels[case] == "anchor", case
+    for case in ("F4_round000_seg3", "overlap_87_only", "short_95", "homolog_95pct", "substitutions_5pct_random"):
+        assert labels.get(case, "reject") == "reject", case
+
+
+def test_anchor_window_trims_forced_flank_but_not_divergence() -> None:
+    from argextender.graph.kma_segments import SamAlignment, anchor_call
+
+    def aln(cigar: str) -> SamAlignment:
+        return SamAlignment("q", "pan_27", False, 0, 0, 0, 0, 0, 0, 0, 0, "", cigar)
+
+    # 400 identical bases, then unrelated flank KMA forced past the gene end: the flank is trimmed
+    flank = anchor_call(aln("400=" + "1X1=2I1X1D" * 40), 87)
+    assert flank.anchor and flank.related_bp == 400 and (flank.related_start, flank.related_end) == (0, 400)
+    # a 90% homolog (a mismatch every 10 bp) is kept whole and rejected, though it has 9-bp-perfect stretches
+    homolog = anchor_call(aln("9=1X" * 87), 87)
+    assert not homolog.anchor and homolog.related_bp == 869  # the trailing mismatch is trimmed
+    assert homolog.substitution_identity == pytest.approx(0.901)
+    # a 30 bp insertion does not count against an otherwise identical allele
+    assert anchor_call(aln("400=30I446="), 87).anchor

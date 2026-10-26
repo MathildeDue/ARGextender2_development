@@ -44,11 +44,12 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
 
 ## Ongoing
 
-- **M-sg** (planning): using SPAdes' `strain_graph.gfa` to find ARG-associated segments and their directly linked neighbours as the next recruitment targets, compared with the scaffold-only rule under schedule A with the same KMA, SPAdes and rounds. Graph parser and unit tests on existing synthetic snapshots; integration experiment prepared for review.
+- **M-sg anchor fix (D49, proposed, `planning/06_Msg_plan.md` §11):** graph segments now start the target traversal only if they are seed-consistent with a seed. The rule is substitution identity ≥ 0.97 over the related part of the KMA alignment; candidate-only hits are recorded, not targeted. On 50 synthetic and real cases it is the only criterion compared that has no errors. It rejects the F6 homolog (0.90) and keeps partials, reverse segments, indel alleles and both F4 branches. Raising the local-window threshold instead either admits 95% homologs or drops true variants and the F4 branch. The focused SLURM validation (F2, F3, F4, F6 × component and one-link; 8 tasks plus the analysis against job 181007) is prepared, **not submitted**.
+- **A/B/C** (`planning/08_ABC_plan.md`): implementation plan and the open decisions S1–S8; no code until the anchor fix passes validation.
 - Deferred: full M2 arrays (13 scenarios; vendored vs corrected; full-PanRes control).
 
 ## Next three actions
 
-1. M-sg: decide the ARG-segment detection criterion (F6 homolog accepted) and how to handle repeat-mediated spread (F2), then repeat the experiment.
-2. Before CAMI: validate and adopt an indel-aware aligner for `arg_hits.tsv` and evaluation (`planning/05_minimap2_validation.md`).
-3. Later: the full M2 arrays and the full-PanRes control.
+1. Approve and submit the focused anchor validation (`06_Msg_plan.md` §11), then accept or revise D49.
+2. Decide S1–S8 and start the A/B/C implementation (M4).
+3. Before CAMI: validate an indel-aware aligner (`planning/05_minimap2_validation.md`) and re-check the anchor threshold on real genomes (S8).

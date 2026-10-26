@@ -8,10 +8,13 @@ every ARG-connected component (policy `component`, plan D48), or, as a
 control, the ARG segments and their one-link neighbours (policy `one-link`);
 each segment is written unchanged as its own sequence (never joined, so
 contexts meeting at a branch are not combined). ARG segments are found with
-the pinned KMA (`argextender.graph.kma_segments`).
+the pinned KMA (`argextender.graph.kma_segments`); only **recruitment anchors**
+(seed-consistent segments, `anchor_call`) drive the targets. Segments that are
+only *candidate* ARG hits (a >= 90% local window, e.g. a divergent homolog) are
+recorded in the provenance but recruit nothing.
 
 If the graph is missing (e.g. SPAdes ran in `--sc` mode, or no assembly),
-unusable (malformed), or holds no ARG segment, the round falls back to the
+unusable (malformed), or holds no recruitment anchor, the round falls back to the
 scaffold targets and records why. Every round writes `next_targets.fasta`
 and `targets_provenance.json` (source, graph checksum, segment IDs, roles,
 lengths and depths, the links among the chosen segments with orientations,
@@ -29,7 +32,7 @@ from typing import Any
 from argextender.assemble.spades import Assembly
 from argextender.extract.scaffolds import Selection
 from argextender.graph.gfa import GraphError, parse_gfa
-from argextender.graph.kma_segments import DETECTION_FLAGS, arg_alignments, parse_sam
+from argextender.graph.kma_segments import ANCHOR_IDENTITY, DETECTION_FLAGS, anchor_call, parse_sam
 from argextender.graph.neighbourhood import ArgSegment, neighbourhood, write_targets
 from argextender.recruit.kma import Kma
 from argextender.tools import sha256_file
@@ -57,6 +60,7 @@ class RoundTargets:
     max_end_degree: int = 0
     max_link_distance: int = 0
     repeat_suspects: int = 0
+    candidate_only_segments: int = 0  # candidate ARG hits that are not recruitment anchors (not targeted)
 
 
 def fasta_counts(path: Path) -> tuple[int, int]:
@@ -80,6 +84,7 @@ class GraphTargets:
     depth: int = 1
     min_length: int = 0
     policy: str = "component"
+    anchor_identity: float = ANCHOR_IDENTITY
 
     def __post_init__(self) -> None:
         if self.source not in TARGET_SOURCES:
@@ -111,22 +116,34 @@ class GraphTargets:
         segments_fasta = rd / "graph_segments.fasta"
         segments_fasta.write_text("".join(f">{n}\n{s.sequence}\n" for n, s in graph.segments.items()))
         sam = self.kma.align_sam(segments_fasta, self.seeds_db, rd / "graph_vs_seeds", DETECTION_FLAGS)
-        hits = arg_alignments(parse_sam(sam), graph.max_overlap)
-        if not hits:
-            return self._scaffolds(out, selection, "no ARG segment in the graph", provenance, rd)
+        # raw alignments: anchor_call does its own windowing (relatedness, then substitution identity)
+        calls = [(a, anchor_call(a, graph.max_overlap, self.anchor_identity)) for a in parse_sam(sam, local=False)]
+        anchor_segments = {a.query for a, c in calls if c.anchor}
+        candidates = [
+            {"segment": a.query, "seed": a.template, "strand": a.strand(graph.segments[a.query].sequence), **asdict(c)}
+            for a, c in calls
+            if c.candidate and a.query not in anchor_segments
+        ]
+        provenance.update({"anchor_identity": self.anchor_identity, "candidate_only": candidates})
         args = [
             ArgSegment(
-                h.query,
-                h.template,
-                round(h.identity, 4),
-                h.aligned_query_bp,
-                h.ref_start,
-                h.ref_end,
-                self.seed_lengths.get(h.template, h.ref_end),
-                h.strand(graph.segments[h.query].sequence),
+                a.query,
+                a.template,
+                c.substitution_identity,
+                c.related_bp,
+                c.related_start,
+                c.related_end,
+                self.seed_lengths.get(a.template, c.related_end),
+                a.strand(graph.segments[a.query].sequence),
             )
-            for h in hits
+            for a, c in calls
+            if c.anchor
         ]
+        if not args:
+            reason = "no recruitment anchor in the graph"
+            if candidates:
+                reason += f" ({len({c['segment'] for c in candidates})} candidate-only segment(s))"
+            return self._scaffolds(out, selection, reason, provenance, rd)
         hood = neighbourhood(graph, args, self.depth, self.min_length, self.policy)
         write_targets(graph, hood, out)
         chosen = set(hood.segments)
@@ -188,6 +205,7 @@ class GraphTargets:
             hood.max_end_degree,
             max(hood.distance.values(), default=0),
             len(hood.repeat_suspects),
+            len({c["segment"] for c in candidates}),
         )
 
     def _scaffolds(

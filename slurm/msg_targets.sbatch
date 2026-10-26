@@ -15,6 +15,8 @@
 # Synthetic data only. Submit from the repository root (after approval):
 #   mkdir -p runs/slurm && j=$(sbatch --parsable slurm/msg_targets.sbatch)
 #   sbatch --dependency=afterany:$j slurm/msg_analysis.sbatch $j
+# Focused anchor-fix validation (06_Msg_plan §11): F2, F3, F4, F6 x component, one-link:
+#   j=$(sbatch --parsable --array=1-3,5,7-9,11 slurm/msg_targets.sbatch)
 #
 #SBATCH --job-name=argx_msg_targets
 #SBATCH --partition=standard

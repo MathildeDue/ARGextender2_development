@@ -11,10 +11,17 @@ target source used (with any fallback); for the final contigs, the
 evaluation-spec metrics (correct ARG flank per side, flank precision,
 incorrect joins, ARG instance and context recovery) and context present in
 any scaffold of the last round; cost (wall time, KMA/SPAdes calls, rounds).
+For the last round's assembly pool: reads by true replicon and the reads
+farther than 20 kb from every target ARG instance (off-target).
 Writes summary.tsv and rounds.tsv; exits 1 if a run is missing or a control
 does not match.
 
+--scenarios / --arms restrict the analysis (focused validations);
+--previous-job J adds the same graph arms of an earlier msg_targets job as
+arms named `<arm> (J)`, e.g. the runs before the anchor fix.
+
 Usage: python msg_compare.py --runs runs --msg-job J --fixtures runs/m2/fixtures --clusters TSV --out DIR
+       [--scenarios F2_is_flanked_plasmid,...] [--arms strain-graph-component,...] [--previous-job J0]
 """
 
 from __future__ import annotations
@@ -45,6 +52,8 @@ SCENARIOS = (
     "F5_ambiguous_overlapping_hits",
     "F6_homologs_and_paralogs",
 )
+GRAPH_ARMS = ("strain-graph-component", "strain-graph-one-link", "final-graph-component")
+OFF_TARGET_BP = 20_000
 CONTROL_JOBS = {"F1_single_context": "180826", "F6_homologs_and_paralogs": "180838"}  # others: 180829
 SAME_CONFIG = (
     "schedule",
@@ -93,6 +102,23 @@ def input_checksums(m: dict[str, Any]) -> dict[str, str | None]:
     return out
 
 
+def pool_origins(pool: set[str], origins: dict[str, Any], targets: list[Any]) -> tuple[str, int]:
+    """Pool reads per true replicon ("replicon:n;..."), and reads > 20 kb from every target ARG instance."""
+    by_replicon: dict[str, int] = {}
+    off = 0
+    for name in pool:
+        os_ = origins.get(name, [])
+        for rep in {o.replicon for o in os_} or {"unknown"}:
+            by_replicon[rep] = by_replicon.get(rep, 0) + 1
+        near = any(
+            o.replicon == t.replicon and o.start <= t.end + OFF_TARGET_BP and o.end >= t.start - OFF_TARGET_BP
+            for o in os_
+            for t in targets
+        )
+        off += not near
+    return ";".join(f"{k}:{v}" for k, v in sorted(by_replicon.items(), key=lambda kv: -kv[1])), off
+
+
 def settings_problems(control: dict[str, Any], arm: dict[str, Any]) -> list[str]:
     out = [k for k in SAME_CONFIG if control["config"].get(k) != arm["config"].get(k)]
     out += [
@@ -113,18 +139,27 @@ def main() -> None:
     parser.add_argument("--clusters", type=Path, required=True)
     parser.add_argument("--seed", default="pan_27")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--scenarios", default=",".join(SCENARIOS))
+    parser.add_argument("--arms", default=",".join(GRAPH_ARMS))
+    parser.add_argument("--previous-job", default=None)
     args = parser.parse_args()
+    scenarios = [s for s in args.scenarios.split(",") if s]
+    graph_arms = [a for a in args.arms.split(",") if a]
+    unknown = sorted(set(scenarios) - set(SCENARIOS)) + sorted(set(graph_arms) - set(GRAPH_ARMS))
+    if unknown:
+        parser.error(f"unknown scenario or arm: {', '.join(unknown)}")
     clusters = read_clusters(args.clusters)
     summary, per_round, problems = [], [], []
-    for sc in SCENARIOS:
+    for sc in scenarios:
         truth = load_truth(args.fixtures / sc)
         origins = load_read_origins(args.fixtures / sc)
         targets = target_instances(truth, [args.seed], clusters)
         arms = {
             "scaffolds (M3 control)": args.runs / "m3" / CONTROL_JOBS.get(sc, "180829") / sc / "python" / sc,
+            **{arm: args.runs / "msg" / args.msg_job / arm / sc / sc for arm in graph_arms},
             **{
-                arm: args.runs / "msg" / args.msg_job / arm / sc / sc
-                for arm in ("strain-graph-component", "strain-graph-one-link", "final-graph-component")
+                f"{arm} ({args.previous_job})": args.runs / "msg" / args.previous_job / arm / sc / sc
+                for arm in (graph_arms if args.previous_job else [])
             },
         }
         manifests: dict[str, dict[str, Any]] = {}
@@ -185,6 +220,7 @@ def main() -> None:
                             "max_end_degree",
                             "max_link_distance",
                             "repeat_suspects",
+                            "candidate_only_segments",
                         )
                     },
                     "template_bp": rounds_tsv[r]["template_bp"] if r < len(rounds_tsv) else "",
@@ -201,6 +237,8 @@ def main() -> None:
                 fr = feature_recruitment(direct | rescued, origins, truth)
                 row["paralog_reads_recruited"] = fr["paralog_recruited"]
                 row["homolog_gene_reads_recruited"] = fr["homolog_gene_recruited"]
+                row["pool_reads"] = len(pool)
+                row["pool_by_replicon"], row["pool_off_target_20kb"] = pool_origins(pool, origins, targets)
                 per_round.append(row)
             final = read_fasta(Path(f"{prefix}.fasta")) if Path(f"{prefix}.fasta").stat().st_size else {}
             ev = summary_metrics(evaluate_contigs(final, truth, targets))
@@ -231,6 +269,13 @@ def main() -> None:
                     "direct_recall_5kb_last": lr.get("direct_recall_5kb", ""),
                     "rescued_precision_5kb_last": lr.get("rescued_precision_5kb", ""),
                     "paralog_reads_last": lr.get("paralog_reads_recruited", ""),
+                    "homolog_gene_reads_last": lr.get("homolog_gene_reads_recruited", ""),
+                    "pool_reads_last": lr.get("pool_reads", ""),
+                    "pool_off_target_20kb_last": lr.get("pool_off_target_20kb", ""),
+                    "pool_by_replicon_last": lr.get("pool_by_replicon", ""),
+                    "candidate_only_rounds": sum(
+                        1 for v in sources.values() if (v.get("candidate_only_segments") or "0") not in ("0", "")
+                    ),
                     "final_contigs": len(final),
                     **ev,
                     "context_in_any_scaffold_bp": sum(u + d for u, d in cov.values()),
