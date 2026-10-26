@@ -1,0 +1,12 @@
+# ARGextender 2.0 evaluation environment (plan D46; approved 2026-10-26): the aligner used to
+# annotate source genomes with PanRes and to place contigs and recruited reads on reference
+# genomes (evaluation spec §3.6, §7). Separate from argextender-baseline / argextender-dev,
+# whose KMA and SPAdes pins are unchanged. The Python code runs in argextender-dev and calls
+# minimap2 from this environment by path.
+name: argextender-eval
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - minimap2=2.28
