@@ -29,7 +29,7 @@ case $TARGETS in
     frozen) TARGET_ARGS=() ;;
     *) echo "error: targets must be own or frozen" >&2; exit 2 ;;
 esac
-OUT=$RUNS/cami/evaluation_$PILOT
+OUT=$RUNS/cami/evaluation_${PILOT}_sample_$N   # one directory per sample (benchmark jobs hold several)
 [[ $TARGETS == frozen ]] && OUT=${OUT}_frozen_targets
 mkdir -p "$OUT"
 use_job_tmp "$OUT"

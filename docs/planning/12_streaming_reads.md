@@ -169,3 +169,46 @@ The 104-seed pilot (182030) and its evaluation stay as the baseline.
 - runs ≈ 25 min (A-scaffold) to 1.5–3 h (B(3)) each;
 - ≈ 7–10 GB disk per run, so ≈ 150 GB for the 15 runs;
 - truth builds ≈ 15 min each.
+
+## Revised real-data validation (2026-10-28, submitted with approval)
+
+Minimal, with the chosen design. A-scaffold on sample_4 with the **519 unfiltered-`mapstat` seeds** (D52), identical inputs and settings, once in memory and once streaming:
+- jobs **182096** (memory) and **182097** (stream): `cami_pilot.sbatch 15 sample_4 {memory|stream}`, array task 1, 8 CPU, 32 GB, 6 h;
+- comparison **182098** (`stream_compare.sbatch`).
+
+The comparison checks, byte for byte:
+- every round's recruited reads, pool FASTQs (the SPAdes inputs), targets and history;
+- the internal copies and seeds;
+- the final outputs (contigs, graph, `.frag`);
+- peak memory, runtime and disk for both runs.
+
+The earlier pilot-replay validation (104 seeds) was dropped.
+
+## Five-sample benchmark (prepared; submitted only after the validation passes)
+
+A-scaffold, A-graph and B(3) on sample_0, 2, 3, 4 and 6:
+- unfiltered `mapstat` seeds, streaming, 15 rounds, `legacy-match`;
+- one validated commit;
+- `slurm/cami_benchmark.sbatch`: 15 tasks, **at most 5 running at once** (`%5`).
+
+Resources per task:
+- 8 CPU, 24 h;
+- memory 32 GB as requested now, to be lowered to the validated streaming peak plus headroom (expected 8–16 GB);
+- ≈ 7–12 GB disk per run, ≈ 150 GB in total.
+
+```bash
+cd /hpc/projects/2026/unseenbio/ARGprofiler2
+# 1. ground truth for samples 0, 2, 3, 6 (sample_4 exists): extract, place ARGs, validate the scorer
+for n in 0 2 3 6; do
+  p=$(sbatch --parsable slurm/cami_truth_prepare.sbatch $n)                                  # 1 CPU, 8 GB, 2 h
+  a=$(sbatch --parsable --dependency=afterok:$p slurm/cami_truth_annotate.sbatch $n); eval "A$n=$a"   # 8 CPU, 32 GB, 3 h
+  sbatch --dependency=afterok:$a slurm/cami_validate.sbatch $n                               # 8 CPU, 32 GB, 2 h
+done
+# 2. the 15 runs, at most 5 at a time
+j=$(sbatch --parsable --array=0-14%5 slurm/cami_benchmark.sbatch)
+# 3. one evaluation per sample (own targets = the sample's seed clusters), after all runs and its truth
+for n in 0 2 3 4 6; do
+  dep=afterany:$j; [[ $n != 4 ]] && dep=$dep,afterok:$(eval echo \$A$n)
+  sbatch --dependency=$dep --mem=32G --time=04:00:00 slurm/cami_evaluate.sbatch bench_$j $n A-scaffold,A-graph,B3-graph own
+done
+```
