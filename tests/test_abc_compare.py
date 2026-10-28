@@ -147,3 +147,23 @@ def test_history_compares_a_round_with_the_rounds_after_it(pilot: dict[str, Path
     } <= set(out)
     assert out["verdict"].startswith(("no correct-flank gain", "correct flank +"))
     assert beyond(res, prefix, at=4)["verdict"].startswith("not informative")
+
+
+def test_graph_arms_must_use_the_expected_anchor_rule(pilot: dict[str, Path], tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    shutil.copytree(pilot["runs"], runs, symlinks=True)
+    tables, problems = run_analysis(pilot, runs=runs)
+    assert problems == [] and {r["arm"]: r["anchor_rule"] for r in tables["summary"]} == {
+        "A-graph": "legacy-match",
+        "A-scaffold": "",
+        "B3-graph": "legacy-match",
+        "C": "",
+    }
+    manifest = runs / "B3-graph" / SC / f"{SC}.run_manifest.json"
+    m = json.loads(manifest.read_text())
+    del m["config"]["graph_anchor_rule"]  # a run from before the setting existed: the D49 rule
+    manifest.write_text(json.dumps(m))
+    tables, problems = run_analysis(pilot, runs=runs)
+    assert problems == [f"{SC}/B3-graph: graph anchor rule seed-consistent, expected legacy-match"]
+    _, problems = run_analysis(pilot, runs=runs, expected_anchor_rule="seed-consistent")
+    assert problems == [f"{SC}/A-graph: graph anchor rule legacy-match, expected seed-consistent"]

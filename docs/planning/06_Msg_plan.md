@@ -264,3 +264,18 @@ The D49 rule (`seed-consistent`, ≥ 0.97) is kept unchanged as the alternative 
 - All three rules would anchor the 65 non-target loci at ≥ 97% (near-identical genes in a neighbouring PanRes cluster); this is a property of the seeds, not of the rule.
 
 These are gene-level identities; graph segments may hold partial genes.
+
+## 14. Decision (D50, 2026-10-28)
+
+`legacy-match` (original KMA selection flags + `matchAsm`, default `-mrs`) is the **primary** graph-anchor rule for A-graph and B(3), and the configuration default (`--graph-anchor-rule legacy-match`). `seed-consistent` (D49, ≥ 0.97) is kept unchanged as the comparison rule. `-mrs 0` is not used for anchor selection.
+
+- **What the A/B/C comparison asks:** recruitment from the original ARG-matching scaffolds (A-scaffold, C) against recruitment from ARG-connected strain-graph components (A-graph, B), with ARG identification as close to the Perl implementation as possible.
+- **Reason, beyond fidelity:** on CAMI sample_4, 33 genuine target loci are 92–97% identical to their detected seed (§13). legacy-match keeps them; the 0.97 rule would not.
+- **Scripts:**
+  - `slurm/abc_pilot.sbatch` and `slurm/cami_pilot.sbatch` pass `--graph-anchor-rule legacy-match` explicitly.
+  - `cami_pilot.sbatch` tasks 4–5 are D49 comparison arms (A-graph-d49, B3-graph-d49), outside the default array.
+  - `slurm/msg_targets.sbatch` (the M-sg experiments) names `seed-consistent`, which is what job 181041 ran with.
+  - `slurm/abc_compare.py` reports the rule per graph arm and flags any arm that differs from `--anchor-rule` (default legacy-match).
+- **Historical runs unchanged:**
+  - The A/B/C smoke test (181171) ran A-graph and B(3) before D50, with the D49 rule. On F1/F2 both rules give identical anchors and targets in every round (§12–13), so it is not repeated. Re-analysis needs `--anchor-rule seed-consistent`.
+  - Job 181007 predates D49 (local ≥ 90% window rule, no longer in the code).

@@ -172,10 +172,11 @@ def make_config(**kw: Any) -> RunConfig:
 )
 @click.option(
     "--graph-anchor-rule",
-    type=click.Choice(["seed-consistent", "legacy-match"]),
-    default="seed-consistent",
+    type=click.Choice(["legacy-match", "seed-consistent"]),
+    default="legacy-match",
     show_default=True,
-    help="msg: graph anchors by substitution identity >= 0.97 (D49) or by targetAsm.pl's matchAsm selection.",
+    help="msg: graph anchors by targetAsm.pl's KMA selection + matchAsm (primary, D50) or by substitution "
+    "identity >= 0.97 (D49, comparison).",
 )
 @click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (one-link).")
 @click.option("--graph-min-length", type=int, default=0, show_default=True, help="Minimum neighbour length (msg).")

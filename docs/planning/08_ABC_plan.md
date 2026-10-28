@@ -20,7 +20,7 @@ Within each comparison, **A, B and C always use the same round limit**.
 
 | | Assemblies after rounds | Count | Targets after an assembly | Templates of a round | Pool |
 |---|---|---|---|---|---|
-| **A** | 1–15 | 15 | whole ARG-connected strain-graph components from recruitment anchors (D48/D49); scaffold fallback with a reason | the current targets | reset after every assembly |
+| **A** | 1–15 | 15 | whole ARG-connected strain-graph components from anchors chosen by the original KMA selection + `matchAsm` (`legacy-match`, D48/D50); scaffold fallback with a reason | the current targets | reset after every assembly |
 | **B(3)** | 3, 6, 9, 12, 15 | 5 | as A, used as the next cycle-start targets | cycle-start targets ∪ the whole active pool (both mates, singletons; D29) | reset after each assembly (D30) |
 | **C** | 15 | **1** | none: no intermediate graph and **no intermediate diagnostic assemblies** in the pilot | seeds ∪ the whole active pool | never reset |
 
@@ -39,7 +39,7 @@ Within each comparison, **A, B and C always use the same round limit**.
 A run that does not complete all rounds (empty targets, failed assembly, safety limit) is reported with its reason, never dropped.
 
 **Arms in the pilot:**
-- **A-graph**: the main A arm, whole components;
+- **A-graph**: the main A arm, whole components, `--graph-anchor-rule legacy-match` (D50; B(3) uses the same rule);
 - **B(3)-graph**;
 - **C**;
 - **A-scaffold** (`compat` targets, `fixed-rounds`, 15 rounds): a control.
@@ -113,7 +113,7 @@ Synthetic fixtures are for development (D15). The limit for the main benchmark s
 
 - the recruitment flags and the SPAdes command;
 - the legacy final selection and D34 annotation;
-- the graph policy (whole ARG-connected component for A and B) and the anchor rule (D49, 0.97 provisional);
+- the graph policy (whole ARG-connected component for A and B) and the anchor rule (D50 `legacy-match`; D49 `seed-consistent` only as a comparison arm);
 - `compat`, the Perl scripts, the corrected comparator, every historical result and the ARGprofiler pipeline;
 - the safeguard decisions: monitoring only, ordinary SLURM limits, no target cap or repeat filter.
 
@@ -149,9 +149,9 @@ All runs: 15 recruitment rounds (`--stop-rule fixed-rounds --total-rounds 15`), 
 
 | Arm (task % 4) | Arguments |
 |---|---|
-| 0 A-graph | `--profile msg --target-source strain-graph --graph-policy component --schedule A` |
+| 0 A-graph | `--profile msg --target-source strain-graph --graph-policy component --graph-anchor-rule legacy-match --schedule A` |
 | 1 A-scaffold | `--profile compat --schedule A` |
-| 2 B3-graph | `--profile msg --target-source strain-graph --graph-policy component --schedule B --assemble-every 3` |
+| 2 B3-graph | `--profile msg --target-source strain-graph --graph-policy component --graph-anchor-rule legacy-match --schedule B --assemble-every 3` |
 | 3 C | `--profile compat --schedule C` |
 
 ```bash
@@ -180,3 +180,7 @@ sbatch slurm/abc_history.sbatch
 **Full pilot:** the same criteria on F1–F6. It is then reported against the questions in §3 and §5. No round limit is chosen from it automatically.
 
 **History analysis:** 12 historical runs (A-scaffold and A-graph, F1–F6). Per run it reports round 15 against rounds 16–26 (correct flank, context recall, incorrect joins, frontier, pool precision and off-target reads, wall time). F2 A-scaffold stopped after 4 rounds and is reported as not informative.
+
+**Anchor rule (D50, 2026-10-28).**
+- A-graph and B(3) use `legacy-match`; `abc_pilot.sbatch` passes it explicitly, and `abc_compare.py` checks it (`--anchor-rule`).
+- The smoke test 181171 ran before D50 with D49 anchors. On F1/F2 the two rules give identical targets in every round (`06_Msg_plan.md` §12–13), so it stands; it is re-analysed with `--anchor-rule seed-consistent`.

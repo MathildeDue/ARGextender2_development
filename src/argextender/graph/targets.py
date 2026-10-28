@@ -11,11 +11,11 @@ contexts meeting at a branch are not combined).
 
 The segments that start the traversal (**anchors**) are chosen by one of two rules:
 
-- `legacy-match` (original-compatible): exactly targetAsm.pl's scaffold
+- `legacy-match` (original-compatible; the primary rule, D50): exactly targetAsm.pl's scaffold
   selection applied to the segments: `kma -i SEGMENTS -t_db SELECTION_DB -ID 50
   -na -nc -a -proxi -0.7` against the run's selection database, then matchAsm
   (every segment named in `.frag.gz`). No further threshold.
-- `seed-consistent` (D49): KMA `-sam` alignments (`argextender.graph.kma_segments`),
+- `seed-consistent` (D49; kept for comparison): KMA `-sam` alignments (`argextender.graph.kma_segments`),
   substitution identity >= 0.97 over the related part; segments that are only
   *candidate* ARG hits (a >= 90% local window, e.g. a divergent homolog) are
   recorded in the provenance but recruit nothing.
@@ -95,7 +95,7 @@ class GraphTargets:
     min_length: int = 0
     policy: str = "component"
     anchor_identity: float = ANCHOR_IDENTITY
-    anchor_rule: str = "seed-consistent"
+    anchor_rule: str = "legacy-match"  # D50; "seed-consistent" (D49) for comparison
 
     def __post_init__(self) -> None:
         if self.source not in TARGET_SOURCES:

@@ -64,6 +64,10 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - 291 microbial genomes, GSA coordinates exact, minimap2 2.28 in `argextender-eval`.
   - 188 recoverable target ARG loci in 20 genomes, mostly with identical copies or shared contexts (labelled).
   - Next: contig scorer and its validation, then recruited-read evaluation, before the CAMI pilot.
+- **Graph anchors (D50, 2026-10-28):**
+  - The original-compatible `legacy-match` (Perl KMA selection flags + `matchAsm`, no extra threshold, no `-mrs 0`) is the primary rule for A-graph and B(3).
+  - The D49 0.97 rule is kept as a comparison arm.
+  - On CAMI sample_4 legacy-match keeps the 33 genuine 92–97% target variants that D49 would exclude.
 
 ## Next three actions
 

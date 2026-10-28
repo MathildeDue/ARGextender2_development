@@ -57,9 +57,10 @@ class RunConfig(BaseModel):
     graph_depth: int = 1  # links from ARG segments (msg, one-link policy only)
     graph_min_length: int = 0  # minimum neighbour length (msg, one-link policy only)
     graph_anchor_rule: str = Field(
-        "seed-consistent",
-        description="msg: graph anchors by 'seed-consistent' (D49, >= 0.97 substitution identity) or "
-        "'legacy-match' (targetAsm.pl's matchAsm selection on the segments, no further threshold)",
+        "legacy-match",
+        description="msg: graph anchors by 'legacy-match' (primary, D50: targetAsm.pl's KMA selection and "
+        "matchAsm on the segments, no further threshold) or 'seed-consistent' (D49, >= 0.97 substitution "
+        "identity; comparison)",
     )
     assemble_every: int | None = Field(None, description="schedule B: assemble after every N-th recruitment round")
 

@@ -2,7 +2,8 @@
 # A/B/C pilot (plan 08, docs/planning/08_ABC_plan.md): 15 recruitment rounds in total
 # (rounds 1-15, fixed-rounds) for every arm; KMA 1.6.18 and SPAdes 3.15.5 from
 # argextender-dev; the same reads, 27-gene fixture database (seeds) and flags.
-#   arm 0  A-graph     assemble after every round; whole ARG-connected strain-graph components (D48, D49)
+#   arm 0  A-graph     assemble after every round; whole ARG-connected strain-graph components (D48), anchors by
+#                      the original KMA selection + matchAsm (D50; job 181171 ran before D50 with the D49 rule)
 #   arm 1  A-scaffold  assemble after every round; legacy scaffold targets (control)
 #   arm 2  B3-graph    assemble after rounds 3, 6, 9, 12, 15; templates = cycle targets + active pool
 #   arm 3  C           assemble only after round 15; templates = seeds + active pool
@@ -34,7 +35,8 @@ SCENARIOS=(F1_single_context F2_is_flanked_plasmid F3_two_contexts F4_near_ident
 TASK=${SLURM_ARRAY_TASK_ID:?run as an array job}
 (( TASK < 24 )) || { echo "error: task $TASK out of range" >&2; exit 2; }
 NAME=${SCENARIOS[$((TASK / 4))]}
-GRAPH=(--profile msg --target-source strain-graph --graph-policy component)
+# graph arms: whole ARG-connected components; anchors by the original KMA selection + matchAsm (D50)
+GRAPH=(--profile msg --target-source strain-graph --graph-policy component --graph-anchor-rule legacy-match)
 case $((TASK % 4)) in
     0) ARM=A-graph;    ARM_ARGS=("${GRAPH[@]}" --schedule A) ;;
     1) ARM=A-scaffold; ARM_ARGS=(--profile compat --schedule A) ;;

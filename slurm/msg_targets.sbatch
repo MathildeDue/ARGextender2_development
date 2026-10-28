@@ -51,7 +51,9 @@ use_job_tmp "$OUT"
 job_header | tee "$OUT/job_header.txt"
 echo "scenario:  $NAME; target source: $SOURCE; graph policy: $POLICY" | tee -a "$OUT/job_header.txt"
 
-argextender run --profile msg --target-source "$SOURCE" --graph-policy "$POLICY" \
+# the M-sg experiments (181041 and later) used the D49 rule; it is named explicitly since the default became
+# legacy-match (D50). Job 181007 predates D49 (local >= 90% window rule, no longer available).
+argextender run --profile msg --target-source "$SOURCE" --graph-policy "$POLICY" --graph-anchor-rule seed-consistent \
     --schedule A --stop-rule legacy-corrected --max-rounds "$LEGACY_ITER" --threads 1 --targets "$M2_DB" \
     --reads-1 "$READS/reads_1.fastq" --reads-2 "$READS/reads_2.fastq" --singletons "$READS/reads_singleton.fastq" \
     --tool-prefix "$DEV_ENV" --expect-kma 1.6.18 --expect-spades 3.15.5 --out-prefix "$OUT/$NAME"

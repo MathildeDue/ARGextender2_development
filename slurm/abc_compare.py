@@ -17,7 +17,8 @@ For every scenario and arm (default: A-graph, A-scaffold, B3-graph, C) of one ab
                frontier and flank gain, and the exploratory saturation round (plan 08 §5, S12; a
                measurement, never a stopping rule)
 
-Exits 1 if a run is missing, incomplete (fewer rounds than expected) or its settings differ.
+Exits 1 if a run is missing, incomplete (fewer rounds than expected), its settings differ, or a graph arm
+used another graph-anchor rule than --anchor-rule (default legacy-match, D50; jobs before D50 used D49).
 
 Usage: python abc_compare.py --runs runs/abc/JOB --fixtures runs/m2/fixtures --clusters TSV --out DIR
        [--scenarios F1_single_context,...] [--arms A-graph,...] [--rounds 15]
@@ -269,8 +270,22 @@ def settings_problems(reference: dict[str, Any], arm: dict[str, Any], work_ref: 
     return out
 
 
+def anchor_rule(m: dict[str, Any]) -> str | None:
+    """The graph-anchor rule of a graph-target run; manifests from before the setting used D49."""
+    if m["config"].get("target_source", "scaffolds") == "scaffolds":
+        return None
+    return m["config"].get("graph_anchor_rule", "seed-consistent")
+
+
 def analyse(
-    runs: Path, fixtures: Path, clusters: dict[str, str], scenarios: list[str], arms: list[str], seed: str, rounds: int
+    runs: Path,
+    fixtures: Path,
+    clusters: dict[str, str],
+    scenarios: list[str],
+    arms: list[str],
+    seed: str,
+    rounds: int,
+    expected_anchor_rule: str = "legacy-match",
 ) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
     tables: dict[str, list[dict[str, Any]]] = {"summary": [], "rounds": [], "assemblies": [], "frontier": []}
     problems: list[str] = []
@@ -293,12 +308,20 @@ def analyse(
                 settings = "identical settings" if not diff else "DIFFERENT: " + ", ".join(diff)
                 if diff:
                     problems.append(f"{sc}/{arm}: settings differ ({', '.join(diff)})")
+            rule = anchor_rule(m)
+            if rule is not None and rule != expected_anchor_rule:  # A-graph and B(3) must share one rule (D50)
+                settings = (
+                    settings + "; " if settings else ""
+                ) + f"ANCHOR RULE {rule} (expected {expected_anchor_rule})"
+                problems.append(f"{sc}/{arm}: graph anchor rule {rule}, expected {expected_anchor_rule}")
             status = "completed"
             if res["summary"]["recruitment_rounds"] != rounds:
                 status = f"INCOMPLETE: {res['summary']['recruitment_rounds']} of {rounds} rounds"
                 problems.append(f"{sc}/{arm}: {status} (stopped by {m['stopped_by']})")
             key = {"scenario": sc, "arm": arm}
-            tables["summary"].append({**key, "status": status, "settings": settings, **res["summary"]})
+            tables["summary"].append(
+                {**key, "status": status, "settings": settings, "anchor_rule": rule or "", **res["summary"]}
+            )
             for name in ("rounds", "assemblies", "frontier"):
                 tables[name] += [{**key, **x} for x in res[name]]
     return tables, problems
@@ -331,6 +354,12 @@ def main() -> None:
     parser.add_argument("--scenarios", default=",".join(SCENARIOS))
     parser.add_argument("--arms", default=",".join(ARMS))
     parser.add_argument("--rounds", type=int, default=15, help="expected recruitment rounds per run")
+    parser.add_argument(
+        "--anchor-rule",
+        default="legacy-match",
+        choices=("legacy-match", "seed-consistent"),
+        help="graph-anchor rule every graph arm must have used (D50: legacy-match)",
+    )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     scenarios = [s for s in args.scenarios.split(",") if s]
@@ -339,7 +368,14 @@ def main() -> None:
     if unknown:
         parser.error(f"unknown scenario or arm: {', '.join(unknown)}")
     tables, problems = analyse(
-        args.runs, args.fixtures, read_clusters(args.clusters), scenarios, arms, args.seed, args.rounds
+        args.runs,
+        args.fixtures,
+        read_clusters(args.clusters),
+        scenarios,
+        arms,
+        args.seed,
+        args.rounds,
+        args.anchor_rule,
     )
     write_tables(tables, args.out)
     for p in problems:

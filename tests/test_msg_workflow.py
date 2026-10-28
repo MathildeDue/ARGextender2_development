@@ -75,10 +75,15 @@ if "-mem_mode" in args:
     with open(out + ".mapstat", "w") as f:
         f.write("## method\tKMA\n# refSequence\n" + "\t".join(["target"] + ["0"] * 12 + [str(k), "0"]) + "\n")
     sys.exit(0)
-name, seq = next(records(inputs[0]))
+recs = list(records(inputs[0]))
+if "graph_segments" in inputs[0]:  # graph segments: like KMA, only those holding the gene
+    recs = [(n, s) for n, s in recs if gene in s or gene in rc(s)]
+else:  # scaffold selection: the first scaffold
+    recs = recs[:1]
 for suffix in (".frag.gz", ".frag_raw.gz"):
     with gzip.open(out + suffix, "wt") as f:
-        f.write(f"{seq}\t1\t100\t0\t{len(seq)}\tpan_27\t{name}\n")
+        for name, seq in recs:
+            f.write(f"{seq}\t1\t100\t0\t{len(seq)}\tpan_27\t{name}\n")
 """
 
 FAKE_SPADES = r"""
@@ -207,9 +212,10 @@ def test_missing_strain_graph_falls_back_to_scaffolds(env: dict[str, Any], monke
     assert (r0 / "next_targets.fasta").read_bytes() == (r0 / "selected.fasta").read_bytes()
 
 
-def test_graph_without_arg_segment_falls_back(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("rule", ["legacy-match", "seed-consistent"])
+def test_graph_without_arg_segment_falls_back(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch, rule: str) -> None:
     monkeypatch.setenv("FAKE_NO_ARG_GRAPH", "1")
-    c = cfg(env)
+    c = cfg(env, graph_anchor_rule=rule)
     run_workflow(c)
     assert {r["fallback_reason"] for r in targets_table(c.out_prefix)} == {"no recruitment anchor in the graph"}
 

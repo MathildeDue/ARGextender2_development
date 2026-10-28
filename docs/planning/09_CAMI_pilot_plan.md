@@ -59,7 +59,7 @@ Following evaluation spec §3.6/§7, built from the source genomes only, before 
 
 ## 4. Do the anchor rule and the ARG alignment need validation first?
 
-- **Graph anchors (D49, 0.97, provisional).** The seeds are the PanRes references that KMA detected, which are usually the closest PanRes genes to the sample's ARGs. A real ARG 90–97% identical to its seed would be a candidate but not an anchor:
+- **Graph anchors** (superseded by D50 on 2026-10-28: the pilot uses `legacy-match`; the text below describes the D49 rule, now the comparison arm). The seeds are the PanRes references that KMA detected, which are usually the closest PanRes genes to the sample's ARGs. A real ARG 90–97% identical to its seed would be a candidate but not an anchor:
   - if a graph has no anchor, A-graph and B fall back to scaffolds;
   - if another anchor exists, the variant's context is not extended through the graph.
 
@@ -78,7 +78,7 @@ Following evaluation spec §3.6/§7, built from the source genomes only, before 
 - the deduplicated reads from upstream;
 - KMA 1.6.18 and SPAdes 3.15.5 (`argextender-dev`), 16 threads.
 
-Arms as in the fixture pilot: A-graph, A-scaffold, B(3)-graph, C.
+Arms as in the fixture pilot: A-graph, A-scaffold, B(3)-graph, C. The graph arms use `--graph-anchor-rule legacy-match` (D50). Optional comparison arms with the D49 rule: tasks 4 (A-graph-d49) and 5 (B3-graph-d49), `--array=4-5`, only after approval.
 
 | Step | Command | Resources | Purpose / acceptance |
 |---|---|---|---|
