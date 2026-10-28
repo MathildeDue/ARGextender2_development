@@ -13,13 +13,14 @@ scorer - and scored with the same windows (spec §3.3: 100 bp windows, <= 1 diff
   CAMI genomes are drafts whose sequence ends are not biological ends.
 
 Assignment (spec §3.2): per contig and gene family (PanRes cluster), and per contig region holding a
-gene of that family, the occurrence with the largest correct flank is credited, ties broken by alignment
-identity, then locus order; exact ties are recorded as ambiguous assignments. Alternative placements of
-one region (identical copies) compete; two genes of one family at different contig positions (tandem
+gene of that family, the occurrence with the largest correct flank is credited; ties are broken by fewer
+incorrect bases (a flank running past a draft sequence end is unscored there, not a join), then alignment
+identity, then locus order, and exact ties are recorded as ambiguous assignments. Alternative placements
+of one region (identical copies) compete; two genes of one family at different contig positions (tandem
 copies) are both assessed (a change from the fixture scorer, which credits one per contig and family).
-Each locus is credited with its best contig (no double counting). Loci with identical copies or shared contexts are scored like any other: a flank is correct if it is colinear with
-the credited occurrence, and the part of it inside the uniquely attributable distance (`unique_*_bp`)
-is reported separately.
+Each locus is credited with its best contig (no double counting). Loci with identical copies or shared
+contexts are scored like any other: a flank is correct if it is colinear with the credited occurrence,
+and the part of it inside the uniquely attributable distance (`unique_*_bp`) is reported separately.
 """
 
 from __future__ import annotations
@@ -107,6 +108,10 @@ class Assessment:
     @property
     def correct(self) -> int:
         return self.up.correct + self.down.correct
+
+    @property
+    def incorrect(self) -> int:
+        return self.up.incorrect + self.down.incorrect
 
     @property
     def instance_recovered(self) -> bool:
@@ -256,10 +261,14 @@ def assess(alns: list[Aln], contigs: Mapping[str, str], loci: list[Locus]) -> tu
     chosen = []
     for group in candidates.values():
         for region in gene_regions(group):  # each gene position on the contig separately
-            region.sort(key=lambda x: (-x.correct, -x.aln.identity, x.locus.id))
+            # equal correct flank: the placement with fewer incorrect bases (a flank running past a draft
+            # sequence end is unscored there, not a join), then alignment identity, then locus order
+            region.sort(key=lambda x: (-x.correct, x.incorrect, -x.aln.identity, x.locus.id))
             best = region[0]
             best.tied = [
-                x.locus.id for x in region[1:] if x.correct == best.correct and x.aln.identity == best.aln.identity
+                x.locus.id
+                for x in region[1:]
+                if (x.correct, x.incorrect, x.aln.identity) == (best.correct, best.incorrect, best.aln.identity)
             ]
             chosen.append(best)
     off = sorted(set(contigs) - carriers)

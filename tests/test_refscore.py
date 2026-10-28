@@ -37,10 +37,14 @@ A = rand(8000) + GENE + rand(11100)  # gene at 8001-8900 (+)
 B = rand(5000) + GENE + rand(14100)  # an identical copy, other contexts, at 5001-5900
 C = rand(3000) + GENE + rand(300)  # a short draft sequence: only 300 bp after the gene
 D = rand(4000) + GENE + rand(1500) + GENE + rand(4000)  # tandem copies at 4001-4900 and 6401-7300
+TAIL = rand(400)
+E = rand(2000) + GENE + C[3900:4200] + TAIL  # like seqC's copy, but its sequence continues where seqC ends
+FOREIGN = mutate(TAIL[:200], list(range(200)))  # differs from seqE's continuation at every base
 LOCI = [
     Locus("LA", "seqA", 8001, 8900, "+", "cl1", "assigned", True, True, 8000, 11100, 5000, 5000, 1.0),
     Locus("LB", "seqB", 5001, 5900, "+", "cl1", "assigned", True, True, 5000, 14100, 0, 0, 0.95),
     Locus("LC", "seqC", 3001, 3900, "+", "cl1", "assigned", True, False, 3000, 300, 5000, 5000, 1.0),
+    Locus("LE", "seqE", 2001, 2900, "+", "cl1", "assigned", True, False, 2000, 700, 0, 0, 1.0),
     Locus("LD1", "seqD", 4001, 4900, "+", "cl1", "assigned", True, False, 4000, 5500, 0, 0, 1.0),
     Locus("LD2", "seqD", 6401, 7300, "+", "cl1", "assigned", True, False, 6400, 4000, 0, 0, 1.0),
 ]
@@ -57,18 +61,23 @@ def contigs() -> dict[str, str]:
         "subs_ok": GENE + mutate(dn, [150, 450, 1250]),  # one difference per window: all correct
         "ngap": GENE + A[8900:9900] + "N" * 50 + A[9950:10450],
         "copy_b": GENE + B[5900:7100],  # follows the copy in genome B
-        "ref_end": GENE + C[3900:4200] + rand(200),  # 300 bp to the end of seqC, then 200 bp beyond it
+        # 300 bp to the end of seqC, then 200 bp beyond it (differing from seqE's continuation at every base)
+        "ref_end": GENE + C[3900:4200] + FOREIGN,
         "indel1": GENE + dn[:700] + dn[703:],  # a 3 bp deletion: one difference, the window passes
         "indel2": GENE + dn[:700] + dn[703:740] + dn[742:],  # two deletions in one window: breakpoint
         "no_arg": rand(3000),
         "tandem": D[3000:8300],  # 1,000 bp + gene + 1,500 bp + gene + 1,000 bp
+        "end_tie": C[2500:3000]
+        + GENE
+        + C[3900:4200]
+        + FOREIGN,  # = seqC to its end, then foreign  # 1,000 bp + gene + 1,500 bp + gene + 1,000 bp
     }
 
 
 @pytest.fixture(scope="module")
 def scored(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, object], dict[str, str], list[str]]:
     d = tmp_path_factory.mktemp("refscore")
-    (d / "genomes.fa").write_text(f">seqA\n{A}\n>seqB\n{B}\n>seqC\n{C}\n>seqD\n{D}\n")
+    (d / "genomes.fa").write_text(f">seqA\n{A}\n>seqB\n{B}\n>seqC\n{C}\n>seqD\n{D}\n>seqE\n{E}\n")
     cs = contigs()
     (d / "contigs.fa").write_text("".join(f">{k}\n{v}\n" for k, v in cs.items()))
     out = subprocess.run(
@@ -154,3 +163,11 @@ def test_two_genes_of_one_family_on_a_contig_are_both_assessed(scored: tuple) ->
     assert sides(a) == ((1000, 0, 0), (1500 + 900 + 1000, 0, 0))
     assert sides(b) == ((1500 + 900 + 1000, 0, 0), (1000, 0, 0))
     assert (a.gene_q0, a.gene_q1) == (1000, 1900) and (b.gene_q0, b.gene_q1) == (3400, 4300)
+
+
+def test_tie_prefers_the_placement_without_a_join(scored: tuple) -> None:
+    # seqC and seqE share the gene and the 300 bp after it; seqC ends there, seqE continues differently.
+    # The 200 foreign bases are unscored on seqC (draft end) but a join on seqE: equal correct flank, so the
+    # placement with fewer incorrect bases is credited.
+    x = scored[0]["end_tie"]
+    assert x.locus.id == "LC" and sides(x)[1] == (300, 0, 200)

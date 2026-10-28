@@ -125,3 +125,5 @@ The D49 comparison arms (`cami_pilot.sbatch` tasks 4–5) are not part of the in
    **Changed:** expected values are now derived per base from the construction with the scorer's own windows.
 
 The scorer's definitions were not changed by (2).
+
+**Second run (job 182018).** Every GSA window (187/187) and every exact, substitution and N-gap case (180/180 each) matched, and 178/180 chimeras. In the 2 others an identical copy on another genome scored the same correct flank, but its sequence continues where the designated locus's draft sequence ends. The foreign tail was then a join on the copy instead of unscored, and the copy won on locus order. **Changed:** equal correct flank is now broken by fewer incorrect bases first, then identity, then locus order. This gives the benefit of the doubt where the truth is unknown; test `test_tie_prefers_the_placement_without_a_join`.
