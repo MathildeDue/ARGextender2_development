@@ -154,7 +154,9 @@ def main() -> None:
             rec.update(read_set_metrics(pool, placements, origins, cls, "pool"))
             rec.update(read_set_metrics(cum, placements, origins, cls, "cumulative"))
             on = {n for n in cum if n in on_target_union}
-            rec["cumulative_recall_5kb_rel"] = round(len(on) / len(on_target_union), 4) if on_target_union else ""
+            rec["cumulative_recall_5kb_relative_to_union_of_arms"] = (
+                round(len(on) / len(on_target_union), 4) if on_target_union else ""
+            )
             round_rows.append(rec)
             if rec["assembled"]:
                 chosen, off, contigs = score_contigs(rd / "selected.fasta", truth, a.minimap2, index, a.threads)
@@ -173,6 +175,8 @@ def main() -> None:
                 else "",
                 **{f"final_{k}": v for k, v in final.items()},
                 **{k: v for k, v in last.items() if k.startswith("cumulative_")},
+                "absolute_recall": "not computed (needs every read placed; recall here is relative to the union "
+                "of on-target reads recruited by any arm)",
                 "wall_seconds": m["resources"]["wall_seconds"],
                 "peak_rss_kb_children": m["resources"].get("peak_rss_kb_children", ""),
             }

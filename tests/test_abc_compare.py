@@ -246,7 +246,7 @@ def test_cami_evaluation_end_to_end(pilot: dict[str, Path], tmp_path: Path) -> N
 
     for r in tab["rounds"]:
         assert sum(int(r[f"pool_{c}"]) for c in CATEGORIES) == int(r["pool_reads"])
-        assert float(r["cumulative_recall_5kb_rel"] or 0) <= 1.0
+        assert float(r["cumulative_recall_5kb_relative_to_union_of_arms"] or 0) <= 1.0
         if r["cumulative_placement_agrees_with_cami"]:
             assert float(r["cumulative_placement_agrees_with_cami"]) >= 0.95
     # the stand-in assembler writes synthetic flanks around the real gene: every assessed flank is a join

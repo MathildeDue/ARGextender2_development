@@ -64,9 +64,9 @@ Windows of 100 contig bases pass with ≤ 1 difference. The first difference in 
 - agreement of placement with the CAMI genome;
 - the frontier (reach of chained reads into each target's flanks, gap ≤ 500 bp), mean and capped at 5 kb;
 - targets reached ≥ 1 kb on both sides;
-- recall relative to the union of on-target reads recruited by any arm.
+- recall **relative to the union** of on-target reads recruited by any arm (column `cumulative_recall_5kb_relative_to_union_of_arms`).
 
-An absolute recall would need all 33 M reads placed, which was not wanted.
+**Absolute recall** (recruited on-target reads / all reads in the sample within 5 kb of a target) is **not computed**: it needs every one of the 33 M reads placed, which was not wanted. The relative recall says which arm reaches more of what any arm found, not how much of the relevant reads any arm found. The summary table states this in a column `absolute_recall`.
 
 ## 3. Tests (synthetic genomes, real minimap2)
 
