@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -33,11 +34,18 @@ ROUND_FILES = (
 OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz", ".arg_hits.tsv", ".targets.tsv", ".schedule.tsv")
 
 
-def content(p: Path) -> bytes | None:
+def digest(p: Path) -> tuple[str, int] | None:
+    """SHA-256 and length of a file's content (gzip files: of the decompressed content), read in chunks."""
     if not p.is_file():
         return None
-    data = p.read_bytes()
-    return gzip.decompress(data) if p.suffix == ".gz" and data[:2] == b"\x1f\x8b" else data
+    with p.open("rb") as probe:
+        gz = p.suffix == ".gz" and probe.read(2) == b"\x1f\x8b"
+    h, n = hashlib.sha256(), 0
+    with gzip.open(p, "rb") if gz else p.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 22), b""):
+            h.update(block)
+            n += len(block)
+    return h.hexdigest(), n
 
 
 def compare(stream: Path, memory: Path, final: bool) -> tuple[list[dict[str, Any]], int]:
@@ -58,13 +66,13 @@ def compare(stream: Path, memory: Path, final: bool) -> tuple[list[dict[str, Any
         ]
     rows, bad = [], 0
     for label, a, b in pairs:
-        ca, cb = content(a), content(b)
+        ca, cb = digest(a), digest(b)
         if ca is None and cb is None:
             continue
         equal = ca == cb
         bad += not equal
         rows.append(
-            {"file": label, "equal": int(equal), "bytes_stream": len(ca or b""), "bytes_memory": len(cb or b"")}
+            {"file": label, "equal": int(equal), "bytes_stream": ca[1] if ca else 0, "bytes_memory": cb[1] if cb else 0}
         )
     return rows, bad
 
