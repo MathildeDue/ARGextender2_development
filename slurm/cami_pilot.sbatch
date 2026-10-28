@@ -6,7 +6,7 @@
 #   task 0  A-graph     task 1  A-scaffold     task 2  B3-graph     task 3  C
 #   comparison arms (anchors by the D49 >= 0.97 rule; not in the default array):
 #   task 4  A-graph-d49    task 5  B3-graph-d49
-# Arguments: [TOTAL_ROUNDS (default 15)] [SAMPLE (default sample_4)]
+# Arguments: [TOTAL_ROUNDS (default 15)] [SAMPLE (default sample_4)] [READ_STORE memory|stream (default memory)]
 #   resource probe:  sbatch --array=1 --time=06:00:00 slurm/cami_pilot.sbatch 2
 #   pilot:           sbatch --array=0-3 slurm/cami_pilot.sbatch 15
 # Outputs: runs/cami/<job>/<arm>/<sample>/ (git-ignored). Upstream results are never written.
@@ -26,6 +26,7 @@ cd "$REPO"
 
 TOTAL_ROUNDS=${1:-15}
 SAMPLE=${2:-sample_4}
+READ_STORE=${3:-memory}
 UPSTREAM=/hpc/projects/2026/unseenbio/ARGprofiler_human_microbiome
 READS=$UPSTREAM/results/trimmed_dedup/paired_end/$SAMPLE
 MAPSTAT=$UPSTREAM/results/kma_panres/paired_end/$SAMPLE/$SAMPLE.mapstat   # unfiltered (D52)
@@ -51,11 +52,12 @@ OUT=$RUNS/cami/$JOB_ID/$ARM/$SAMPLE
 mkdir -p "$OUT"
 use_job_tmp "$OUT"
 job_header | tee "$OUT/job_header.txt"
-echo "sample:    $SAMPLE; arm: $ARM (${ARM_ARGS[*]}); recruitment rounds: $TOTAL_ROUNDS" | tee -a "$OUT/job_header.txt"
+echo "sample:    $SAMPLE; arm: $ARM (${ARM_ARGS[*]}); recruitment rounds: $TOTAL_ROUNDS; read store: $READ_STORE" \
+    | tee -a "$OUT/job_header.txt"
 df -h "$OUT" | tail -1 | tee -a "$OUT/job_header.txt"
 
 /usr/bin/time -v -o "$OUT/time.txt" \
-    argextender run "${ARM_ARGS[@]}" --stop-rule fixed-rounds --total-rounds "$TOTAL_ROUNDS" \
+    argextender run "${ARM_ARGS[@]}" --read-store "$READ_STORE" --stop-rule fixed-rounds --total-rounds "$TOTAL_ROUNDS" \
     --threads "$SLURM_CPUS_PER_TASK" --mapstat "$MAPSTAT" --panres "$PANRES" \
     --reads-1 "$READS/${SAMPLE}_1.dedup.fastq" --reads-2 "$READS/${SAMPLE}_2.dedup.fastq" \
     --singletons "$READS/${SAMPLE}_singleton.dedup.fastq" \

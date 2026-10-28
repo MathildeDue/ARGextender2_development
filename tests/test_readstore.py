@@ -152,3 +152,36 @@ def test_streamed_run_resumes_identically(env: dict[str, Any], monkeypatch: pyte
     sa, sb = run_dir_snapshot(whole), run_dir_snapshot(broken)
     assert [k for k in sa if sa.get(k) != sb.get(k)] == [] and sa.keys() == sb.keys()
     shutil.rmtree(broken.work_dir)
+
+
+def test_stream_compare_script(env: dict[str, Any], tmp_path: Path) -> None:  # noqa: F811
+    """slurm/stream_compare.py finds no difference between a streamed and an in-memory run, and finds one."""
+    import subprocess
+    import sys
+
+    roots = {"mem": tmp_path / "mem", "stream": tmp_path / "stream"}
+    for label, store in (("mem", "memory"), ("stream", "stream")):
+        c = cfg(env, f"cmp_{label}", read_store=store, **{**ARMS["A-graph"], "max_loop_rounds": 2})
+        c = c.model_copy(update={"out_prefix": roots[label] / "A-graph" / "sample_4" / "sample_4"})
+        run_workflow(c)
+    script = Path(__file__).resolve().parents[1] / "slurm" / "stream_compare.py"
+    args = [
+        sys.executable,
+        str(script),
+        "--stream",
+        str(roots["stream"]),
+        "--memory",
+        str(roots["mem"]),
+        "--arms",
+        "A-graph",
+        "--final-arms",
+        "A-graph",
+        "--out",
+        str(tmp_path / "out"),
+    ]
+    ok = subprocess.run(args, capture_output=True, text=True)
+    assert ok.returncode == 0 and "A-graph:" in ok.stdout and " 0 differ" in ok.stdout, ok.stdout + ok.stderr
+    pool = next((roots["stream"] / "A-graph" / "sample_4").glob("*.argx_work/round_001/pool_1.fq"))
+    pool.write_text(pool.read_text() + "@extra\nA\n+\nI\n")
+    bad = subprocess.run(args, capture_output=True, text=True)
+    assert bad.returncode == 1 and " 1 differ" in bad.stdout

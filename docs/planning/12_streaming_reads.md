@@ -23,3 +23,149 @@
 - A CAMI A-scaffold run of sample_4 reproduces job 182030 byte for byte: every round's pool and recruited reads, and the four final outputs. Peak memory, start-up and per-round time are recorded against 182030 and Perl 182056.
 
 **Not changed:** recruitment, assembly, selection, targets, outputs, and any result of the A/B/C comparison (every strategy carries the same memory cost today).
+
+## Implementation (2026-10-28; commit 2e5dd9d and later)
+
+`argextender/readstore.py` defines two stores behind one interface. The workflow only asks a store for counts, original names, pool FASTQs and B/C read templates.
+
+- **`memory`**: the M3 implementation, kept for comparison, and the default until the real-data validation passes.
+- **`stream`**: holds only the file paths and the counts.
+  - One pass at the start validates R1/R2 exactly as before (same errors) and writes the internal copies for KMA (D45).
+  - Per round, one sequential pass over the original files writes the pool FASTQs (original records, record order) and returns the original names of new reads. Names already in the history are not looked up again.
+  - A pass stops after the highest wanted record, and unwanted records are only stepped over (≈ 1 M pairs/s here, ≈ 18 s per full pass on sample_4).
+  - Resume reopens the store from the checkpoint's counts; the inputs are verified by checksum as before.
+  - `validate-inputs` also streams.
+
+**What is not copied.** The input FASTQs are only read. The internal renamed copies (D45) remain: KMA's output must identify the exact record and mate whatever the naming style, and a name-to-record index would cost the memory being saved. Per-round pool FASTQs are the assembler's input. Both were already written by the in-memory store, so streaming adds no file.
+
+**Deterministic tests (`tests/test_readstore.py`, 14 tests; full suite 290 passed, 5 skipped):**
+- identical internal copies, names, pool FASTQs and templates for random subsets, with `/1 /2`, Illumina-comment and SRA names, plain and gzip;
+- identical errors for out-of-step, uneven and empty-singleton inputs;
+- byte-identical round files and outputs for A-scaffold, A-graph, B(3) and C with both stores;
+- streamed runs resume to identical results;
+- the comparison script detects a planted difference.
+
+## Real-data validation (prepared; needs approval)
+
+Pilot 182030 (in-memory, 104 seeds) is rerun with `--read-store stream` and exactly its inputs:
+- its seeds as `--targets`, with the complete PanRes as annotation database;
+- the same reads and tools;
+- 15 rounds and `legacy-match` anchors.
+
+Rounds are deterministic, so every file must be byte-identical.
+
+```bash
+j=$(sbatch --parsable --array=0-3 slurm/cami_stream_validate.sbatch 182030)   # A-scaffold, A-graph, B(3), C (6 rounds)
+sbatch --dependency=afterany:$j slurm/stream_compare.sbatch $j 182030
+```
+
+- **Resources:** each task 8 CPU, 32 GB (instead of 96), 6 h. The comparison: 1 CPU, 8 GB, 1 h.
+- **C:** its 15 rounds are not repeated (the pilot's C is still running after > 3.5 h). Its first 5 rounds are compared, and its later rounds are covered by the deterministic tests.
+
+**Acceptance:**
+- every compared file is identical: seeds, internal copies, and every round's targets, recruited names, pools, selections, next targets and history; the final outputs of A-scaffold, A-graph and B(3);
+- peak memory, runtime and disk are tabulated against 182030 (in memory: 18.1–18.9 GB; 22, 40 and 79 min) and against Perl 182056 (0.46 GB, 29 min).
+
+Any difference is investigated before anything else proceeds. If the validation passes, `stream` becomes the default.
+
+## Five CAMI samples (prepared; after the validation; needs approval)
+
+**Design:**
+- samples 0, 2, 3, 4, 6;
+- seeds = every gene of each sample's unfiltered `mapstat` (D52; 520 / 457 / 457 / 519 / 580 genes);
+- `--read-store stream`;
+- the same validated commit, settings and 15 recruitment rounds for every sample;
+- arms A-graph, A-scaffold, B(3).
+
+C is decided after the running 104-seed C finishes: its pool doubled every round, and its cost would dominate the experiment. The 104-seed pilot (182030, evaluation 182031) and the Perl runs stay as baselines.
+
+1. **Truth for samples 0, 2, 3, 6** (sample_4 exists). Each sample needs preparation, ARG annotation and validation:
+   ```bash
+   for n in 0 2 3 6; do
+     p=$(sbatch --parsable slurm/cami_truth_prepare.sbatch $n)
+     a=$(sbatch --parsable --dependency=afterok:$p slurm/cami_truth_annotate.sbatch $n)
+     sbatch --dependency=afterok:$a slurm/cami_validate.sbatch $n
+   done
+   ```
+   Resources: 1 CPU / 8 GB / 2 h, then 8 / 32 GB / 3 h, then 8 / 32 GB / 2 h. Each validation must pass as sample_4's did before that sample is scored.
+2. **Runs:** one array per sample. Memory is set from the validation's measured peak (expected ≤ 8 GB; requested 32 GB until measured).
+   ```bash
+   for n in 0 2 3 4 6; do
+     j=$(sbatch --parsable --array=0-2 --cpus-per-task=8 --mem=32G --time=24:00:00 slurm/cami_pilot.sbatch 15 sample_$n stream)
+     sbatch --dependency=afterany:$j --mem=32G --time=04:00:00 slurm/cami_evaluate.sbatch $j $n A-graph,A-scaffold,B3-graph own
+   done
+   ```
+   15 runs and 5 evaluations; the evaluation of samples 0/2/3/6 also waits for that sample's truth validation.
+3. **Storage:** ≈ 12–15 GB per run (internal copies + round files) ≈ 200 GB, plus ≈ 1–2 GB per truth directory. 349 TB are free.
+
+**Acceptance per sample:**
+- 15 rounds in every arm, the same seeds in every arm, `<prefix>.seeds.tsv` complete;
+- the evaluation completes with the validated scorer.
+
+The same commit is recorded in every job header.
+
+## Implementation (2026-10-28, commit 2e5dd9d; `read_store`, default `memory` until validated)
+
+- `argextender/readstore.py`:
+  - `MemoryStore` is the M3 implementation, unchanged in behaviour.
+  - `StreamStore` holds only file paths and counts. At the start, one pass validates R1/R2 exactly as before and writes the internal copies. Per round, one sequential pass over the original files writes the pool FASTQs (original records, record order) and returns the original names of new reads. The pass stops after the highest wanted record, and unwanted records are stepped over without parsing (≈ 1 M pairs/s).
+  - B/C templates are streamed the same way.
+- Read names already in the run's history are taken from it, so B/C rounds only scan for genuinely new reads.
+- Resume reopens the store from the checkpoint's counts; inputs are verified by checksum, as before.
+- `validate-inputs` streams too.
+- **Copies:** the internal renamed copies remain; they are needed for mate-specific KMA identifiers (D45). No other copy of the inputs is made, and pools are written as before because SPAdes needs them.
+
+**Tests** (`tests/test_readstore.py`, full suite 290 passed, 5 skipped):
+- identical internal copies, names, pool FASTQs and templates for random subsets, with `/1 /2`, Illumina and SRA names, plain and gzip;
+- identical errors for out-of-step, uneven and record-less inputs;
+- byte-identical round files and outputs for A-scaffold, A-graph, B(3) and C with both stores;
+- streamed runs resume to identical results;
+- the comparison script detects a single changed byte.
+
+## Real-data validation (prepared, not submitted)
+
+The pilot's arms on sample_4 with `--read-store stream` and exactly the pilot's inputs:
+- the 104 pilot seeds as `--targets`, with the complete PanRes as annotation database (what the pilot used);
+- the same reads, tools and 15 rounds;
+- C over 6 rounds; its rounds 1–5 must equal the pilot's C.
+
+```bash
+j=$(sbatch --parsable --array=0-3 slurm/cami_stream_validate.sbatch 182030)   # 4 x (8 CPU, 32 GB, 6 h)
+sbatch --dependency=afterany:$j slurm/stream_compare.sbatch $j 182030           # 1 CPU, 8 GB, 1 h
+```
+
+**Acceptance:**
+- every compared file is byte-identical to the in-memory pilot: rounds, pools, history, internal copies and seeds, and final outputs for A-scaffold, A-graph and B(3); C's rounds 1–5;
+- peak memory, runtime and disk are tabulated against 182030 (A-scaffold memory: 18.1 GB, 22.5 min) and Perl 182056 (0.46 GB, 29 min).
+
+Expected: ≈ 1–4 GB peak (SPAdes on the round pool), and ≈ 18 s more per round than in memory.
+
+## Five-sample A/B/C experiment (after the validation; prepared, not submitted)
+
+The same validated commit, settings and 15 rounds for every sample:
+- unfiltered-`mapstat` seeds (D52): sample_0 520, sample_2 457, sample_3 457, sample_4 519, sample_6 580;
+- `--read-store stream`;
+- A-graph, A-scaffold and B(3); C pending the outcome of the 104-seed C run.
+
+The 104-seed pilot (182030) and its evaluation stay as the baseline.
+
+1. **Ground truth for samples 0, 2, 3, 6** (as for sample_4; CAMI raw data read only):
+   ```bash
+   for n in 0 2 3 6; do
+     p=$(sbatch --parsable slurm/cami_truth_prepare.sbatch $n)                          # 1 CPU, 8 GB, 2 h
+     a=$(sbatch --parsable --dependency=afterok:$p slurm/cami_truth_annotate.sbatch $n)   # 8 CPU, 32 GB, 3 h
+     sbatch --dependency=afterok:$a slurm/cami_validate.sbatch $n                        # 8 CPU, 32 GB, 2 h
+   done
+   ```
+2. **Runs** (5 arrays × 3 tasks; memory request set from the validation's peak, here assuming ≤ 16 GB):
+   ```bash
+   for n in 0 2 3 4 6; do
+     j=$(sbatch --parsable --array=0-2 --cpus-per-task=8 --mem=16G --time=24:00:00 slurm/cami_pilot.sbatch 15 sample_$n stream)
+     sbatch --dependency=afterany:$j --mem=32G --time=04:00:00 slurm/cami_evaluate.sbatch $j $n A-graph,A-scaffold,B3-graph own
+   done
+   ```
+
+**Cost estimate** (from sample_4 and the probe):
+- runs ≈ 25 min (A-scaffold) to 1.5–3 h (B(3)) each;
+- ≈ 7–10 GB disk per run, so ≈ 150 GB for the 15 runs;
+- truth builds ≈ 15 min each.
