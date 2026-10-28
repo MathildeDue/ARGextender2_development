@@ -68,6 +68,9 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - The original-compatible `legacy-match` (Perl KMA selection flags + `matchAsm`, no extra threshold, no `-mrs 0`) is the primary rule for A-graph and B(3).
   - The D49 0.97 rule is kept as a comparison arm.
   - On CAMI sample_4 legacy-match keeps the 33 genuine 92–97% target variants that D49 would exclude.
+- **CAMI evaluation implemented** (`planning/11_CAMI_evaluation.md`):
+  - The contig scorer (minimap2 placement on the source genomes; correct / incorrect / unscored flank, joins, variant bands) and the recruited-read evaluation (CAMI genome of origin plus placement of recruited reads only; on- and off-target categories, frontier) are tested on synthetic genomes.
+  - Awaiting approval: real-data validation (job 1), resource probe (2), pilot (3), evaluation (4).
 
 ## Next three actions
 

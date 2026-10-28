@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -167,3 +168,111 @@ def test_graph_arms_must_use_the_expected_anchor_rule(pilot: dict[str, Path], tm
     assert problems == [f"{SC}/B3-graph: graph anchor rule seed-consistent, expected legacy-match"]
     _, problems = run_analysis(pilot, runs=runs, expected_anchor_rule="seed-consistent")
     assert problems == [f"{SC}/A-graph: graph anchor rule legacy-match, expected seed-consistent"]
+
+
+# --- the CAMI evaluation (slurm/cami_evaluate.py) on a CAMI-shaped truth built from the F1 fixture ----------------
+
+MINIMAP2 = Path("/hpc/projects/2026/unseenbio/ARGprofiler2-envs/argextender-eval/bin/minimap2")
+
+
+def cami_truth(fixture: Path, root: Path) -> Path:
+    """genomes/, sequences.tsv, annotation/{loci.tsv, panres_vs_genomes.paf.gz}, reads_mapping.tsv.gz."""
+    import gzip
+
+    from argextender.eval.truth import load_truth, read_fasta
+
+    t = root / "truth"
+    (t / "genomes").mkdir(parents=True)
+    (t / "annotation").mkdir()
+    (t / "genomes" / "g.fna").write_text((fixture / "reference.fasta").read_text())
+    seqs = read_fasta(fixture / "reference.fasta")
+    (t / "sequences.tsv").write_text(
+        "accession\tgenome_file\tasv\tlength\tgsa_bp\n"
+        + "".join(f"{k}\tg.fna\tASV1.0\t{len(v)}\t{len(v)}\n" for k, v in seqs.items())
+    )
+    truth = load_truth(fixture)
+    cols = "locus accession start end strand cluster status target recoverable gsa_up_bp gsa_down_bp"
+    cols += " unique_up_bp unique_down_bp"
+    lines = [cols.replace(" ", "\t")]
+    for i, inst in enumerate(truth.instances):
+        lines.append(
+            f"L{i + 1}\t{inst.replicon}\t{inst.start}\t{inst.end}\t{inst.strand}\t{inst.gene_cluster or ''}\t"
+            f"assigned\t{int(inst.in_database)}\t1\t5000\t5000\t5000\t5000"
+        )
+    (t / "annotation" / "loci.tsv").write_text("\n".join(lines) + "\n")
+    with gzip.open(t / "annotation" / "panres_vs_genomes.paf.gz", "wt") as h:
+        h.write("")
+    with gzip.open(fixture / "reads_truth.tsv.gz", "rt") as src, gzip.open(t / "reads_mapping.tsv.gz", "wt") as dst:
+        dst.write("#anonymous_read_id\tgenome_id\ttax_id\tread_id\n")
+        next(src)
+        for line in src:
+            dst.write(f"{line.split(chr(9))[0]}\tASV1.0\t1\tx\n")
+    (root / "x.mapstat.filtered").write_text("## method\tKMA\n# refSequence\treadCount\npan_27\t10\n")
+    return t
+
+
+@pytest.mark.skipif(not MINIMAP2.is_file(), reason="pinned minimap2 (argextender-eval) not installed")
+def test_cami_evaluation_end_to_end(pilot: dict[str, Path], tmp_path: Path) -> None:
+    import csv
+
+    t = cami_truth(pilot["fixtures"] / SC, tmp_path)
+    out = tmp_path / "eval"
+    script = Path(__file__).resolve().parents[1] / "slurm" / "cami_evaluate.py"
+    args = [
+        "--runs",
+        str(pilot["runs"]),
+        "--sample",
+        SC,
+        "--truth",
+        str(t),
+        "--mapstat",
+        str(tmp_path / "x.mapstat.filtered"),
+    ]
+    args += ["--minimap2", str(MINIMAP2), "--threads", "2", "--out", str(out)]
+    res = subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr[-2000:]
+    tab = {
+        n: list(csv.DictReader((out / f"{n}.tsv").open(), delimiter="\t")) for n in ("summary", "rounds", "assemblies")
+    }
+    assert [r["arm"] for r in tab["summary"]] == list(ARM_SETTINGS)
+    asm = {a: [r["recruitment_round"] for r in tab["assemblies"] if r["arm"] == a] for a in ARM_SETTINGS}
+    assert asm == {
+        "A-graph": ["1", "2", "3", "4"],
+        "A-scaffold": ["1", "2", "3", "4"],
+        "B3-graph": ["3", "4"],
+        "C": ["4"],
+    }
+    from argextender.eval.refreads import CATEGORIES
+
+    for r in tab["rounds"]:
+        assert sum(int(r[f"pool_{c}"]) for c in CATEGORIES) == int(r["pool_reads"])
+        assert float(r["cumulative_recall_5kb_rel"] or 0) <= 1.0
+        if r["cumulative_placement_agrees_with_cami"]:
+            assert float(r["cumulative_placement_agrees_with_cami"]) >= 0.95
+    # the stand-in assembler writes synthetic flanks around the real gene: every assessed flank is a join
+    final = {r["arm"]: r for r in tab["summary"]}
+    assert all(int(final[a]["final_incorrect_joins"]) > 0 for a in ARM_SETTINGS)
+    assert {final[a]["graph_anchor_rule"] for a in ("A-graph", "B3-graph")} == {"legacy-match"}
+
+
+@pytest.mark.skipif(not MINIMAP2.is_file(), reason="pinned minimap2 (argextender-eval) not installed")
+def test_cami_validation_script_on_a_synthetic_truth(pilot: dict[str, Path], tmp_path: Path) -> None:
+    from argextender.eval.truth import read_fasta
+
+    fx = pilot["fixtures"] / SC
+    t = cami_truth(fx, tmp_path)
+    seqs = read_fasta(fx / "reference.fasta")
+    (t / "gsa_intervals.tsv").write_text(
+        "gsa_contig\tasv\taccession\tstart\tend\tlength\tmatches_genome\n"
+        + "".join(f"{k}_from_1_to_{len(v)}\tASV1.0\t{k}\t1\t{len(v)}\t{len(v)}\t1\n" for k, v in seqs.items())
+    )
+    script = Path(__file__).resolve().parents[1] / "slurm" / "cami_validate.py"
+    out = tmp_path / "val"
+    args = ["--truth", str(t), "--reads-1", str(fx / "reads_1.fastq"), "--reads-2", str(fx / "reads_2.fastq")]
+    args += ["--minimap2", str(MINIMAP2), "--threads", "2", "--pairs", "300", "--out", str(out)]
+    res = subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+    assert res.returncode == 0, res.stdout + res.stderr[-2000:]
+    summ = (out / "summary.txt").read_text()
+    for kind in ("gsa", "exact", "chimera", "subs", "ngap"):
+        assert f"('{kind}', 'ok'): 1" in summ, summ
+    assert "agreement among placed (mapq > 0, non-human): 1.0000" in summ
