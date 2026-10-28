@@ -36,10 +36,13 @@ GENE = rand(900)
 A = rand(8000) + GENE + rand(11100)  # gene at 8001-8900 (+)
 B = rand(5000) + GENE + rand(14100)  # an identical copy, other contexts, at 5001-5900
 C = rand(3000) + GENE + rand(300)  # a short draft sequence: only 300 bp after the gene
+D = rand(4000) + GENE + rand(1500) + GENE + rand(4000)  # tandem copies at 4001-4900 and 6401-7300
 LOCI = [
     Locus("LA", "seqA", 8001, 8900, "+", "cl1", "assigned", True, True, 8000, 11100, 5000, 5000, 1.0),
     Locus("LB", "seqB", 5001, 5900, "+", "cl1", "assigned", True, True, 5000, 14100, 0, 0, 0.95),
     Locus("LC", "seqC", 3001, 3900, "+", "cl1", "assigned", True, False, 3000, 300, 5000, 5000, 1.0),
+    Locus("LD1", "seqD", 4001, 4900, "+", "cl1", "assigned", True, False, 4000, 5500, 0, 0, 1.0),
+    Locus("LD2", "seqD", 6401, 7300, "+", "cl1", "assigned", True, False, 6400, 4000, 0, 0, 1.0),
 ]
 
 
@@ -58,13 +61,14 @@ def contigs() -> dict[str, str]:
         "indel1": GENE + dn[:700] + dn[703:],  # a 3 bp deletion: one difference, the window passes
         "indel2": GENE + dn[:700] + dn[703:740] + dn[742:],  # two deletions in one window: breakpoint
         "no_arg": rand(3000),
+        "tandem": D[3000:8300],  # 1,000 bp + gene + 1,500 bp + gene + 1,000 bp
     }
 
 
 @pytest.fixture(scope="module")
 def scored(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, object], dict[str, str], list[str]]:
     d = tmp_path_factory.mktemp("refscore")
-    (d / "genomes.fa").write_text(f">seqA\n{A}\n>seqB\n{B}\n>seqC\n{C}\n")
+    (d / "genomes.fa").write_text(f">seqA\n{A}\n>seqB\n{B}\n>seqC\n{C}\n>seqD\n{D}\n")
     cs = contigs()
     (d / "contigs.fa").write_text("".join(f">{k}\n{v}\n" for k, v in cs.items()))
     out = subprocess.run(
@@ -74,7 +78,14 @@ def scored(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, object],
         check=True,
     ).stdout
     chosen, off = assess(parse_paf(out.splitlines()), cs, LOCI)
-    return {x.contig: x for x in chosen}, cs, off
+    by_contig = {}
+    for x in chosen:
+        by_contig.setdefault(x.contig, []).append(x)
+    return (
+        {k: v[0] for k, v in by_contig.items()} | {f"{k}#{x.locus.id}": x for k, v in by_contig.items() for x in v},
+        cs,
+        off,
+    )
 
 
 def sides(x: object) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
@@ -134,3 +145,12 @@ def test_summary_counts_each_locus_once(scored: tuple) -> None:
     assert s["unique_correct_bp"] == 3500 + 0  # LB's flanks are shared (unique distance 0)
     assert s["variants_0.92-0.97_targets"] == 1 and s["variants_0.92-0.97_with_context"] == 1
     assert s["incorrect_joins"] >= 3 and s["contigs_without_target"] == 1
+
+
+def test_two_genes_of_one_family_on_a_contig_are_both_assessed(scored: tuple) -> None:
+    got = scored[0]
+    a, b = got["tandem#LD1"], got["tandem#LD2"]
+    # LD1: 1,000 bp upstream; downstream through the spacer, the second copy and its flank (all colinear)
+    assert sides(a) == ((1000, 0, 0), (1500 + 900 + 1000, 0, 0))
+    assert sides(b) == ((1500 + 900 + 1000, 0, 0), (1000, 0, 0))
+    assert (a.gene_q0, a.gene_q1) == (1000, 1900) and (b.gene_q0, b.gene_q1) == (3400, 4300)

@@ -12,10 +12,12 @@ scorer - and scored with the same windows (spec §3.3: 100 bp windows, <= 1 diff
   are unscored (scaffold gap), and so are contig bases beyond the end of the genome sequence, because the
   CAMI genomes are drafts whose sequence ends are not biological ends.
 
-Assignment (spec §3.2): per contig and gene family (PanRes cluster) the occurrence with the largest
-correct flank is credited, ties broken by alignment identity, then locus order; exact ties are recorded
-as ambiguous assignments. Each locus is credited with its best contig (no double counting). Loci with
-identical copies or shared contexts are scored like any other: a flank is correct if it is colinear with
+Assignment (spec §3.2): per contig and gene family (PanRes cluster), and per contig region holding a
+gene of that family, the occurrence with the largest correct flank is credited, ties broken by alignment
+identity, then locus order; exact ties are recorded as ambiguous assignments. Alternative placements of
+one region (identical copies) compete; two genes of one family at different contig positions (tandem
+copies) are both assessed (a change from the fixture scorer, which credits one per contig and family).
+Each locus is credited with its best contig (no double counting). Loci with identical copies or shared contexts are scored like any other: a flank is correct if it is colinear with
 the credited occurrence, and the part of it inside the uniquely attributable distance (`unique_*_bp`)
 is reported separately.
 """
@@ -98,6 +100,8 @@ class Assessment:
     down: Side
     gene_coverage: float
     gene_identity: float
+    gene_q0: int = 0  # contig interval holding the gene (0-based, half-open)
+    gene_q1: int = 0
     tied: list[str] = field(default_factory=list)
 
     @property
@@ -217,7 +221,7 @@ def gene_agreement(cols: list[tuple[str, int, int]], locus: Locus) -> tuple[floa
 
 
 def assess(alns: list[Aln], contigs: Mapping[str, str], loci: list[Locus]) -> tuple[list[Assessment], list[str]]:
-    """Assessments credited per (contig, family), and the contigs that carry no target locus."""
+    """Assessments credited per contig gene region, and the contigs that carry no target locus."""
     by_acc: dict[str, list[Locus]] = {}
     for lc in loci:
         by_acc.setdefault(lc.accession, []).append(lc)
@@ -236,18 +240,50 @@ def assess(alns: list[Aln], contigs: Mapping[str, str], loci: list[Locus]) -> tu
             cols = cols if cols is not None else columns(a)
             cov, ident = gene_agreement(cols, lc)
             seq = contigs[a.contig]
+            qs = [q for _op, t, q in cols if q >= 0 and lc.start - 1 <= t < lc.end]
             asm = Assessment(
-                a.contig, lc, a, score_side(a, cols, seq, lc, "up"), score_side(a, cols, seq, lc, "down"), cov, ident
+                a.contig,
+                lc,
+                a,
+                score_side(a, cols, seq, lc, "up"),
+                score_side(a, cols, seq, lc, "down"),
+                cov,
+                ident,
+                min(qs, default=0),
+                max(qs, default=-1) + 1,
             )
             candidates.setdefault((a.contig, lc.cluster), []).append(asm)
     chosen = []
     for group in candidates.values():
-        group.sort(key=lambda x: (-x.correct, -x.aln.identity, x.locus.id))
-        best = group[0]
-        best.tied = [x.locus.id for x in group[1:] if x.correct == best.correct and x.aln.identity == best.aln.identity]
-        chosen.append(best)
+        for region in gene_regions(group):  # each gene position on the contig separately
+            region.sort(key=lambda x: (-x.correct, -x.aln.identity, x.locus.id))
+            best = region[0]
+            best.tied = [
+                x.locus.id for x in region[1:] if x.correct == best.correct and x.aln.identity == best.aln.identity
+            ]
+            chosen.append(best)
     off = sorted(set(contigs) - carriers)
     return chosen, off
+
+
+def gene_regions(group: list[Assessment]) -> list[list[Assessment]]:
+    """Candidates of one contig and family grouped by the contig region holding the gene.
+
+    Placements of the same contig region on different loci (identical copies, other strains) are
+    alternatives: only the best is credited. Different regions (two copies of a family on one contig,
+    e.g. tandem genes) are separate genes, each assessed.
+    """
+    regions: list[list[Assessment]] = []
+    for x in sorted(group, key=lambda x: (x.gene_q0, x.gene_q1)):
+        for r in regions:
+            y = r[0]
+            overlap = min(x.gene_q1, y.gene_q1) - max(x.gene_q0, y.gene_q0)
+            if overlap >= 0.5 * min(x.gene_q1 - x.gene_q0, y.gene_q1 - y.gene_q0):
+                r.append(x)
+                break
+        else:
+            regions.append([x])
+    return regions
 
 
 def per_locus(chosen: list[Assessment]) -> dict[str, Assessment]:

@@ -109,3 +109,19 @@ The D49 comparison arms (`cami_pilot.sbatch` tasks 4–5) are not part of the in
 - the pilot runs as estimated in `09_CAMI_pilot_plan.md` §5.
 
 **Inputs:** all read only (upstream reads and `mapstat.filtered`, PanRes v2.1.0, the truth directory).
+
+## 5. First real-data validation (job 182012) and corrections (2026-10-28)
+
+**Read placement passed.** 99.97% of placed, non-human reads with MAPQ > 0 agree with CAMI's genome of origin: 153,805 agree, 40 disagree. Another 43,457 reads (21.7%) have MAPQ 0, equally good in several genomes (shared strains, mobile elements). They are labelled ambiguous, never attributed. 2,698 reads are human.
+
+**Contig cases: 105–135 of 180–187 per type matched.** Every mismatch traced to one of two causes.
+
+1. **Two genes of one family on one contig** (82 GSA windows and ~44 cases per perturbed type; e.g. L9, L11, L13 within a few kb). The scorer credited one locus per contig and family (the fixture rule, spec §3.2 "limitation"). **Changed:** candidates are now grouped by the contig region holding the gene. Alternative placements of one region (identical copies, strains) compete for the credit; different regions are each assessed. Test: tandem copies on one contig are both credited with exact flanks.
+2. **Expectations that ignored real genome features** (~15 cases):
+   - the foreign tail of a chimera whose first bases happen to continue the genome (+1 to +3 bp, which really agree);
+   - a flank running to the end of a draft sequence (the foreign tail is then unscored by definition);
+   - Ns inside a genome flank (scoring stops by definition).
+
+   **Changed:** expected values are now derived per base from the construction with the scorer's own windows.
+
+The scorer's definitions were not changed by (2).
