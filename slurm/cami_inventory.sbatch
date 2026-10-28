@@ -28,7 +28,7 @@ for archive in source_genomes.tar.gz "${SAMPLE}_gsa.tar.gz" "${SAMPLE}_reads.tar
     tar -tvzf "$CAMI/$archive" > "$OUT/${archive%.tar.gz}.members.txt"
 done
 sha256sum "$UPSTREAM"/trimmed_dedup/paired_end/"$SAMPLE"/"$SAMPLE"_{1,2,singleton}.dedup.fastq \
-    "$UPSTREAM"/kma_panres/paired_end/"$SAMPLE"/"$SAMPLE".mapstat.filtered \
+    "$UPSTREAM"/kma_panres/paired_end/"$SAMPLE"/"$SAMPLE".mapstat \
     /hpc/projects/2026/unseenbio/ARGprofiler_human_microbiome/prerequisites/manual_panres/v2.1.0/{panres_genes.fa,PanGenes.tsv} \
     > "$OUT/${SAMPLE}_inputs.sha256"
 echo "finished:  $(date --iso-8601=seconds)"

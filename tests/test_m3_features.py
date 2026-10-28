@@ -1,4 +1,4 @@
-"""M3 features: arg_hits.tsv, seeds from mapstat.filtered (D2) with D34 annotation, checkpoint/resume, CLI.
+"""M3 features: arg_hits.tsv, seeds from the unfiltered mapstat (D2, D52) with D34 annotation, checkpoint/resume, CLI.
 
 Workflow tests use stand-in KMA and SPAdes executables. Here the fake KMA
 chooses what to recruit from the round number in its output path, so a
@@ -92,26 +92,60 @@ def test_best_hit_per_contig_among_alleles() -> None:
     assert {(h.seed, h.best_for_contig) for h in hits} == {("pan_1", True), ("pan_2", False)}
 
 
-# --- seeds from mapstat.filtered (D2) ----------------------------------------------------
+# --- seeds from the unfiltered mapstat (D2, D52) ------------------------------------------
 
+KMA_COLUMNS = (
+    "refSequence readCount fragmentCount mapScoreSum refCoveredPositions refConsensusSum bpTotal depthVariance "
+    "nucHighDepthVariance depthMax snpSum insertSum deletionSum readCountAln fragmentCountAln"
+).split()
+# an unfiltered KMA mapstat (the 15 KMA columns); pan_5 has weak support and is still a seed
+MAPSTAT = (
+    "## method\tKMA\n## version\t1.4.9\n## database\tpanres\n## command\tkma -ipe r1 r2 -t_db panres -ef -1t1\n"
+    "# " + "\t".join(KMA_COLUMNS) + "\n"
+    "pan_27\t200\t100\t30000\t876\t870\t30000\t1.0\t0\t40\t60\t0\t0\t198\t99\n"
+    "pan_5\t3\t2\t200\t300\t240\t450\t0.1\t300\t2\t40\t5\t5\t3\t2\n"
+)
+# the filter's output adds derived columns: it is refused
 MAPSTAT_FILTERED = (
-    "## method\tKMA\n## version\t1.4.12a\n## database\tpanres\n"
-    "# refSequence\treadCount\tfragmentCount\tlength\tmeanDepthCovered\n"
-    "pan_27\t200\t200\t876\t30.1\npan_5\t90\t90\t801\t8.0\npan_27\t1\t1\t876\t1\n"
+    "## method\tKMA\n# " + "\t".join(KMA_COLUMNS) + "\tlength\tmeanDepthCovered\tpropCovered\n"
+    "pan_27\t200\t100\t30000\t876\t870\t30000\t1.0\t0\t40\t60\t0\t0\t198\t99\t876\t34.2\t1\n"
 )
 
 
 def test_detected_references_and_seed_selection(tmp_path: Path, fixture1: dict[str, Path]) -> None:
-    ms = tmp_path / "s.mapstat.filtered"
-    ms.write_text(MAPSTAT_FILTERED)
-    assert detected_references(ms) == ["pan_27", "pan_5"]
+    ms = tmp_path / "s.mapstat"
+    ms.write_text(MAPSTAT)
+    assert detected_references(ms) == ["pan_27", "pan_5"]  # every listed gene, no threshold
     seeds = select_seeds(["pan_27", "pan_5"], fixture1["db"])
     assert [h for h, _ in seeds] == ["pan_27", "pan_5"] and len(seeds[0][1]) == 876
     with pytest.raises(InputError, match="1 detected reference.*pan_99999"):
         select_seeds(["pan_27", "pan_99999"], fixture1["db"])
-    empty = tmp_path / "empty.mapstat.filtered"
+    empty = tmp_path / "empty.mapstat"
     empty.write_text("## method\tKMA\n# refSequence\treadCount\n")
     assert detected_references(empty) == []
+
+
+def test_filtered_mapstat_is_refused(tmp_path: Path) -> None:
+    ms = tmp_path / "s.mapstat"  # recognised by its columns, whatever the file name
+    ms.write_text(MAPSTAT_FILTERED)
+    with pytest.raises(InputError, match="filtered mapstat.*meanDepthCovered, propCovered.*unfiltered"):
+        detected_references(ms)
+
+
+def test_seed_statistics_use_the_upstream_formulas(tmp_path: Path, fixture1: dict[str, Path]) -> None:
+    from argextender.targets import seed_statistics
+
+    ms = tmp_path / "s.mapstat"
+    ms.write_text(MAPSTAT)
+    stats = {r["seed"]: r for r in seed_statistics(ms, select_seeds(["pan_27", "pan_5"], fixture1["db"]))}
+    a = stats["pan_27"]
+    assert (a["length"], a["readCount"], a["readCountAln"]) == (876, "200", "198")
+    assert a["coverage"] == 1.0 and a["readRefIdentity"] == round((30000 - 60) / 30000, 4)
+    assert a["consensusIdentity"] == round(870 / 876, 4) and a["meanDepth"] == round(30000 / 876, 4)
+    assert a["spuriousCovRatio"] == 0.0
+    b = stats["pan_5"]  # weak upstream support is recorded, not acted on
+    assert b["coverage"] == round(300 / len(dict(select_seeds(["pan_5"], fixture1["db"]))["pan_5"]), 4)
+    assert b["readRefIdentity"] == round((450 - 50) / 450, 4) and b["spuriousCovRatio"] == 1.0
 
 
 def test_seed_matching_by_full_header_or_first_token(tmp_path: Path) -> None:
@@ -237,11 +271,16 @@ def test_arg_hits_written_for_final_contigs(env: dict[str, Any]) -> None:
     assert int(best[0]["upstream_flank_bp"]) > 0 and m["arg_hits"]["rows"] == len(rows)
 
 
-def test_seeds_from_mapstat_filtered_with_d34_annotation(env: dict[str, Any]) -> None:
-    ms = env["tmp"] / "s.mapstat.filtered"
-    ms.write_text(MAPSTAT_FILTERED)
-    m = run_workflow(cfg(env, targets=None, mapstat_filtered=ms, panres=env["fx"]["db"]))
+def test_seeds_from_the_unfiltered_mapstat_with_d34_annotation(env: dict[str, Any]) -> None:
+    ms = env["tmp"] / "s.mapstat"
+    ms.write_text(MAPSTAT)
+    m = run_workflow(cfg(env, targets=None, mapstat=ms, panres=env["fx"]["db"]))
     assert m["inputs"]["seeds"] == ["pan_27", "pan_5"]
+    # the upstream screening and every seed's upstream statistics are recorded
+    assert m["inputs"]["seed_source"]["version"] == "1.4.9" and "-t_db panres" in m["inputs"]["seed_source"]["command"]
+    table = Path(f"{m['config']['out_prefix']}.seeds.tsv").read_text().splitlines()
+    assert table[0].split("\t")[:3] == ["seed", "length", "readCount"]
+    assert [x.split("\t")[0] for x in table[1:]] == ["pan_27", "pan_5"]
     seeds = Path(m["work_dir"]) / "seeds.fasta"
     assert seeds.read_text().count(">") == 2
     assert m["frag_annotation"] == str(env["fx"]["db"])
@@ -252,9 +291,9 @@ def test_seeds_from_mapstat_filtered_with_d34_annotation(env: dict[str, Any]) ->
 
 
 def test_nothing_detected_writes_empty_outputs_without_running(env: dict[str, Any]) -> None:
-    ms = env["tmp"] / "empty.mapstat.filtered"
+    ms = env["tmp"] / "empty.mapstat"
     ms.write_text("## method\tKMA\n# refSequence\treadCount\n")
-    m = run_workflow(cfg(env, targets=None, mapstat_filtered=ms, panres=env["fx"]["db"]))
+    m = run_workflow(cfg(env, targets=None, mapstat=ms, panres=env["fx"]["db"]))
     assert (m["rounds"], m["stopped_by"], m["outputs_from_round"]) == (0, "no_detected_references", None)
     assert all(m["outputs"][s]["bytes"] == 0 for s in m["outputs"])
     assert not (env["tmp"] / "calls.txt").exists()  # no KMA or SPAdes call
@@ -322,8 +361,8 @@ def invoke(*args: str) -> Any:
 
 def test_cli_validate_inputs(env: dict[str, Any], tmp_path: Path) -> None:
     fx = env["fx"]
-    ms = tmp_path / "s.mapstat.filtered"
-    ms.write_text(MAPSTAT_FILTERED)
+    ms = tmp_path / "s.mapstat"
+    ms.write_text(MAPSTAT)
     r = invoke(
         "validate-inputs",
         "--reads-1",
@@ -332,7 +371,7 @@ def test_cli_validate_inputs(env: dict[str, Any], tmp_path: Path) -> None:
         str(fx["read_2"]),
         "--singletons",
         str(fx["singletons_empty"]),
-        "--mapstat-filtered",
+        "--mapstat",
         str(ms),
         "--panres",
         str(fx["db"]),
@@ -366,13 +405,15 @@ def test_cli_validate_inputs(env: dict[str, Any], tmp_path: Path) -> None:
 
 def test_cli_rejects_inconsistent_input_options(env: dict[str, Any], tmp_path: Path) -> None:
     fx = env["fx"]
-    ms = tmp_path / "s.mapstat.filtered"
-    ms.write_text(MAPSTAT_FILTERED)
+    ms = tmp_path / "s.mapstat"
+    ms.write_text(MAPSTAT)
     base = ["run", "--reads-1", str(fx["read_1"]), "--reads-2", str(fx["read_2"]), "--out-prefix", str(tmp_path / "o")]
-    r = invoke(*base, "--mapstat-filtered", str(ms))
+    r = invoke(*base, "--mapstat", str(ms))
     assert r.exception is not None and "needs panres" in str(r.exception)
-    r = invoke(*base, "--mapstat-filtered", str(ms), "--panres", str(fx["db"]), "--targets", str(fx["db"]))
-    assert r.exception is not None and "either targets or mapstat_filtered" in str(r.exception)
+    r = invoke(*base, "--mapstat", str(ms), "--panres", str(fx["db"]), "--targets", str(fx["db"]))
+    assert r.exception is not None and "either targets or mapstat" in str(r.exception)
+    r = invoke(*base, "--mapstat-filtered", str(ms), "--panres", str(fx["db"]))  # no longer an option (D52)
+    assert r.exception is not None and "no such option" in str(r.exception).lower()
 
 
 def test_cli_run_then_resume(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:

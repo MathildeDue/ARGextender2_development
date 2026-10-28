@@ -118,15 +118,15 @@ def input_options(f: Any) -> Any:
                 "--targets", type=path, help="Initial target FASTA (also the selection database, as in targetAsm.pl)."
             ),
             click.option(
-                "--mapstat-filtered", type=path, help="ARGprofiler's <sample>.mapstat.filtered: detected ARGs (D2)."
+                "--mapstat",
+                type=path,
+                help="ARGprofiler's unfiltered <sample>.mapstat: every listed PanRes gene is a seed (D52).",
             ),
-            click.option(
-                "--panres", type=path, help="PanRes FASTA holding the detected references (with --mapstat-filtered)."
-            ),
+            click.option("--panres", type=path, help="PanRes FASTA holding the listed references (with --mapstat)."),
             click.option(
                 "--annotation-db",
                 type=path,
-                help="Complete database for the final .frag(_raw).gz (D34; default: --panres with --mapstat-filtered).",
+                help="Complete database for the final .frag(_raw).gz (D34; default: --panres with --mapstat).",
             ),
         ]
     ):

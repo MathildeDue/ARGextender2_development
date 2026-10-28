@@ -77,6 +77,10 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - Probe: 18 GB peak, ≈ 48 s per round, 6.4 GB storage.
   - Pilot awaiting approval.
 - **Streaming read handling (decided 2026-10-28; `planning/12_streaming_reads.md`):** mimic the Perl script's per-round streaming instead of holding all reads in memory (≈ 18 GB → ≈ 1–2 GB), with outputs unchanged. To be implemented after the CAMI pilot evaluation.
+- **Seed selection (D52, 2026-10-28; `planning/13_seed_selection.md`):**
+  - Seeds are every gene of ARGprofiler's unfiltered `mapstat` (519 on sample_4), with no thresholds; upstream statistics are recorded per seed; final annotation against the complete PanRes.
+  - `mapstat.filtered` is refused; earlier filtered-seed results stay as historical benchmarks.
+  - The 519-seed CAMI experiment (A-graph, A-scaffold, B(3)) is prepared, awaiting approval.
 
 ## Next three actions
 

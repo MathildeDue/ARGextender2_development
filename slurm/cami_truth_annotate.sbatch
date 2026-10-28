@@ -2,7 +2,8 @@
 # ARG loci in a CAMI sample's source genomes (evaluation spec §3.6; approved 2026-10-26):
 # complete PanRes v2.1.0 aligned with the pinned minimap2 (argextender-eval) to the genomes in
 # runs/cami/truth/sample_<n>/genomes; writes runs/cami/truth/sample_<n>/annotation/ only.
-# Upstream ARGprofiler files (PanRes, mapstat.filtered) are read, never written.
+# Upstream ARGprofiler files (PanRes, mapstat) are read, never written. (sample_4's annotation, job 181228,
+# was made with mapstat.filtered before D52; its target labels are recomputed per run at evaluation.)
 #   sbatch slurm/cami_truth_annotate.sbatch 4
 #
 #SBATCH --job-name=argx_cami_truth_annotate
@@ -30,7 +31,7 @@ echo "minimap2:  $("$EVAL_ENV/bin/minimap2" --version) ($EVAL_ENV)"
     python slurm/cami_truth_annotate.py --truth "$TRUTH" \
     --panres "$UP/prerequisites/manual_panres/v2.1.0/panres_genes.fa" \
     --panres-meta "$UP/prerequisites/manual_panres/v2.1.0/PanGenes.tsv" \
-    --mapstat "$UP/results/kma_panres/paired_end/sample_$N/sample_$N.mapstat.filtered" \
+    --mapstat "$UP/results/kma_panres/paired_end/sample_$N/sample_$N.mapstat" \
     --minimap2 "$EVAL_ENV/bin/minimap2" --threads "$SLURM_CPUS_PER_TASK"
 mv "$RUNS/cami/tmp_$JOB_ID/time.txt" "$TRUTH/annotation/time.txt"
 rm -rf "$RUNS/cami/tmp_$JOB_ID"

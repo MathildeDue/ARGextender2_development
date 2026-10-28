@@ -26,12 +26,14 @@ class RunConfig(BaseModel):
     targets: Path | None = Field(
         None, description="initial target FASTA; in compat also the selection database (as targetAsm.pl)"
     )
-    mapstat_filtered: Path | None = Field(None, description="ARGprofiler's <sample>.mapstat.filtered (D2)")
+    mapstat: Path | None = Field(
+        None, description="ARGprofiler's unfiltered <sample>.mapstat: every listed PanRes gene is a seed (D2, D52)"
+    )
     panres: Path | None = Field(None, description="PanRes FASTA holding the detected references (D2)")
     annotation_db: Path | None = Field(
         None,
         description="complete database the final contigs are annotated against for .frag(_raw).gz (D34); "
-        "default: PanRes when seeds come from mapstat.filtered, otherwise the selection run's files (as Perl)",
+        "default: PanRes when seeds come from the mapstat, otherwise the selection run's files (as Perl)",
     )
     out_prefix: Path
     tool_prefix: Path | None = Field(None, description="environment whose bin/ supplies kma and spades.py")
@@ -114,17 +116,17 @@ class RunConfig(BaseModel):
 
     @model_validator(mode="after")
     def _inputs(self) -> RunConfig:
-        if (self.targets is None) == (self.mapstat_filtered is None):
-            raise ValueError("give either targets or mapstat_filtered (with panres)")
-        if self.mapstat_filtered is not None and self.panres is None:
-            raise ValueError("mapstat_filtered needs panres (the FASTA holding the detected references)")
+        if (self.targets is None) == (self.mapstat is None):
+            raise ValueError("give either targets or mapstat (with panres)")
+        if self.mapstat is not None and self.panres is None:
+            raise ValueError("mapstat needs panres (the FASTA holding the detected references)")
         return self
 
     @property
     def final_annotation_db(self) -> Path | None:
         if self.annotation_db is not None:
             return self.annotation_db
-        return self.panres if self.mapstat_filtered is not None else None
+        return self.panres if self.mapstat is not None else None
 
     @model_validator(mode="after")
     def _rounds(self) -> RunConfig:

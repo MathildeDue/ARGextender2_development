@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Evaluate the CAMI A/B/C pilot (slurm/cami_evaluate.py) against the frozen truth. Reads the runs, the
-# truth and the upstream reads (read only); writes runs/cami/evaluation_<pilot job>/ only.
-#   sbatch --dependency=afterany:$PILOT slurm/cami_evaluate.sbatch $PILOT 4
+# truth and the upstream reads (read only); writes runs/cami/evaluation_<pilot job>/ only. The seeds are
+# taken from the runs, and the targets are recomputed from their PanRes clusters (D52), which reproduces
+# the frozen labels exactly for the 104-seed pilot (job 182030).
+#   sbatch --dependency=afterany:$PILOT slurm/cami_evaluate.sbatch $PILOT 4 [ARMS] [own|frozen]
+# own (default): targets = loci in the runs' own seeds' clusters; frozen: the truth build's labels
+# (the 104 seeds of mapstat.filtered), for a like-for-like comparison with the 104-seed baseline.
 #
 #SBATCH --job-name=argx_cami_evaluate
 #SBATCH --partition=standard
@@ -18,12 +22,19 @@ cd "$REPO"
 PILOT=${1:?usage: sbatch slurm/cami_evaluate.sbatch PILOT_JOB_ID SAMPLE_NUMBER [ARMS]}
 N=${2:?sample number}
 ARMS=${3:-A-graph,A-scaffold,B3-graph,C}
+TARGETS=${4:-own}
 UP=/hpc/projects/2026/unseenbio/ARGprofiler_human_microbiome
+case $TARGETS in
+    own) TARGET_ARGS=(--panres-meta "$UP/prerequisites/manual_panres/v2.1.0/PanGenes.tsv") ;;
+    frozen) TARGET_ARGS=() ;;
+    *) echo "error: targets must be own or frozen" >&2; exit 2 ;;
+esac
 OUT=$RUNS/cami/evaluation_$PILOT
+[[ $TARGETS == frozen ]] && OUT=${OUT}_frozen_targets
 mkdir -p "$OUT"
 use_job_tmp "$OUT"
 job_header | tee "$OUT/job_header.txt"
 python slurm/cami_evaluate.py --runs "$RUNS/cami/$PILOT" --sample "sample_$N" --truth "$RUNS/cami/truth/sample_$N" \
-    --mapstat "$UP/results/kma_panres/paired_end/sample_$N/sample_$N.mapstat.filtered" \
+    "${TARGET_ARGS[@]}" \
     --minimap2 "$ENV_ROOT/argextender-eval/bin/minimap2" --threads "$SLURM_CPUS_PER_TASK" --arms "$ARMS" --out "$OUT"
 echo "finished:  $(date --iso-8601=seconds)"

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Historical (M3, 2026-10-25). Task (c) uses --mapstat-filtered, removed by D52 (2026-10-28): rerun it from
+# a commit before 2026-10-28 (e.g. the commit recorded in the job headers of 180826/180829/180838).
 # M3 parity (P7, decided 2026-10-25): the Python compat workflow (`argextender run`)
 # against the stopping-corrected Perl comparator, both with KMA 1.6.18 and SPAdes
 # 3.15.5 from argextender-dev, iter / max rounds = 25, threads = 1, identical

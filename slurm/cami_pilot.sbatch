@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # CAMI A/B/C pilot (docs/planning/09_CAMI_pilot_plan.md): one CAMI toy human-gut sample, read-only
-# upstream ARGprofiler inputs (deduplicated reads; seeds = references detected in mapstat.filtered,
-# PanRes v2.1.0, D2), KMA 1.6.18 and SPAdes 3.15.5 from argextender-dev, fixed-rounds.
+# upstream ARGprofiler inputs (deduplicated reads; seeds = every PanRes v2.1.0 gene listed in the
+# unfiltered <sample>.mapstat, D2/D52), KMA 1.6.18 and SPAdes 3.15.5 from argextender-dev, fixed-rounds.
+# (Job 182030 ran before D52 with the 104 references of mapstat.filtered: a historical benchmark.)
 #   task 0  A-graph     task 1  A-scaffold     task 2  B3-graph     task 3  C
 #   comparison arms (anchors by the D49 >= 0.97 rule; not in the default array):
 #   task 4  A-graph-d49    task 5  B3-graph-d49
@@ -27,7 +28,7 @@ TOTAL_ROUNDS=${1:-15}
 SAMPLE=${2:-sample_4}
 UPSTREAM=/hpc/projects/2026/unseenbio/ARGprofiler_human_microbiome
 READS=$UPSTREAM/results/trimmed_dedup/paired_end/$SAMPLE
-MAPSTAT=$UPSTREAM/results/kma_panres/paired_end/$SAMPLE/$SAMPLE.mapstat.filtered
+MAPSTAT=$UPSTREAM/results/kma_panres/paired_end/$SAMPLE/$SAMPLE.mapstat   # unfiltered (D52)
 PANRES=$UPSTREAM/prerequisites/manual_panres/v2.1.0/panres_genes.fa   # PanRes v2.1.0 (as indexed upstream)
 for f in "$READS/${SAMPLE}_1.dedup.fastq" "$READS/${SAMPLE}_2.dedup.fastq" "$READS/${SAMPLE}_singleton.dedup.fastq" \
          "$MAPSTAT" "$PANRES"; do
@@ -55,7 +56,7 @@ df -h "$OUT" | tail -1 | tee -a "$OUT/job_header.txt"
 
 /usr/bin/time -v -o "$OUT/time.txt" \
     argextender run "${ARM_ARGS[@]}" --stop-rule fixed-rounds --total-rounds "$TOTAL_ROUNDS" \
-    --threads "$SLURM_CPUS_PER_TASK" --mapstat-filtered "$MAPSTAT" --panres "$PANRES" \
+    --threads "$SLURM_CPUS_PER_TASK" --mapstat "$MAPSTAT" --panres "$PANRES" \
     --reads-1 "$READS/${SAMPLE}_1.dedup.fastq" --reads-2 "$READS/${SAMPLE}_2.dedup.fastq" \
     --singletons "$READS/${SAMPLE}_singleton.dedup.fastq" \
     --tool-prefix "$DEV_ENV" --expect-kma 1.6.18 --expect-spades 3.15.5 --out-prefix "$OUT/$SAMPLE"

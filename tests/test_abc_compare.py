@@ -291,3 +291,16 @@ def test_cami_validation_script_on_a_synthetic_truth(pilot: dict[str, Path], tmp
     for kind in ("gsa", "exact", "chimera", "subs", "ngap"):
         assert f"('{kind}', 'ok'): 1" in summ, summ
     assert "agreement among placed (mapq > 0, non-human): 1.0000" in summ
+
+
+def test_targets_follow_the_runs_seeds(pilot: dict[str, Path], tmp_path: Path) -> None:
+    """D52: with PanRes clusters, a run's targets are the loci in its own seeds' clusters."""
+    from argextender.eval.cami import load_truth
+
+    t = cami_truth(pilot["fixtures"] / SC, tmp_path)
+    clusters = read_clusters(CLUSTERS)
+    frozen = load_truth(t, ["pan_27"])
+    assert [lc.target for lc in frozen.loci] == [True]  # the truth build's label
+    other = next(g for g, c in clusters.items() if c != clusters["pan_27"])
+    assert [lc.target for lc in load_truth(t, [other], clusters).loci] == [False]  # another cluster: not a target
+    assert [lc.target for lc in load_truth(t, ["pan_27", other], clusters).loci] == [True]

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import gzip
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from argextender.eval.annotate import Hit, parse_paf
 from argextender.eval.refscore import FLANK_CAP, Locus
-from argextender.targets import detected_references
 
 
 @dataclass
@@ -26,7 +26,16 @@ def rows(path: Path) -> list[dict[str, str]]:
     return [dict(zip(head, x.split("\t"), strict=True)) for x in lines[1:]]
 
 
-def load_truth(directory: Path, mapstat_filtered: Path | None = None) -> CamiTruth:
+def load_truth(
+    directory: Path, seeds: Iterable[str] | None = None, clusters: Mapping[str, str] | None = None
+) -> CamiTruth:
+    """The frozen truth, with each locus's identity to its closest seed (if `seeds` are given).
+
+    With `clusters` (PanRes gene -> cluster) the targets are recomputed for these seeds: a locus is a
+    target if it is assigned or ambiguous and its cluster is a seed's cluster (spec §3.6), so runs with
+    different seeds are each scored against their own targets. Without it, the frozen `target` labels
+    of the annotation (made with the seeds of the truth build) are used.
+    """
     seqs = rows(directory / "sequences.tsv")
     loci = []
     for r in rows(directory / "annotation" / "loci.tsv"):
@@ -49,8 +58,12 @@ def load_truth(directory: Path, mapstat_filtered: Path | None = None) -> CamiTru
                 or bool(r.get("shared_up") or r.get("shared_down")),
             )
         )
-    if mapstat_filtered is not None:
-        loci = with_seed_identity(loci, directory, set(detected_references(mapstat_filtered)))
+    if seeds is not None:
+        seed_set = {s.split()[0] for s in seeds}
+        loci = with_seed_identity(loci, directory, seed_set)
+        if clusters is not None:
+            seed_clusters = {clusters[s] for s in seed_set if s in clusters}
+            loci = [replace(lc, target=lc.status != "unassigned" and lc.cluster in seed_clusters) for lc in loci]
     return CamiTruth(
         directory,
         loci,

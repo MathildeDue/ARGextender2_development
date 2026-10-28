@@ -99,7 +99,13 @@ def main() -> None:
     p.add_argument("--runs", type=Path, required=True)
     p.add_argument("--sample", required=True)
     p.add_argument("--truth", type=Path, required=True)
-    p.add_argument("--mapstat", type=Path, required=True)
+    p.add_argument("--mapstat", type=Path, help="accepted for older job scripts; the seeds come from the runs")
+    p.add_argument(
+        "--panres-meta",
+        type=Path,
+        help="PanRes metadata (PanGenes.tsv): recompute the targets from the runs' seeds' clusters (D52); "
+        "without it the truth's frozen target labels are used",
+    )
     p.add_argument("--minimap2", required=True)
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--arms", default=",".join(ARMS))
@@ -108,8 +114,6 @@ def main() -> None:
     a = p.parse_args()
     out = a.out
     out.mkdir(parents=True, exist_ok=True)
-    truth = load_truth(a.truth, a.mapstat)
-    cls = ReadClassifier(truth.loci, truth.seq_genome)
     arms = [x for x in a.arms.split(",") if x]
     problems: list[str] = []
     runs: dict[str, tuple[Path, dict[str, Any]]] = {}
@@ -120,6 +124,20 @@ def main() -> None:
             problems.append(f"{arm}: no run manifest at {mf}")
             continue
         runs[arm] = (prefix, json.loads(mf.read_text()))
+    # the seeds come from the runs themselves (every arm must share them)
+    seed_sets = {arm: tuple(m["inputs"]["seeds"]) for arm, (_, m) in runs.items()}
+    if len(set(seed_sets.values())) > 1:
+        problems.append(
+            "the arms were run with different seeds: " + ", ".join(f"{k} {len(v)}" for k, v in seed_sets.items())
+        )
+    seeds = next(iter(seed_sets.values()), None)
+    clusters = (
+        {r["PanGene"]: r["member_of_PanGeneCluster"] for r in csv.DictReader(a.panres_meta.open(), delimiter="\t")}
+        if a.panres_meta is not None
+        else None
+    )
+    truth = load_truth(a.truth, seeds, clusters)
+    cls = ReadClassifier(truth.loci, truth.seq_genome)
 
     # 1. recruited reads of all arms: extract once, place once, label with the CAMI genome
     hist = {arm: history(prefix) for arm, (prefix, _) in runs.items()}

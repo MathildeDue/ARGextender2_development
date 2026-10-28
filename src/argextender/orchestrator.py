@@ -7,7 +7,7 @@ in targetAsm.pl). Under schedule A the pool is reset after every assembly.
 Rounds are counted explicitly; stopping follows `argextender.stop`.
 
 Initial targets are either a FASTA (`targets`; parity with targetAsm.pl) or
-the references detected upstream (`mapstat_filtered` + `panres`, D2). With an
+every reference in ARGprofiler's unfiltered `mapstat` + `panres` (D2, D52). With an
 annotation database (default: PanRes when seeds are detected references), the
 final contigs are mapped against it for `.frag(_raw).gz` (D34).
 
@@ -58,7 +58,15 @@ from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
 from argextender.runio import EventLog, HistoryEntry, RoundRow, fasta_stats, write_history, write_rounds
 from argextender.stop import StopState
-from argextender.targets import detected_references, read_fasta_records, select_seeds, write_seeds
+from argextender.targets import (
+    detected_references,
+    read_fasta_records,
+    read_mapstat,
+    seed_statistics,
+    select_seeds,
+    write_seed_statistics,
+    write_seeds,
+)
 from argextender.tools import parse_version, require_tool, sha256_file, tool_version
 
 MANIFEST_SCHEMA = 2
@@ -88,7 +96,7 @@ def file_record(path: Path) -> dict[str, Any]:
 
 def input_files(cfg: RunConfig) -> dict[str, Path]:
     files = {"reads_1": cfg.reads_1, "reads_2": cfg.reads_2}
-    for key in ("singletons", "targets", "mapstat_filtered", "panres", "annotation_db"):
+    for key in ("singletons", "targets", "mapstat", "panres", "annotation_db"):
         value = getattr(cfg, key)
         if value is not None:
             files[key] = value
@@ -209,8 +217,8 @@ class Workflow:
         cfg = self.config
         if cfg.targets is not None:
             return read_fasta_records(cfg.targets)
-        assert cfg.mapstat_filtered is not None and cfg.panres is not None
-        return select_seeds(detected_references(cfg.mapstat_filtered), cfg.panres)
+        assert cfg.mapstat is not None and cfg.panres is not None
+        return select_seeds(detected_references(cfg.mapstat), cfg.panres)
 
     def verify_checkpoint(self, allow_code_change: bool) -> None:
         """Refuse to resume unless config, tools, inputs, internal reads (and the source) are unchanged."""
@@ -643,6 +651,11 @@ class Workflow:
         from_round = valid[-1] if valid else None
         outputs = self.write_outputs(from_round, kma)
         write_rounds(self.rows, Path(f"{cfg.out_prefix}.rounds.tsv"))
+        if cfg.mapstat is not None:  # the seeds' upstream detection statistics (recorded, not used to select)
+            write_seed_statistics(
+                seed_statistics(cfg.mapstat, read_fasta_records(self.work / "seeds.fasta")),
+                Path(f"{cfg.out_prefix}.seeds.tsv"),
+            )
         self.write_targets_table(Path(f"{cfg.out_prefix}.targets.tsv"))
         write_history(list(self.history.values()), Path(f"{cfg.out_prefix}.reads_history.tsv.gz"))
         if any("schedule" in e for e in self.checkpoint["rounds"]):
@@ -684,6 +697,12 @@ class Workflow:
                 "pairs": self.checkpoint["pairs"],
                 "singletons": self.checkpoint["singletons"],
                 "seeds": [h for h, _ in seeds],
+                # the upstream screening that produced the seeds (KMA version, command, database)
+                "seed_source": (
+                    {"mapstat": str(cfg.mapstat), **read_mapstat(cfg.mapstat)[0]}
+                    if cfg.mapstat is not None
+                    else {"targets": str(cfg.targets)}
+                ),
             },
             "rounds": len(self.rows),
             "loop_rounds": max(len(self.rows) - 1, 0),
