@@ -45,16 +45,10 @@ from argextender.assemble.spades import Assembly, LegacySpades
 from argextender.config import RunConfig
 from argextender.errors import ConfigError, InputError
 from argextender.extract.scaffolds import LegacyScaffoldSelection, Selection
-from argextender.fastq import (
-    ReadSet,
-    internal_id,
-    load_reads,
-    parse_internal_id,
-    write_internal_copies,
-    write_records,
-)
+from argextender.fastq import parse_internal_id
 from argextender.graph.targets import GraphTargets
 from argextender.legacy.harness import git_info, host_info, slurm_info
+from argextender.readstore import ReadStore, open_store, reopen_store
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
 from argextender.runio import EventLog, HistoryEntry, RoundRow, fasta_stats, write_history, write_rounds
 from argextender.stop import StopState
@@ -139,7 +133,6 @@ class Workflow:
         for path in files.values():
             if not path.is_file():
                 raise InputError(f"Input file not found: {path}")
-        reads = load_reads(cfg.reads_1, cfg.reads_2, cfg.singletons)
         seeds = self.resolve_seeds()
         if self.work.exists():
             raise InputError(f"Work directory {self.work} already exists; choose a new output prefix or resume")
@@ -147,8 +140,11 @@ class Workflow:
         cfg.out_prefix.parent.mkdir(parents=True, exist_ok=True)
         events = EventLog(self.work / "events.jsonl")
         self.begin_session(argv, events, resumed=False)
-        events("inputs_validated", pairs=len(reads.r1), singletons=len(reads.singletons), seeds=len(seeds))
-        internal = write_internal_copies(reads, self.work / "reads")
+        # validate the inputs and write the internal copies (one pass when streaming)
+        reads, internal = open_store(cfg.read_store, cfg.reads_1, cfg.reads_2, cfg.singletons, self.work / "reads")
+        events(
+            "inputs_validated", pairs=reads.pairs, singletons=reads.singletons, seeds=len(seeds), store=cfg.read_store
+        )
         write_seeds(seeds, self.work / "seeds.fasta")
         self.checkpoint = {
             "schema": CHECKPOINT_SCHEMA,
@@ -159,8 +155,8 @@ class Workflow:
             "inputs": {k: sha256_file(p) for k, p in files.items()},
             "internal_reads": {m: sha256_file(p) for m, p in internal.items()},
             "seeds_sha256": sha256_file(self.work / "seeds.fasta"),
-            "pairs": len(reads.r1),
-            "singletons": len(reads.singletons),
+            "pairs": reads.pairs,
+            "singletons": reads.singletons,
             "rounds": [],
             "stop": {"best": 0, "stopped_by": None},
             "finished": False,
@@ -189,7 +185,14 @@ class Workflow:
         self.verify_checkpoint(allow_code_change)
         events = EventLog(self.work / "events.jsonl", append=True)
         self.begin_session(argv, events, resumed=True)
-        reads = load_reads(cfg.reads_1, cfg.reads_2, cfg.singletons)
+        reads = reopen_store(
+            cfg.read_store,
+            cfg.reads_1,
+            cfg.reads_2,
+            cfg.singletons,
+            self.checkpoint["pairs"],
+            self.checkpoint["singletons"],
+        )
         internal = {m: self.work / "reads" / f"reads_internal_{m}.fastq" for m in self.checkpoint["internal_reads"]}
         completed = self.checkpoint["rounds"]
         for rd in sorted(self.work.glob("round_*")):  # a round interrupted mid-way is redone from scratch
@@ -291,7 +294,7 @@ class Workflow:
 
     def loop(
         self,
-        reads: ReadSet,
+        reads: ReadStore,
         internal: dict[str, Path],
         kma: Kma,
         spades: LegacySpades,
@@ -393,7 +396,7 @@ class Workflow:
         self,
         rnd: int,
         target: Path,
-        reads: ReadSet,
+        reads: ReadStore,
         internal: dict[str, Path],
         kma: Kma,
         spades: LegacySpades,
@@ -409,20 +412,31 @@ class Workflow:
         names = frag_query_names(frag) if frag.is_file() else set()
         direct = {parse_internal_id(n) for n in names}
         readcount = sum_read_count_aln(rd / "recruit.mapstat")
-        files = reads.files()
-        # the original first tokens of the recruited reads, as targetAsm.pl lists them (for parity checks)
-        recruited = sorted({files[m][i].name for i, m in direct})
-        (rd / "recruited_reads.txt").write_text("".join(f"{n}\n" for n in recruited))
-
         # mate rescue: both mates of every pair with a recruited mate; recruited singletons
         pairs = sorted({i for i, m in direct if m in ("1", "2")})
         singles = sorted(i for i, m in direct if m == "s")
         rescued = {(i, m) for i in pairs for m in ("1", "2") if (i, m) not in direct}
+        # the pool for the assembler (original records) and the original names, in one pass when streaming
+        if direct:
+            found = reads.write_pool(
+                pairs,
+                singles,
+                rd / "pool_1.fq",
+                rd / "pool_2.fq",
+                rd / "pool_s.fq",
+                names_for=self.unknown_names(direct | rescued),
+            )
+        else:
+            found = {}
+        name = self.read_names(direct | rescued, found, reads)
+        # the original first tokens of the recruited reads, as targetAsm.pl lists them (for parity checks)
+        recruited = sorted({name[k] for k in direct})
+        (rd / "recruited_reads.txt").write_text("".join(f"{n}\n" for n in recruited))
         new = []
         for key, provenance in [*((k, "direct") for k in sorted(direct)), *((k, "rescued") for k in sorted(rescued))]:
             if key not in self.history:
                 i, m = key
-                self.history[key] = HistoryEntry(files[m][i].name, m, i, rnd, rnd, provenance)
+                self.history[key] = HistoryEntry(name[key], m, i, rnd, rnd, provenance)
                 new.append(self.history[key])
         write_history(new, rd / "history_new.tsv.gz")
         pool = 2 * len(pairs) + len(singles)
@@ -430,9 +444,6 @@ class Workflow:
             empty = rd / "selected.fasta"
             empty.write_text("")
             return (None, Selection(empty, None, None, 0)), direct, rescued, 0, readcount, len(names)
-        write_records([reads.r1[i] for i in pairs], rd / "pool_1.fq")
-        write_records([reads.r2[i] for i in pairs], rd / "pool_2.fq")
-        write_records([reads.singletons[i] for i in singles], rd / "pool_s.fq")
         assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades")
         selection = extractor.extract(assembly, rd)
         return (assembly, selection), direct, rescued, pool, readcount, len(names)
@@ -450,7 +461,7 @@ class Workflow:
 
     def loop_periodic(
         self,
-        reads: ReadSet,
+        reads: ReadStore,
         internal: dict[str, Path],
         kma: Kma,
         spades: LegacySpades,
@@ -500,11 +511,24 @@ class Workflow:
             names = frag_query_names(frag) if frag.is_file() else set()
             direct = {parse_internal_id(n) for n in names}
             readcount = sum_read_count_aln(rd / "recruit.mapstat")
-            files = reads.files()
-            recruited = sorted({files[m][i].name for i, m in direct})
-            (rd / "recruited_reads.txt").write_text("".join(f"{n}\n" for n in recruited))
             pairs = {i for i, m in direct if m in ("1", "2")}
             rescued = {(i, m) for i in pairs for m in ("1", "2") if (i, m) not in direct}
+            next_pairs = pool_pairs | pairs
+            next_singles = pool_singles | {i for i, m in direct if m == "s"}
+            if assemble and next_pairs | next_singles:  # pool and names in one pass when streaming
+                found = reads.write_pool(
+                    sorted(next_pairs),
+                    sorted(next_singles),
+                    rd / "pool_1.fq",
+                    rd / "pool_2.fq",
+                    rd / "pool_s.fq",
+                    names_for=self.unknown_names(direct | rescued),
+                )
+            else:
+                found = {}
+            name = self.read_names(direct | rescued, found, reads)
+            recruited = sorted({name[k] for k in direct})
+            (rd / "recruited_reads.txt").write_text("".join(f"{n}\n" for n in recruited))
             new = []
             for key, provenance in [
                 *((x, "direct") for x in sorted(direct)),
@@ -512,11 +536,10 @@ class Workflow:
             ]:
                 if key not in self.history:
                     i, m = key
-                    self.history[key] = HistoryEntry(files[m][i].name, m, i, rnd, cycle, provenance)
+                    self.history[key] = HistoryEntry(name[key], m, i, rnd, cycle, provenance)
                     new.append(self.history[key])
             write_history(new, rd / "history_new.tsv.gz")
-            pool_pairs = pool_pairs | pairs
-            pool_singles = pool_singles | {i for i, m in direct if m == "s"}
+            pool_pairs, pool_singles = next_pairs, next_singles
             pool = 2 * len(pool_pairs) + len(pool_singles)
             # the round's active pool (before any reset): what an assembly after this round would receive
             (rd / "pool.json").write_text(
@@ -525,10 +548,7 @@ class Workflow:
             assembly: Assembly | None = None
             selection = Selection(rd / "selected.fasta", None, None, 0)
             rt = None
-            if assemble and pool:
-                write_records([reads.r1[i] for i in sorted(pool_pairs)], rd / "pool_1.fq")
-                write_records([reads.r2[i] for i in sorted(pool_pairs)], rd / "pool_2.fq")
-                write_records([reads.singletons[i] for i in sorted(pool_singles)], rd / "pool_s.fq")
+            if assemble and pool:  # pool FASTQs already written above
                 assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades")
                 selection = extractor.extract(assembly, rd)
             else:
@@ -633,15 +653,27 @@ class Workflow:
 
     @staticmethod
     def write_templates(
-        cycle_targets: Path, reads: ReadSet, pool_pairs: set[int], pool_singles: set[int], out: Path
+        cycle_targets: Path, reads: ReadStore, pool_pairs: set[int], pool_singles: set[int], out: Path
     ) -> None:
         """The round's KMA templates: cycle-start targets, then every pool read (both mates; D29)."""
         with out.open("w") as handle:
             handle.write(cycle_targets.read_text())
-            for i in sorted(pool_pairs):
-                handle.write(f">{internal_id(i, '1')}\n{reads.r1[i].seq}\n>{internal_id(i, '2')}\n{reads.r2[i].seq}\n")
-            for i in sorted(pool_singles):
-                handle.write(f">{internal_id(i, 's')}\n{reads.singletons[i].seq}\n")
+            reads.write_templates(pool_pairs, pool_singles, handle)
+
+    def unknown_names(self, keys: set[tuple[int, str]]) -> set[tuple[int, str]]:
+        """Records whose original name is not yet in the history."""
+        return {k for k in keys if k not in self.history}
+
+    def read_names(
+        self, keys: set[tuple[int, str]], found: dict[tuple[int, str], str], reads: ReadStore
+    ) -> dict[tuple[int, str], str]:
+        """Original names of records: from the history, from a pool pass, or (rest) from the store."""
+        name = {k: self.history[k].read for k in keys if k in self.history}
+        name.update(found)
+        missing = keys - name.keys()
+        if missing:
+            name.update(reads.names(missing))
+        return name
 
     # --- outputs ----------------------------------------------------------------------
 

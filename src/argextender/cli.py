@@ -189,6 +189,13 @@ def make_config(**kw: Any) -> RunConfig:
 )
 @click.option("--assemble-every", type=int, default=None, help="Schedule B: assemble after every N-th round.")
 @click.option(
+    "--read-store",
+    type=click.Choice(["memory", "stream"]),
+    default="memory",
+    show_default=True,
+    help="Input reads held in memory, or streamed from the files when needed (low memory).",
+)
+@click.option(
     "--stop-rule",
     type=click.Choice(["legacy-corrected", "fixed-rounds"]),
     default="legacy-corrected",
@@ -223,6 +230,7 @@ def run(
     graph_min_length: int,
     schedule: str,
     assemble_every: int | None,
+    read_store: str,
     stop_rule: str,
     max_rounds: int,
     total_rounds: int | None,
@@ -244,6 +252,7 @@ def run(
         graph_min_length=graph_min_length,
         schedule=schedule,
         assemble_every=assemble_every,
+        read_store=read_store,
         out_prefix=out_prefix,
         tool_prefix=tool_prefix,
         expected_versions={"kma": expect_kma, "spades.py": expect_spades},
@@ -286,17 +295,17 @@ def validate_inputs(
     """Check reads (pairing, format), seeds and tools without running anything; print a JSON summary."""
     import json
 
-    from argextender.fastq import load_reads
     from argextender.orchestrator import Workflow, resolve_tools
+    from argextender.readstore import StreamStore
 
     config = make_config(**inputs, out_prefix=Path("validate"), tool_prefix=tool_prefix)
-    reads = load_reads(config.reads_1, config.reads_2, config.singletons)
+    reads, _ = StreamStore.prepare(config.reads_1, config.reads_2, config.singletons, None)  # streaming check
     seeds = Workflow(config).resolve_seeds()
     summary: dict[str, Any] = {
-        "pairs": len(reads.r1),
-        "singletons": len(reads.singletons),
+        "pairs": reads.pairs,
+        "singletons": reads.singletons,
         "seeds": [h.split()[0] for h, _ in seeds],
-        "mate_naming": "slash" if reads.r1 and reads.r1[0].name.endswith("/1") else "shared first token",
+        "mate_naming": "slash" if reads.first_name().endswith("/1") else "shared first token",
     }
     if check_tools:
         tools = resolve_tools(tool_prefix, {"kma": expect_kma, "spades.py": expect_spades})
