@@ -185,3 +185,7 @@ def test_stream_compare_script(env: dict[str, Any], tmp_path: Path) -> None:  # 
     pool.write_text(pool.read_text() + "@extra\nA\n+\nI\n")
     bad = subprocess.run(args, capture_output=True, text=True)
     assert bad.returncode == 1 and " 1 differ" in bad.stdout
+
+
+def test_streaming_is_the_default(env: dict[str, Any]) -> None:  # noqa: F811
+    assert cfg(env).read_store == "stream"

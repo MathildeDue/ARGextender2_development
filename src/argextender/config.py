@@ -66,9 +66,10 @@ class RunConfig(BaseModel):
     )
     assemble_every: int | None = Field(None, description="schedule B: assemble after every N-th recruitment round")
     read_store: str = Field(
-        "memory",
-        description="input reads: 'memory' (all records held, the M3 implementation) or 'stream' (only paths and "
-        "counts held; records read from the files when needed, as targetAsm.pl does)",
+        "stream",
+        description="input reads: 'stream' (default; only paths and counts held, records read from the files when "
+        "needed, as targetAsm.pl does; validated on CAMI sample_4, jobs 182096/182097) or 'memory' (all records "
+        "held, the M3 implementation, kept for comparison)",
     )
 
     @field_validator("profile")

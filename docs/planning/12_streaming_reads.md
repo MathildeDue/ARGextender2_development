@@ -212,3 +212,28 @@ for n in 0 2 3 4 6; do
   sbatch --dependency=$dep --mem=32G --time=04:00:00 slurm/cami_evaluate.sbatch bench_$j $n A-scaffold,A-graph,B3-graph own
 done
 ```
+
+## Validation result (jobs 182096, 182097, comparison 182117; 2026-10-28) and decision D53
+
+A-scaffold on sample_4 with the 519 unfiltered-`mapstat` seeds, in memory and streaming, otherwise identical:
+
+| | memory | stream |
+|---|---|---|
+| peak memory (job) | 18.1 GB | **0.52 GB** (Perl 182056: 0.46 GB) |
+| runtime | 33.8 min | 37.8 min (+12%; 90 → 111 s per round) |
+| disk | 11.3 GB | 11.3 GB |
+
+**Byte-identical in all 15 rounds:**
+- internal read copies;
+- recruited read names;
+- pool FASTQs (the SPAdes inputs);
+- SPAdes scaffolds;
+- read history;
+- final graph and targets table.
+
+48 files differ **only in record order**: each round's selected scaffolds and the next targets, the final contigs, and `.frag`/`.frag_raw`. All 48 are identical as sets. The order comes from the multi-threaded KMA scaffold selection (`-t 8`; `matchAsm` keeps KMA's output order), as in the Perl script. It is unrelated to the read store, and it did not change recruitment: the recruited reads are identical in every round.
+
+**Decision D53 (user, 2026-10-28):**
+- streaming is the default read store (`memory` kept for comparison);
+- KMA stays multi-threaded as in targetAsm.pl;
+- order-only differences in outputs are accepted, and outputs are compared as sets where order is not meaningful.

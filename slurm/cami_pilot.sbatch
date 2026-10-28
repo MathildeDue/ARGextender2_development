@@ -6,7 +6,7 @@
 #   task 0  A-graph     task 1  A-scaffold     task 2  B3-graph     task 3  C
 #   comparison arms (anchors by the D49 >= 0.97 rule; not in the default array):
 #   task 4  A-graph-d49    task 5  B3-graph-d49
-# Arguments: [TOTAL_ROUNDS (default 15)] [SAMPLE (default sample_4)] [READ_STORE memory|stream (default memory)]
+# Arguments: [TOTAL_ROUNDS (default 15)] [SAMPLE (default sample_4)] [READ_STORE stream|memory (default stream)]
 #   resource probe:  sbatch --array=1 --time=06:00:00 slurm/cami_pilot.sbatch 2
 #   pilot:           sbatch --array=0-3 slurm/cami_pilot.sbatch 15
 # Outputs: runs/cami/<job>/<arm>/<sample>/ (git-ignored). Upstream results are never written.
@@ -26,7 +26,7 @@ cd "$REPO"
 
 TOTAL_ROUNDS=${1:-15}
 SAMPLE=${2:-sample_4}
-READ_STORE=${3:-memory}
+READ_STORE=${3:-stream}
 UPSTREAM=/hpc/projects/2026/unseenbio/ARGprofiler_human_microbiome
 READS=$UPSTREAM/results/trimmed_dedup/paired_end/$SAMPLE
 MAPSTAT=$UPSTREAM/results/kma_panres/paired_end/$SAMPLE/$SAMPLE.mapstat   # unfiltered (D52)

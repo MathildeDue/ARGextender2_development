@@ -81,6 +81,8 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - Seeds are every gene of ARGprofiler's unfiltered `mapstat` (519 on sample_4), with no thresholds; upstream statistics are recorded per seed; final annotation against the complete PanRes.
   - `mapstat.filtered` is refused; earlier filtered-seed results stay as historical benchmarks.
   - The 519-seed CAMI experiment (A-graph, A-scaffold, B(3)) is prepared, awaiting approval.
+- **Streaming read handling (D53):** default since 2026-10-28. Validated on sample_4: identical recruited reads, SPAdes inputs and contigs (order-only differences from multi-threaded KMA); peak memory 18.1 → 0.52 GB.
+- **Five-sample CAMI benchmark** submitted 2026-10-28: A-scaffold, A-graph, B(3) × samples 0/2/3/4/6; unfiltered-mapstat seeds, streaming, 15 rounds, legacy-match.
 
 ## Next three actions
 

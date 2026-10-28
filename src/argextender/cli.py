@@ -190,10 +190,10 @@ def make_config(**kw: Any) -> RunConfig:
 @click.option("--assemble-every", type=int, default=None, help="Schedule B: assemble after every N-th round.")
 @click.option(
     "--read-store",
-    type=click.Choice(["memory", "stream"]),
-    default="memory",
+    type=click.Choice(["stream", "memory"]),
+    default="stream",
     show_default=True,
-    help="Input reads held in memory, or streamed from the files when needed (low memory).",
+    help="Input reads streamed from the files when needed (default, low memory), or held in memory.",
 )
 @click.option(
     "--stop-rule",
