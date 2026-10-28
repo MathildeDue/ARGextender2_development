@@ -170,6 +170,13 @@ def make_config(**kw: Any) -> RunConfig:
     show_default=True,
     help="msg: whole ARG-connected components (default) or ARG segments + neighbours within --graph-depth links.",
 )
+@click.option(
+    "--graph-anchor-rule",
+    type=click.Choice(["seed-consistent", "legacy-match"]),
+    default="seed-consistent",
+    show_default=True,
+    help="msg: graph anchors by substitution identity >= 0.97 (D49) or by targetAsm.pl's matchAsm selection.",
+)
 @click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (one-link).")
 @click.option("--graph-min-length", type=int, default=0, show_default=True, help="Minimum neighbour length (msg).")
 @click.option(
@@ -210,6 +217,7 @@ def run(
     profile: str,
     target_source: str,
     graph_policy: str,
+    graph_anchor_rule: str,
     graph_depth: int,
     graph_min_length: int,
     schedule: str,
@@ -230,6 +238,7 @@ def run(
         profile=profile,
         target_source=target_source,
         graph_policy=graph_policy,
+        graph_anchor_rule=graph_anchor_rule,
         graph_depth=graph_depth,
         graph_min_length=graph_min_length,
         schedule=schedule,

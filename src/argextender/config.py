@@ -56,6 +56,11 @@ class RunConfig(BaseModel):
     )
     graph_depth: int = 1  # links from ARG segments (msg, one-link policy only)
     graph_min_length: int = 0  # minimum neighbour length (msg, one-link policy only)
+    graph_anchor_rule: str = Field(
+        "seed-consistent",
+        description="msg: graph anchors by 'seed-consistent' (D49, >= 0.97 substitution identity) or "
+        "'legacy-match' (targetAsm.pl's matchAsm selection on the segments, no further threshold)",
+    )
     assemble_every: int | None = Field(None, description="schedule B: assemble after every N-th recruitment round")
 
     @field_validator("profile")
@@ -96,6 +101,8 @@ class RunConfig(BaseModel):
             raise ValueError("profile msg needs --target-source strain-graph or final-graph")
         if self.schedule == "C" and self.target_source != "scaffolds":
             raise ValueError("schedule C builds no intermediate targets; leave --target-source at scaffolds")
+        if self.graph_anchor_rule not in ("seed-consistent", "legacy-match"):
+            raise ValueError("graph_anchor_rule must be seed-consistent or legacy-match")
         if self.graph_policy not in ("component", "one-link"):
             raise ValueError("graph_policy must be component or one-link")
         if self.graph_depth < 1 or self.graph_min_length < 0:

@@ -303,6 +303,7 @@ class Workflow:
             cfg.graph_depth,
             cfg.graph_min_length,
             cfg.graph_policy,
+            anchor_rule=cfg.graph_anchor_rule,
         )
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         rnd = start_round
@@ -471,6 +472,7 @@ class Workflow:
             cfg.graph_depth,
             cfg.graph_min_length,
             cfg.graph_policy,
+            anchor_rule=cfg.graph_anchor_rule,
         )
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         cycle_targets, cycle, pool_pairs, pool_singles = self.periodic_state(start_round)

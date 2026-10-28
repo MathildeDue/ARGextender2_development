@@ -193,3 +193,42 @@ KMA recruitment of reads is not affected by any of these.
 - The final outputs always come from the legacy selection.
 
 The loss is graph extension around such a variant when another anchor exists elsewhere in the graph. One possible remedy, not implemented and to be decided before real data: promote the best candidate of a seed to an anchor when that seed has no anchor in the graph. That would separate "the sample's only copy is divergent" from "a homolog beside the true ARG" (F6).
+
+## 12. Original-compatible graph anchors (`--graph-anchor-rule legacy-match`, 2026-10-28)
+
+**Rule.** It is exactly targetAsm.pl's scaffold selection, applied to the strain-graph segments:
+- `kma -i SEGMENTS -o OUT -tmp -t_db SELECTION_DB -ID 50 -na -nc -a -proxi -0.7`, where `SELECTION_DB` is the run's initial targets indexed once with `-m 14`, as in the Perl script;
+- then `matchAsm`: every segment named in `.frag.gz` is an anchor (first `.frag` line per segment, in file order).
+
+No identity or length threshold is added. Any filtering is KMA's own: significance, proximity scoring, and no hit for a gene cut off at a sequence end, since `-mrs 0` is not set. Traversal is unchanged: whole ARG-connected components, each segment a separate target.
+
+The D49 rule (`seed-consistent`, ≥ 0.97) is kept unchanged as the alternative and remains the default until decided otherwise. The provenance records `anchor_rule` and, for legacy-match, the `.frag` template, score and coordinates of every anchor.
+
+**`matchAsm` reproduced.** Perl `matchAsm` reads `gunzip -c FRAG | cut -f 1,7 | uniq` and keeps the first record per query name. The test (`tests/test_legacy_match_anchors.py`) extracts the sub read-only from both vendored scripts (original and human_microbiome) and runs it with perl on crafted `.frag.gz` files. The Python selection is identical on every case: several templates per query (`-a`), non-adjacent repeats, the same name with a different sequence column, many records, and an empty file. A workflow test checks that the exact Perl flags are used (no `-sam`, no `-mrs`).
+
+**Comparison with real KMA 1.6.18** (`slurm/msg_anchor_legacy.py`; small KMA runs in the interactive allocation; `runs/msg/anchor_legacy/`).
+
+| Fixture graph | legacy-match anchors | D49 anchors |
+|---|---|---|
+| F2 round 3 | ARG segment (IS segment rejected) | same |
+| F3 round 0 | ARG segment **and the 4 flank segments** (they share only the 84–87 bp overlap with the gene end) | ARG segment |
+| F4 round 0 | 4 ARG segments incl. both 175 bp allele branches **and the 4 flank segments** (87 bp overlap) | the 4 ARG segments |
+| F6 round 25 | ARG segment; **90% homolog rejected**; paralog rejected | same |
+
+**Every round of the existing runs** (anchors recomputed on each round's strain graph with that run's selection database; historical runs only read):
+- **F2 and F6:** legacy-match anchors equal the D49 run's (181041) in all rounds of both arms. F6 differs from the local-90% run (181007), whose round-0 anchors included the homolog.
+- **F3 and F4:** the anchor sets differ in every round, because of the overlap-only flanks. But the **target segments are identical** in all rounds, for both the component and one-link policies; the flanks are in the ARG component anyway. Rerunning the recruitment pass with the legacy-match targets on the fixture reads gave **identical recruited reads in all 100 checked rounds** (F3 and F4 × 2 policies × 25).
+- **Off-target recruitment.** On F2, F3, F4 and F6 a legacy-match run therefore reproduces job 181041 exactly. That includes the removal of the F6 homolog recruitment (chromosome reads 2,716 → 185, `reports/Msg_experiment_report.md`).
+
+**Where the rules differ** (the 50 labelled cases of §11, same KMA, same seeds):
+
+| | legacy-match | D49 (≥ 0.97) |
+|---|---|---|
+| genuine anchors kept | 24/27: **misses partial-at-end segments** (400 bp 5′, 300 bp 3′, 300 bp 3′ reverse) | 27/27 |
+| non-targets rejected | 9/21: **selects homologs at 92–95%**, 5% and 8% divergent variants, segments with only the 87 bp overlap, a 95 bp segment | 21/21 |
+| homolog panel | selected from 92%; 88% and 90% rejected | selected from 97% |
+
+**Interpretation.**
+- The F6 fixture homolog (90%) lies just below KMA's own selection boundary, which is why both rules agree on F6. A 92–95% non-target homolog (or a paralogous gene) would be selected by legacy-match, and its context extended, as happened in 181007.
+- Overlap-only and short segments are harmless under the component policy (they belong to the ARG component).
+- Missed partial-at-end segments matter only when such a segment is the only ARG-bearing segment of a component, e.g. a second context branching inside the gene. That component is then not targeted, or the round falls back to scaffolds. The original scaffold selection has the same limitation.

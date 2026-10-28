@@ -7,11 +7,18 @@ control, `assembly_graph_with_scaffolds.gfa`): by default every segment of
 every ARG-connected component (policy `component`, plan D48), or, as a
 control, the ARG segments and their one-link neighbours (policy `one-link`);
 each segment is written unchanged as its own sequence (never joined, so
-contexts meeting at a branch are not combined). ARG segments are found with
-the pinned KMA (`argextender.graph.kma_segments`); only **recruitment anchors**
-(seed-consistent segments, `anchor_call`) drive the targets. Segments that are
-only *candidate* ARG hits (a >= 90% local window, e.g. a divergent homolog) are
-recorded in the provenance but recruit nothing.
+contexts meeting at a branch are not combined).
+
+The segments that start the traversal (**anchors**) are chosen by one of two rules:
+
+- `legacy-match` (original-compatible): exactly targetAsm.pl's scaffold
+  selection applied to the segments: `kma -i SEGMENTS -t_db SELECTION_DB -ID 50
+  -na -nc -a -proxi -0.7` against the run's selection database, then matchAsm
+  (every segment named in `.frag.gz`). No further threshold.
+- `seed-consistent` (D49): KMA `-sam` alignments (`argextender.graph.kma_segments`),
+  substitution identity >= 0.97 over the related part; segments that are only
+  *candidate* ARG hits (a >= 90% local window, e.g. a divergent homolog) are
+  recorded in the provenance but recruit nothing.
 
 If the graph is missing (e.g. SPAdes ran in `--sc` mode, or no assembly),
 unusable (malformed), or holds no recruitment anchor, the round falls back to the
@@ -23,6 +30,7 @@ the KMA alignments with strands, and the branch/bubble/repeat flags).
 
 from __future__ import annotations
 
+import gzip
 import json
 import shutil
 from dataclasses import asdict, dataclass
@@ -30,14 +38,16 @@ from pathlib import Path
 from typing import Any
 
 from argextender.assemble.spades import Assembly
+from argextender.eval.align import revcomp
 from argextender.extract.scaffolds import Selection
 from argextender.graph.gfa import GraphError, parse_gfa
 from argextender.graph.kma_segments import ANCHOR_IDENTITY, DETECTION_FLAGS, anchor_call, parse_sam
 from argextender.graph.neighbourhood import ArgSegment, neighbourhood, write_targets
-from argextender.recruit.kma import Kma
+from argextender.recruit.kma import Kma, match_asm
 from argextender.tools import sha256_file
 
 TARGET_SOURCES = ("scaffolds", "strain-graph", "final-graph")
+ANCHOR_RULES = ("seed-consistent", "legacy-match")
 GRAPH_FILES = {"strain-graph": "strain_graph.gfa", "final-graph": "assembly_graph_with_scaffolds.gfa"}
 
 
@@ -85,10 +95,13 @@ class GraphTargets:
     min_length: int = 0
     policy: str = "component"
     anchor_identity: float = ANCHOR_IDENTITY
+    anchor_rule: str = "seed-consistent"
 
     def __post_init__(self) -> None:
         if self.source not in TARGET_SOURCES:
             raise ValueError(f"unknown target source {self.source!r}; choose one of {TARGET_SOURCES}")
+        if self.anchor_rule not in ANCHOR_RULES:
+            raise ValueError(f"unknown anchor rule {self.anchor_rule!r}; choose one of {ANCHOR_RULES}")
 
     def build(self, rd: Path, assembly: Assembly | None, selection: Selection) -> RoundTargets:
         out = rd / "next_targets.fasta"
@@ -115,30 +128,11 @@ class GraphTargets:
         )
         segments_fasta = rd / "graph_segments.fasta"
         segments_fasta.write_text("".join(f">{n}\n{s.sequence}\n" for n, s in graph.segments.items()))
-        sam = self.kma.align_sam(segments_fasta, self.seeds_db, rd / "graph_vs_seeds", DETECTION_FLAGS)
-        # raw alignments: anchor_call does its own windowing (relatedness, then substitution identity)
-        calls = [(a, anchor_call(a, graph.max_overlap, self.anchor_identity)) for a in parse_sam(sam, local=False)]
-        anchor_segments = {a.query for a, c in calls if c.anchor}
-        candidates = [
-            {"segment": a.query, "seed": a.template, "strand": a.strand(graph.segments[a.query].sequence), **asdict(c)}
-            for a, c in calls
-            if c.candidate and a.query not in anchor_segments
-        ]
-        provenance.update({"anchor_identity": self.anchor_identity, "candidate_only": candidates})
-        args = [
-            ArgSegment(
-                a.query,
-                a.template,
-                c.substitution_identity,
-                c.related_bp,
-                c.related_start,
-                c.related_end,
-                self.seed_lengths.get(a.template, c.related_end),
-                a.strand(graph.segments[a.query].sequence),
-            )
-            for a, c in calls
-            if c.anchor
-        ]
+        provenance["anchor_rule"] = self.anchor_rule
+        if self.anchor_rule == "legacy-match":
+            args, candidates = self._legacy_anchors(graph, segments_fasta, rd, provenance)
+        else:
+            args, candidates = self._seed_consistent_anchors(graph, segments_fasta, rd, provenance)
         if not args:
             reason = "no recruitment anchor in the graph"
             if candidates:
@@ -207,6 +201,65 @@ class GraphTargets:
             len(hood.repeat_suspects),
             len({c["segment"] for c in candidates}),
         )
+
+    def _legacy_anchors(
+        self, graph: Any, segments_fasta: Path, rd: Path, provenance: dict[str, Any]
+    ) -> tuple[list[ArgSegment], list[dict[str, Any]]]:
+        """targetAsm.pl's selection on the segments: KMA with the selection flags, then matchAsm."""
+        out = rd / "graph_select"
+        self.kma.select(segments_fasta, self.seeds_db, out)
+        frag = Path(f"{out}.frag.gz")
+        selected = [name for name, _ in match_asm(frag)] if frag.is_file() else []
+        first: dict[str, list[str]] = {}  # matchAsm keeps the first .frag line of each query
+        if frag.is_file():
+            with gzip.open(frag, "rt") as handle:
+                for line in handle:
+                    f = line.rstrip("\n").split("\t")
+                    if len(f) >= 7:
+                        first.setdefault(f[6], f)
+        args = []
+        for name in selected:
+            f = first[name]
+            seq = graph.segments[name].sequence
+            strand = "+" if f[0] == seq else "-" if f[0] == revcomp(seq) else "?"
+            start, end = int(f[3]), int(f[4])
+            # .frag holds no identity; template coordinates as KMA reports them
+            args.append(ArgSegment(name, f[5], 0.0, end - start, start, end, self.seed_lengths.get(f[5], end), strand))
+        provenance["legacy_match"] = [
+            {"segment": n, "template": first[n][5], "score": first[n][2], "start": first[n][3], "end": first[n][4]}
+            for n in selected
+        ]
+        return args, []
+
+    def _seed_consistent_anchors(
+        self, graph: Any, segments_fasta: Path, rd: Path, provenance: dict[str, Any]
+    ) -> tuple[list[ArgSegment], list[dict[str, Any]]]:
+        """D49: substitution identity >= anchor_identity over the related part of the KMA alignment."""
+        sam = self.kma.align_sam(segments_fasta, self.seeds_db, rd / "graph_vs_seeds", DETECTION_FLAGS)
+        # raw alignments: anchor_call does its own windowing (relatedness, then substitution identity)
+        calls = [(a, anchor_call(a, graph.max_overlap, self.anchor_identity)) for a in parse_sam(sam, local=False)]
+        anchor_segments = {a.query for a, c in calls if c.anchor}
+        candidates = [
+            {"segment": a.query, "seed": a.template, "strand": a.strand(graph.segments[a.query].sequence), **asdict(c)}
+            for a, c in calls
+            if c.candidate and a.query not in anchor_segments
+        ]
+        provenance.update({"anchor_identity": self.anchor_identity, "candidate_only": candidates})
+        args = [
+            ArgSegment(
+                a.query,
+                a.template,
+                c.substitution_identity,
+                c.related_bp,
+                c.related_start,
+                c.related_end,
+                self.seed_lengths.get(a.template, c.related_end),
+                a.strand(graph.segments[a.query].sequence),
+            )
+            for a, c in calls
+            if c.anchor
+        ]
+        return args, candidates
 
     def _scaffolds(
         self, out: Path, selection: Selection, reason: str | None, provenance: dict[str, Any], rd: Path
