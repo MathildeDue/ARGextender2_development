@@ -40,11 +40,16 @@ D = rand(4000) + GENE + rand(1500) + GENE + rand(4000)  # tandem copies at 4001-
 TAIL = rand(400)
 E = rand(2000) + GENE + C[3900:4200] + TAIL  # like seqC's copy, but its sequence continues where seqC ends
 FOREIGN = mutate(TAIL[:200], list(range(200)))  # differs from seqE's continuation at every base
+U, X = rand(1000), rand(2000)
+F = U + GENE + X[:300]  # a copy whose draft sequence ends 300 bp after the gene
+G = U + GENE + X + rand(500)  # the same context, continuing
 LOCI = [
     Locus("LA", "seqA", 8001, 8900, "+", "cl1", "assigned", True, True, 8000, 11100, 5000, 5000, 1.0),
     Locus("LB", "seqB", 5001, 5900, "+", "cl1", "assigned", True, True, 5000, 14100, 0, 0, 0.95),
     Locus("LC", "seqC", 3001, 3900, "+", "cl1", "assigned", True, False, 3000, 300, 5000, 5000, 1.0),
     Locus("LE", "seqE", 2001, 2900, "+", "cl1", "assigned", True, False, 2000, 700, 0, 0, 1.0),
+    Locus("LF", "seqF", 1001, 1900, "+", "cl1", "assigned", True, False, 1000, 300, 0, 0, 1.0),
+    Locus("LG", "seqG", 1001, 1900, "+", "cl1", "assigned", True, False, 1000, 2500, 0, 0, 1.0),
     Locus("LD1", "seqD", 4001, 4900, "+", "cl1", "assigned", True, False, 4000, 5500, 0, 0, 1.0),
     Locus("LD2", "seqD", 6401, 7300, "+", "cl1", "assigned", True, False, 6400, 4000, 0, 0, 1.0),
 ]
@@ -67,6 +72,9 @@ def contigs() -> dict[str, str]:
         "indel2": GENE + dn[:700] + dn[703:740] + dn[742:],  # two deletions in one window: breakpoint
         "no_arg": rand(3000),
         "tandem": D[3000:8300],  # 1,000 bp + gene + 1,500 bp + gene + 1,000 bp
+        # seqG's context with two substitutions in one window at 120 and 150: the same correct flank on seqF
+        # and seqG, but only seqG holds the rest of the contig
+        "subs_copy": U[500:] + GENE + mutate(X[:2000], [120, 150]),
         "end_tie": C[2500:3000]
         + GENE
         + C[3900:4200]
@@ -77,7 +85,9 @@ def contigs() -> dict[str, str]:
 @pytest.fixture(scope="module")
 def scored(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, object], dict[str, str], list[str]]:
     d = tmp_path_factory.mktemp("refscore")
-    (d / "genomes.fa").write_text(f">seqA\n{A}\n>seqB\n{B}\n>seqC\n{C}\n>seqD\n{D}\n>seqE\n{E}\n")
+    (d / "genomes.fa").write_text(
+        f">seqA\n{A}\n>seqB\n{B}\n>seqC\n{C}\n>seqD\n{D}\n>seqE\n{E}\n>seqF\n{F}\n>seqG\n{G}\n"
+    )
     cs = contigs()
     (d / "contigs.fa").write_text("".join(f">{k}\n{v}\n" for k, v in cs.items()))
     out = subprocess.run(
@@ -171,3 +181,10 @@ def test_tie_prefers_the_placement_without_a_join(scored: tuple) -> None:
     # placement with fewer incorrect bases is credited.
     x = scored[0]["end_tie"]
     assert x.locus.id == "LC" and sides(x)[1] == (300, 0, 200)
+
+
+def test_tie_prefers_the_placement_covering_more_of_the_contig(scored: tuple) -> None:
+    # equal correct flank (500 + 120) on seqF and seqG; seqG aligns the whole contig, so it is credited and
+    # the bases after the breakpoint are incorrect there (not unscored past seqF's end)
+    x = scored[0]["subs_copy"]
+    assert x.locus.id == "LG" and sides(x) == ((500, 0, 0), (120, 1880, 0))

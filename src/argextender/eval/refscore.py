@@ -13,9 +13,10 @@ scorer - and scored with the same windows (spec §3.3: 100 bp windows, <= 1 diff
   CAMI genomes are drafts whose sequence ends are not biological ends.
 
 Assignment (spec §3.2): per contig and gene family (PanRes cluster), and per contig region holding a
-gene of that family, the occurrence with the largest correct flank is credited; ties are broken by fewer
-incorrect bases (a flank running past a draft sequence end is unscored there, not a join), then alignment
-identity, then locus order, and exact ties are recorded as ambiguous assignments. Alternative placements
+gene of that family, the occurrence with the largest correct flank is credited; ties are broken by the longer
+alignment on the contig (evidence of origin), then fewer incorrect bases (a flank running past a draft
+sequence end is unscored there, not a join), then alignment identity, then locus order, and exact ties
+are recorded as ambiguous assignments. Alternative placements
 of one region (identical copies) compete; two genes of one family at different contig positions (tandem
 copies) are both assessed (a change from the fixture scorer, which credits one per contig and family).
 Each locus is credited with its best contig (no double counting). Loci with identical copies or shared
@@ -261,9 +262,10 @@ def assess(alns: list[Aln], contigs: Mapping[str, str], loci: list[Locus]) -> tu
     chosen = []
     for group in candidates.values():
         for region in gene_regions(group):  # each gene position on the contig separately
-            # equal correct flank: the placement with fewer incorrect bases (a flank running past a draft
-            # sequence end is unscored there, not a join), then alignment identity, then locus order
-            region.sort(key=lambda x: (-x.correct, x.incorrect, -x.aln.identity, x.locus.id))
+            # equal correct flank: the placement whose alignment covers more of the contig (the better
+            # evidence of origin), then fewer incorrect bases (a flank running past a draft sequence end is
+            # unscored there, not a join), then alignment identity, then locus order
+            region.sort(key=lambda x: (-x.correct, -(x.aln.q1 - x.aln.q0), x.incorrect, -x.aln.identity, x.locus.id))
             best = region[0]
             best.tied = [
                 x.locus.id
