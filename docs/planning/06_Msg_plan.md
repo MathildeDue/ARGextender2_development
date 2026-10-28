@@ -232,3 +232,35 @@ The D49 rule (`seed-consistent`, ≥ 0.97) is kept unchanged as the alternative 
 - The F6 fixture homolog (90%) lies just below KMA's own selection boundary, which is why both rules agree on F6. A 92–95% non-target homolog (or a paralogous gene) would be selected by legacy-match, and its context extended, as happened in 181007.
 - Overlap-only and short segments are harmless under the component policy (they belong to the ARG component).
 - Missed partial-at-end segments matter only when such a segment is the only ARG-bearing segment of a component, e.g. a second context branching inside the gene. That component is then not targeted, or the round falls back to scaffolds. The original scaffold selection has the same limitation.
+
+## 13. `-mrs 0` with the original selection: comparison (2026-10-28; no default changed)
+
+**Why `-mrs 0` was introduced.** KMA's `-mrs` (minimum relative alignment score) defaults to 0.5. KMA does not clip inside the reference, so a segment holding *part of a gene followed by unrelated flank* is aligned through to the reference end. The flank enters as mismatches and gaps, the relative score drops below 0.5, and KMA reports nothing for that segment.
+
+`-mrs 0` was added (M-sg §8, `DETECTION_FLAGS`) only so that such partial-at-end segments are reported in the SAM. The D49 rule then trims the alignment to its related part and applies the identity criterion. **On its own, `-mrs 0` removes KMA's only alignment-quality filter.**
+
+**Comparison** (`slurm/msg_anchor_mrs.py`, KMA 1.6.18, same seeds; `runs/msg/anchor_mrs/`): `legacy` = original flags + matchAsm; `legacy-mrs0` = the same + `-mrs 0`; `d49` = ≥ 0.97 rule.
+
+| | legacy | legacy + `-mrs 0` | D49 |
+|---|---|---|---|
+| 50 labelled cases: anchors kept | 24/27 (misses the 3 partial-at-end cases) | **27/27** | 27/27 |
+| … non-targets rejected | 9/21 (homologs ≥ 92%, 5–8% variants, overlap-only, 95 bp) | **5/21**: also accepts homologs at **85, 88, 90%** and the **F6 homolog segment** | 21/21 |
+| F3, F4 fixture graphs | ARG segments + overlap-only flanks | identical to legacy | ARG segments |
+| F3, F4 (and F1, F2, F5): target segments, every round of 181007/181041, component and one-link | = D49 | = legacy = D49 | — |
+| F6: target segments, every round | = D49 | **= run 181007 in 26/26 rounds** (homolog component added); recruitment reproduced read for read in 50/50 rounds checked → **42% of the final pool from the homolog's chromosome** (`reports/Msg_experiment_report.md`) | — |
+
+**Partial ARG segments in F3/F4.** None is missed by the original settings. The F4 partial segments (499, 376 and 2 × 175 bp branches) are pure gene pieces, which KMA reports with default `-mrs`. The partial-at-end case (gene piece plus unrelated flank) does not occur in the fixtures' strain graphs, so `-mrs 0` gains nothing on F1–F6.
+
+**CAMI sample_4 truth** (`runs/cami/truth/sample_4/annotation`; whole-gene identity of each locus to its closest detected seed):
+
+| | < 0.85 | 0.85–0.92 | 0.92–0.97 | ≥ 0.97 |
+|---|---|---|---|---|
+| target loci (seed clusters) | – | 2 | **33** | 380 |
+| non-target loci | – | 2 | **0** | 65 |
+
+- D49 would not anchor the 33 genuine targets at 92–97% (6 of them in ≥ 5× genomes).
+- The original settings would anchor them, and no non-target locus lies in that band in this sample.
+- `-mrs 0` would add 2 targets and 2 non-targets at 85–92%.
+- All three rules would anchor the 65 non-target loci at ≥ 97% (near-identical genes in a neighbouring PanRes cluster); this is a property of the seeds, not of the rule.
+
+These are gene-level identities; graph segments may hold partial genes.
