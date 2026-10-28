@@ -129,3 +129,13 @@ The scorer's definitions were not changed by (2).
 **Second run (job 182018).** Every GSA window (187/187) and every exact, substitution and N-gap case (180/180 each) matched, and 178/180 chimeras. In the 2 others an identical copy on another genome scored the same correct flank, but its sequence continues where the designated locus's draft sequence ends. The foreign tail was then a join on the copy instead of unscored, and the copy won on locus order. **Changed:** equal correct flank is now broken by fewer incorrect bases first, then identity, then locus order. This gives the benefit of the doubt where the truth is unknown; test `test_tie_prefers_the_placement_without_a_join`.
 
 **Third run (job 182022).** Chimeras 180/180, but 12 substitution cases were then credited to an identical copy whose draft sequence ends soon after the breakpoint. That copy left the post-breakpoint bases unscored instead of incorrect, so "fewer incorrect" rewarded shorter references. **Changed:** equal correct flank is broken by the **longer alignment on the contig** (evidence of origin) first, then fewer incorrect bases, identity and locus order. Both situations are covered by tests (`test_tie_prefers_the_placement_covering_more_of_the_contig`, `test_tie_prefers_the_placement_without_a_join`).
+
+## 6. Additions before the pilot (2026-10-28)
+
+`cami_evaluate.py` additionally reports, per strategy:
+- **status:** `INCOMPLETE: k of 15 rounds, stopped by …` when a run ends early. Such a run is also a problem, and the evaluation exits non-zero.
+- **resources:** wall time, peak memory (workflow and the whole job, from `/usr/bin/time`), KMA and SPAdes calls, and disk use (run directory and round files).
+- **read-pool growth:** the pool in round 1, its maximum and the last round (all rounds in `rounds.tsv`).
+- **the primary metric split by context:** `unique_context_*` and `shared_context_*`. Shared means the target has an identical gene copy elsewhere or a ≥ 200 bp segment within 5 kb that occurs elsewhere at ≥ 99% identity.
+
+Ambiguous reads (MAPQ 0) are a separate category in every round. Identical-copy credits are listed with their tied loci (`final_contigs.tsv`). Tests cover the incomplete flag, the resource columns and the context split.

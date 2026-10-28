@@ -45,7 +45,7 @@ F = U + GENE + X[:300]  # a copy whose draft sequence ends 300 bp after the gene
 G = U + GENE + X + rand(500)  # the same context, continuing
 LOCI = [
     Locus("LA", "seqA", 8001, 8900, "+", "cl1", "assigned", True, True, 8000, 11100, 5000, 5000, 1.0),
-    Locus("LB", "seqB", 5001, 5900, "+", "cl1", "assigned", True, True, 5000, 14100, 0, 0, 0.95),
+    Locus("LB", "seqB", 5001, 5900, "+", "cl1", "assigned", True, True, 5000, 14100, 0, 0, 0.95, True),
     Locus("LC", "seqC", 3001, 3900, "+", "cl1", "assigned", True, False, 3000, 300, 5000, 5000, 1.0),
     Locus("LE", "seqE", 2001, 2900, "+", "cl1", "assigned", True, False, 2000, 700, 0, 0, 1.0),
     Locus("LF", "seqF", 1001, 1900, "+", "cl1", "assigned", True, False, 1000, 300, 0, 0, 1.0),
@@ -164,6 +164,9 @@ def test_summary_counts_each_locus_once(scored: tuple) -> None:
     assert s["unique_correct_bp"] == 3500 + 0  # LB's flanks are shared (unique distance 0)
     assert s["variants_0.92-0.97_targets"] == 1 and s["variants_0.92-0.97_with_context"] == 1
     assert s["incorrect_joins"] >= 3 and s["contigs_without_target"] == 1
+    # identical copies / shared contexts reported apart from unique contexts
+    assert (s["unique_context_targets"], s["unique_context_primary_metric_bp"]) == (1, 3500)
+    assert (s["shared_context_targets"], s["shared_context_primary_metric_bp"]) == (1, 1200)
 
 
 def test_two_genes_of_one_family_on_a_contig_are_both_assessed(scored: tuple) -> None:

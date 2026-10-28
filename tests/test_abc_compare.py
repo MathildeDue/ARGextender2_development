@@ -228,8 +228,17 @@ def test_cami_evaluation_end_to_end(pilot: dict[str, Path], tmp_path: Path) -> N
         "--mapstat",
         str(tmp_path / "x.mapstat.filtered"),
     ]
-    args += ["--minimap2", str(MINIMAP2), "--threads", "2", "--out", str(out)]
-    res = subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True)
+    args += ["--minimap2", str(MINIMAP2), "--threads", "2"]
+    # a run with fewer rounds than required is flagged with its stop reason and fails the evaluation
+    short = subprocess.run(
+        [sys.executable, str(script), *args, "--rounds", "5", "--out", str(tmp_path / "e5")],
+        capture_output=True,
+        text=True,
+    )
+    assert short.returncode == 1 and "INCOMPLETE: 4 of 5 rounds, stopped by max_rounds" in short.stdout
+    res = subprocess.run(
+        [sys.executable, str(script), *args, "--rounds", "4", "--out", str(out)], capture_output=True, text=True
+    )
     assert res.returncode == 0, res.stderr[-2000:]
     tab = {
         n: list(csv.DictReader((out / f"{n}.tsv").open(), delimiter="\t")) for n in ("summary", "rounds", "assemblies")
@@ -253,6 +262,12 @@ def test_cami_evaluation_end_to_end(pilot: dict[str, Path], tmp_path: Path) -> N
     final = {r["arm"]: r for r in tab["summary"]}
     assert all(int(final[a]["final_incorrect_joins"]) > 0 for a in ARM_SETTINGS)
     assert {final[a]["graph_anchor_rule"] for a in ("A-graph", "B3-graph")} == {"legacy-match"}
+    for a in ARM_SETTINGS:  # resources and pool growth recorded per strategy
+        r = final[a]
+        assert r["status"] == "completed (4 rounds)" and int(r["disk_bytes_run"]) > 0 and int(r["pool_reads_max"]) > 0
+        assert int(r["final_unique_context_targets"]) + int(r["final_shared_context_targets"]) == int(
+            r["final_recoverable_targets"]
+        )
 
 
 @pytest.mark.skipif(not MINIMAP2.is_file(), reason="pinned minimap2 (argextender-eval) not installed")

@@ -45,6 +45,8 @@ def load_truth(directory: Path, mapstat_filtered: Path | None = None) -> CamiTru
                 int(r["gsa_down_bp"]),
                 int(r["unique_up_bp"] or FLANK_CAP),
                 int(r["unique_down_bp"] or FLANK_CAP),
+                shared_context=int(r.get("identical_copies") or 0) > 0
+                or bool(r.get("shared_up") or r.get("shared_down")),
             )
         )
     if mapstat_filtered is not None:

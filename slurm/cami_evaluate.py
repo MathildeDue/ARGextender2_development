@@ -11,7 +11,11 @@ For each arm's run (runs/cami/<job>/<arm>/<sample>/<sample>):
                C: the last) and the final output, placed with minimap2 (`refscore.MINIMAP2_CONTIGS`) and
                scored (correct / incorrect flank, joins, credited loci, instance and context recovery,
                variant bands, contigs without a target).
-Writes OUT/{summary,rounds,assemblies,final_loci,final_contigs}.tsv. Exits 1 if an arm is missing.
+Per arm also: status (INCOMPLETE with the stop reason if fewer than --rounds rounds), wall time, peak
+memory (workflow and job), KMA / SPAdes calls, disk use, read-pool growth; the primary metric split
+into targets with a unique context and targets with identical copies or shared contexts.
+Writes OUT/{summary,rounds,assemblies,final_loci,final_contigs}.tsv. Exits 1 if an arm is missing or
+incomplete.
 
 Usage: python cami_evaluate.py --runs runs/cami/JOB --sample sample_4 --truth runs/cami/truth/sample_4
        --mapstat FILE --minimap2 PATH --threads N --out DIR [--arms A-graph,A-scaffold,B3-graph,C]
@@ -99,6 +103,7 @@ def main() -> None:
     p.add_argument("--minimap2", required=True)
     p.add_argument("--threads", type=int, default=1)
     p.add_argument("--arms", default=",".join(ARMS))
+    p.add_argument("--rounds", type=int, default=15, help="recruitment rounds every run must complete")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     out = a.out
@@ -164,10 +169,33 @@ def main() -> None:
         chosen, off, contigs = score_contigs(Path(f"{prefix}.fasta"), truth, a.minimap2, index, a.threads)
         final = summary(chosen, off, contigs, truth.loci)
         last = round_rows[-1] if round_rows and round_rows[-1]["arm"] == arm else {}
+        n_rounds = m.get("recruitment_rounds", len(rt))
+        status = (
+            f"completed ({a.rounds} rounds)"
+            if n_rounds == a.rounds
+            else (f"INCOMPLETE: {n_rounds} of {a.rounds} rounds, stopped by {m['stopped_by']}")
+        )
+        if n_rounds != a.rounds:
+            problems.append(f"{arm}: {status}")
+        pools = [int(x["pool_reads"]) for x in round_rows if x["arm"] == arm]
+        job_time = prefix.parent / "time.txt"
+        job_rss = (
+            next(
+                (
+                    int(line.split()[-1])
+                    for line in job_time.read_text().splitlines()
+                    if "Maximum resident set size" in line
+                ),
+                "",
+            )
+            if job_time.is_file()
+            else ""
+        )
         summary_rows.append(
             {
                 "arm": arm,
-                "recruitment_rounds": m.get("recruitment_rounds", len(rt)),
+                "status": status,
+                "recruitment_rounds": n_rounds,
                 "assembly_rounds": ",".join(map(str, m.get("assembly_rounds", []))),
                 "stopped_by": m["stopped_by"],
                 "graph_anchor_rule": m["config"].get("graph_anchor_rule", "")
@@ -179,6 +207,14 @@ def main() -> None:
                 "of on-target reads recruited by any arm)",
                 "wall_seconds": m["resources"]["wall_seconds"],
                 "peak_rss_kb_children": m["resources"].get("peak_rss_kb_children", ""),
+                "job_peak_rss_kb": job_rss,
+                "kma_calls": m.get("tool_calls", {}).get("kma", ""),
+                "spades_calls": m.get("tool_calls", {}).get("spades.py", ""),
+                "disk_bytes_run": sum(f.stat().st_size for f in prefix.parent.rglob("*") if f.is_file()),
+                "disk_bytes_rounds": sum(f.stat().st_size for f in work.glob("round_*/**/*") if f.is_file()),
+                "pool_reads_round1": pools[0] if pools else "",
+                "pool_reads_max": max(pools, default=""),
+                "pool_reads_last": pools[-1] if pools else "",
             }
         )
         credited = per_locus(chosen)

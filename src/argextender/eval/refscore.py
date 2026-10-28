@@ -81,6 +81,7 @@ class Locus:
     unique_up: int = FLANK_CAP
     unique_down: int = FLANK_CAP
     seed_identity: float | None = None  # identity to the closest detected seed (variant band)
+    shared_context: bool = False  # identical gene copy elsewhere or a shared segment within 5 kb (truth labels)
 
 
 @dataclass
@@ -359,6 +360,19 @@ def summary(
         "ambiguous_targets": len(ambiguous),
         "ambiguous_primary_metric_bp": sum(capped(lc) for lc in ambiguous),
     }
+    # targets whose context occurs only once vs targets with identical copies / shared contexts, separately
+    for label, sel in (
+        ("unique_context", [lc for lc in primary if not lc.shared_context]),
+        ("shared_context", [lc for lc in primary if lc.shared_context]),
+    ):
+        out[f"{label}_targets"] = len(sel)
+        out[f"{label}_primary_metric_bp"] = sum(capped(lc) for lc in sel)
+        out[f"{label}_bound_bp"] = sum(bound(lc) for lc in sel)
+        out[f"{label}_with_context"] = sum(
+            1
+            for lc in sel
+            if lc.id in credited and max(credited[lc.id].up.correct, credited[lc.id].down.correct) >= CONTEXT_BP
+        )
     for band in (">=0.97", "0.92-0.97", "<0.92", "no seed hit"):
         sel = [lc for lc in primary if variant_band(lc.seed_identity) == band]
         out[f"variants_{band}_targets"] = len(sel)
