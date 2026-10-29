@@ -1,0 +1,11 @@
+# Bandage (graph-based ARG segment selection, evaluated as an alternative to KMA legacy-match anchors;
+# 2026-10-29) with BLAST+, which Bandage's command-line tools use for query search. Separate from
+# argextender-baseline / -dev / -eval, whose pins are unchanged.
+name: argextender-bandage
+channels:
+  - conda-forge
+  - bioconda
+  - nodefaults
+dependencies:
+  - bandage=0.9.0
+  - blast=2.17.0
