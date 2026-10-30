@@ -9,7 +9,7 @@ control, the ARG segments and their one-link neighbours (policy `one-link`);
 each segment is written unchanged as its own sequence (never joined, so
 contexts meeting at a branch are not combined).
 
-The segments that start the traversal (**anchors**) are chosen by one of two rules:
+The segments that start the traversal (**anchors**) are chosen by one of three rules:
 
 - `legacy-match` (original-compatible; the primary rule, D50): exactly targetAsm.pl's scaffold
   selection applied to the segments: `kma -i SEGMENTS -t_db SELECTION_DB -ID 50
@@ -19,6 +19,8 @@ The segments that start the traversal (**anchors**) are chosen by one of two rul
   substitution identity >= 0.97 over the related part; segments that are only
   *candidate* ARG hits (a >= 90% local window, e.g. a divergent homolog) are
   recorded in the provenance but recruit nothing.
+- `bandage-reduce` (optional, D54): the segments a seed has a BLAST hit on, by `Bandage reduce
+  --scope aroundblast --distance 0` (`argextender.graph.bandage`), with Bandage's hit filters if given.
 
 If the graph is missing (e.g. SPAdes ran in `--sc` mode, or no assembly),
 unusable (malformed), or holds no recruitment anchor, the round falls back to the
@@ -38,8 +40,10 @@ from pathlib import Path
 from typing import Any
 
 from argextender.assemble.spades import Assembly
+from argextender.errors import ToolError
 from argextender.eval.align import revcomp
 from argextender.extract.scaffolds import Selection
+from argextender.graph.bandage import BandageReduce
 from argextender.graph.gfa import GraphError, parse_gfa
 from argextender.graph.kma_segments import ANCHOR_IDENTITY, DETECTION_FLAGS, anchor_call, parse_sam
 from argextender.graph.neighbourhood import ArgSegment, neighbourhood, write_targets
@@ -47,7 +51,7 @@ from argextender.recruit.kma import Kma, match_asm
 from argextender.tools import sha256_file
 
 TARGET_SOURCES = ("scaffolds", "strain-graph", "final-graph")
-ANCHOR_RULES = ("seed-consistent", "legacy-match")
+ANCHOR_RULES = ("seed-consistent", "legacy-match", "bandage-reduce")
 GRAPH_FILES = {"strain-graph": "strain_graph.gfa", "final-graph": "assembly_graph_with_scaffolds.gfa"}
 
 
@@ -95,13 +99,17 @@ class GraphTargets:
     min_length: int = 0
     policy: str = "component"
     anchor_identity: float = ANCHOR_IDENTITY
-    anchor_rule: str = "legacy-match"  # D50; "seed-consistent" (D49) for comparison
+    anchor_rule: str = "legacy-match"  # D50; "seed-consistent" (D49) for comparison; "bandage-reduce" (D54)
+    bandage: BandageReduce | None = None  # bandage-reduce only
+    seeds_fasta: Path | None = None  # the BLAST queries (bandage-reduce only)
 
     def __post_init__(self) -> None:
         if self.source not in TARGET_SOURCES:
             raise ValueError(f"unknown target source {self.source!r}; choose one of {TARGET_SOURCES}")
         if self.anchor_rule not in ANCHOR_RULES:
             raise ValueError(f"unknown anchor rule {self.anchor_rule!r}; choose one of {ANCHOR_RULES}")
+        if self.anchor_rule == "bandage-reduce" and (self.bandage is None or self.seeds_fasta is None):
+            raise ValueError("anchor rule bandage-reduce needs a Bandage runner and the seeds FASTA")
 
     def build(self, rd: Path, assembly: Assembly | None, selection: Selection) -> RoundTargets:
         out = rd / "next_targets.fasta"
@@ -131,6 +139,8 @@ class GraphTargets:
         provenance["anchor_rule"] = self.anchor_rule
         if self.anchor_rule == "legacy-match":
             args, candidates = self._legacy_anchors(graph, segments_fasta, rd, provenance)
+        elif self.anchor_rule == "bandage-reduce":
+            args, candidates = self._bandage_anchors(graph, graph_file, rd, provenance)
         else:
             args, candidates = self._seed_consistent_anchors(graph, segments_fasta, rd, provenance)
         if not args:
@@ -229,6 +239,27 @@ class GraphTargets:
             {"segment": n, "template": first[n][5], "score": first[n][2], "start": first[n][3], "end": first[n][4]}
             for n in selected
         ]
+        return args, []
+
+    def _bandage_anchors(
+        self, graph: Any, graph_file: Path, rd: Path, provenance: dict[str, Any]
+    ) -> tuple[list[ArgSegment], list[dict[str, Any]]]:
+        """D54: the segments with a BLAST hit of a seed (Bandage reduce, distance 0)."""
+        assert self.bandage is not None and self.seeds_fasta is not None
+        names, no_hits = self.bandage.anchors(graph_file, self.seeds_fasta, rd)
+        unknown = sorted(set(names) - set(graph.segments))
+        if unknown:
+            raise ToolError(f"Bandage named segments not in the graph: {', '.join(unknown[:5])}")
+        chosen = set(names)
+        ordered = [n for n in graph.segments if n in chosen]
+        provenance["bandage"] = {
+            "command": self.bandage.calls[-1],
+            "filters": dict(self.bandage.filters),
+            "no_blast_hit": no_hits,
+            "anchors": ordered,
+        }
+        # Bandage reports no per-hit details: the whole segment stands for the anchor
+        args = [ArgSegment(n, "bandage", 0.0, len(graph.segments[n].sequence), 0, 1, 1, "?") for n in ordered]
         return args, []
 
     def _seed_consistent_anchors(

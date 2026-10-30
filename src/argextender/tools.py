@@ -16,6 +16,9 @@ VERSION_ARGS: dict[str, list[str]] = {
     "kma": ["-v"],
     "spades.py": ["--version"],
     "perl": ["-e", "print $^V"],
+    "Bandage": ["--version"],
+    "blastn": ["-version"],
+    "makeblastdb": ["-version"],
 }
 VERSION_RE = re.compile(r"(\d+\.\d+(?:\.\d+)?[a-z]?)")
 
@@ -51,6 +54,8 @@ def tool_version(name: str, path: str | None = None, bin_dir: Path | None = None
     env = None
     if bin_dir is not None:
         env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"}
+    if name == "Bandage":  # a Qt application: headless
+        env = {**(env or os.environ), "QT_QPA_PLATFORM": "offscreen"}
     proc = subprocess.run([exe, *VERSION_ARGS[name]], capture_output=True, text=True, check=False, env=env)
     text = (proc.stdout or proc.stderr).strip()
     return text.splitlines()[0] if text else ""

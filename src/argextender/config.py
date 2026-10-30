@@ -7,6 +7,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from argextender.assemble.spades import LEGACY_SPADES_FLAGS
+from argextender.graph.bandage import FILTER_FLAGS
 from argextender.recruit.kma import INDEX_FLAGS, RECRUIT_FLAGS, SELECT_FLAGS
 from argextender.schedule import SCHEDULES, Schedule
 from argextender.stop import STOP_RULES
@@ -61,8 +62,16 @@ class RunConfig(BaseModel):
     graph_anchor_rule: str = Field(
         "legacy-match",
         description="msg: graph anchors by 'legacy-match' (primary, D50: targetAsm.pl's KMA selection and "
-        "matchAsm on the segments, no further threshold) or 'seed-consistent' (D49, >= 0.97 substitution "
-        "identity; comparison)",
+        "matchAsm on the segments, no further threshold), 'seed-consistent' (D49, >= 0.97 substitution "
+        "identity; comparison) or 'bandage-reduce' (D54, segments with a BLAST hit by Bandage reduce)",
+    )
+    bandage_prefix: Path | None = Field(
+        None, description="bandage-reduce: environment whose bin/ supplies Bandage, blastn and makeblastdb"
+    )
+    bandage_filters: dict[str, float] = Field(
+        default_factory=dict,
+        description="bandage-reduce: Bandage BLAST hit filters (identity %, alignment_length bp, query_coverage %, "
+        "evalue, bitscore); none = Bandage defaults (every hit)",
     )
     assemble_every: int | None = Field(None, description="schedule B: assemble after every N-th recruitment round")
     read_store: str = Field(
@@ -117,8 +126,18 @@ class RunConfig(BaseModel):
             raise ValueError("profile msg needs --target-source strain-graph or final-graph")
         if self.schedule == "C" and self.target_source != "scaffolds":
             raise ValueError("schedule C builds no intermediate targets; leave --target-source at scaffolds")
-        if self.graph_anchor_rule not in ("seed-consistent", "legacy-match"):
-            raise ValueError("graph_anchor_rule must be seed-consistent or legacy-match")
+        if self.graph_anchor_rule not in ("seed-consistent", "legacy-match", "bandage-reduce"):
+            raise ValueError("graph_anchor_rule must be legacy-match, seed-consistent or bandage-reduce")
+        if self.bandage_filters and self.graph_anchor_rule != "bandage-reduce":
+            raise ValueError("bandage_filters apply to graph_anchor_rule bandage-reduce only")
+        unknown = sorted(set(self.bandage_filters) - set(FILTER_FLAGS))
+        if unknown:
+            raise ValueError(f"unknown Bandage filter(s) {', '.join(unknown)}; choose from {', '.join(FILTER_FLAGS)}")
+        f = self.bandage_filters
+        if any(not 0 <= f[k] <= 100 for k in ("identity", "query_coverage") if k in f):
+            raise ValueError("Bandage identity and query_coverage filters must be between 0 and 100")
+        if f.get("alignment_length", 1) < 1 or f.get("evalue", 1) <= 0 or f.get("bitscore", 0) < 0:
+            raise ValueError("Bandage filters: alignment_length >= 1, evalue > 0, bitscore >= 0")
         if self.graph_policy not in ("component", "one-link"):
             raise ValueError("graph_policy must be component or one-link")
         if self.graph_depth < 1 or self.graph_min_length < 0:
@@ -134,6 +153,12 @@ class RunConfig(BaseModel):
         if self.mapstat is not None and self.panres is None:
             raise ValueError("mapstat needs panres (the FASTA holding the detected references)")
         return self
+
+    @property
+    def uses_bandage(self) -> bool:
+        return (
+            self.profile == "msg" and self.target_source != "scaffolds" and self.graph_anchor_rule == "bandage-reduce"
+        )
 
     @property
     def final_annotation_db(self) -> Path | None:

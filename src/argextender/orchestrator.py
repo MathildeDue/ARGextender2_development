@@ -46,6 +46,9 @@ from argextender.config import RunConfig
 from argextender.errors import ConfigError, InputError
 from argextender.extract.scaffolds import LegacyScaffoldSelection, Selection
 from argextender.fastq import parse_internal_id
+from argextender.graph.bandage import TOOLS as BANDAGE_TOOLS
+from argextender.graph.bandage import VERSIONS as BANDAGE_VERSIONS
+from argextender.graph.bandage import BandageReduce
 from argextender.graph.targets import GraphTargets
 from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.readstore import ReadStore, open_store, reopen_store
@@ -69,16 +72,23 @@ OUTPUT_SUFFIXES = (".fasta", ".gfa", ".frag.gz", ".frag_raw.gz")
 TOOLS = ("kma", "spades.py")
 
 
-def resolve_tools(prefix: Path | None, expected: dict[str, str]) -> dict[str, dict[str, Any]]:
-    """kma and spades.py from `prefix/bin` (or PATH if no prefix), with version checks."""
-    bin_dir = prefix / "bin" if prefix is not None else None
+def resolve_tools(
+    prefix: Path | None, expected: dict[str, str], bandage: bool = False, bandage_prefix: Path | None = None
+) -> dict[str, dict[str, Any]]:
+    """kma and spades.py from `prefix/bin` (or PATH if no prefix), with version checks; with `bandage` also
+    Bandage, blastn and makeblastdb from `bandage_prefix/bin` (or PATH), expected at the pinned versions."""
+    wanted = [(name, prefix) for name in TOOLS] + [(name, bandage_prefix) for name in BANDAGE_TOOLS if bandage]
     tools: dict[str, dict[str, Any]] = {}
-    for name in TOOLS:
+    for name, pre in wanted:
+        bin_dir = pre / "bin" if pre is not None else None
         path = require_tool(name, bin_dir)
         line = tool_version(name, path, bin_dir)
         tools[name] = {"path": path, "version_line": line, "version": parse_version(line)}
         tools[name]["sha256"] = sha256_file(Path(path).resolve())
-    bad = [f"{n} {tools[n]['version']} (expected {v})" for n, v in expected.items() if tools[n]["version"] != v]
+    want = {**BANDAGE_VERSIONS, **expected}
+    bad = [
+        f"{n} {tools[n]['version']} (expected {want[n]})" for n in tools if n in want and tools[n]["version"] != want[n]
+    ]
     if bad:
         raise ConfigError("Tool versions differ from the expected ones: " + ", ".join(bad))
     return tools
@@ -128,7 +138,7 @@ class Workflow:
         """A new run in a fresh work directory."""
         cfg = self.config
         t0 = time.perf_counter()
-        self.tools = resolve_tools(cfg.tool_prefix, cfg.expected_versions)
+        self.tools = resolve_tools(cfg.tool_prefix, cfg.expected_versions, cfg.uses_bandage, cfg.bandage_prefix)
         files = input_files(cfg)
         for path in files.values():
             if not path.is_file():
@@ -232,7 +242,7 @@ class Workflow:
         if cp["config"] != cfg.model_dump(mode="json"):
             changed = sorted(k for k, v in cfg.model_dump(mode="json").items() if cp["config"].get(k) != v)
             problems.append(f"configuration changed ({', '.join(changed)})")
-        self.tools = resolve_tools(cfg.tool_prefix, cfg.expected_versions)
+        self.tools = resolve_tools(cfg.tool_prefix, cfg.expected_versions, cfg.uses_bandage, cfg.bandage_prefix)
         for name, rec in cp["tools"].items():
             if self.tools[name]["sha256"] != rec["sha256"] or self.tools[name]["version"] != rec["version"]:
                 problems.append(f"{name} executable changed")
@@ -271,6 +281,13 @@ class Workflow:
         )
         spades = LegacySpades(self.tools["spades.py"]["path"], cfg.threads, log, cfg.spades_flags, env=self.env)
         return kma, spades
+
+    def bandage_runner(self) -> BandageReduce | None:
+        cfg = self.config
+        if not cfg.uses_bandage:
+            return None
+        bin_dir = cfg.bandage_prefix / "bin" if cfg.bandage_prefix is not None else None
+        return BandageReduce(self.tools["Bandage"]["path"], bin_dir, dict(cfg.bandage_filters), self.work / "tools.log")
 
     def begin_session(self, argv: list[str] | None, events: EventLog, resumed: bool) -> None:
         session = {
@@ -315,6 +332,8 @@ class Workflow:
             cfg.graph_min_length,
             cfg.graph_policy,
             anchor_rule=cfg.graph_anchor_rule,
+            bandage=self.bandage_runner(),
+            seeds_fasta=self.work / "seeds.fasta",
         )
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         rnd = start_round
@@ -492,6 +511,8 @@ class Workflow:
             cfg.graph_min_length,
             cfg.graph_policy,
             anchor_rule=cfg.graph_anchor_rule,
+            bandage=self.bandage_runner(),
+            seeds_fasta=self.work / "seeds.fasta",
         )
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         cycle_targets, cycle, pool_pairs, pool_singles = self.periodic_state(start_round)

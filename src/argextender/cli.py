@@ -172,12 +172,24 @@ def make_config(**kw: Any) -> RunConfig:
 )
 @click.option(
     "--graph-anchor-rule",
-    type=click.Choice(["legacy-match", "seed-consistent"]),
+    type=click.Choice(["legacy-match", "seed-consistent", "bandage-reduce"]),
     default="legacy-match",
     show_default=True,
-    help="msg: graph anchors by targetAsm.pl's KMA selection + matchAsm (primary, D50) or by substitution "
-    "identity >= 0.97 (D49, comparison).",
+    help="msg: graph anchors by targetAsm.pl's KMA selection + matchAsm (primary, D50), by substitution "
+    "identity >= 0.97 (D49, comparison) or by a BLAST hit in Bandage reduce (D54).",
 )
+@click.option(
+    "--bandage-prefix",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="bandage-reduce: environment whose bin/ supplies Bandage, blastn and makeblastdb (default: PATH).",
+)
+@click.option("--bandage-min-identity", type=float, help="bandage-reduce: minimum BLAST hit identity (%).")
+@click.option("--bandage-min-alignment", type=int, help="bandage-reduce: minimum BLAST alignment length (bp).")
+@click.option(
+    "--bandage-min-query-coverage", type=float, help="bandage-reduce: minimum seed coverage by one BLAST hit (%)."
+)
+@click.option("--bandage-max-evalue", type=float, help="bandage-reduce: maximum BLAST e-value.")
+@click.option("--bandage-min-bitscore", type=float, help="bandage-reduce: minimum BLAST bit score.")
 @click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (one-link).")
 @click.option("--graph-min-length", type=int, default=0, show_default=True, help="Minimum neighbour length (msg).")
 @click.option(
@@ -226,6 +238,12 @@ def run(
     target_source: str,
     graph_policy: str,
     graph_anchor_rule: str,
+    bandage_prefix: Path | None,
+    bandage_min_identity: float | None,
+    bandage_min_alignment: int | None,
+    bandage_min_query_coverage: float | None,
+    bandage_max_evalue: float | None,
+    bandage_min_bitscore: float | None,
     graph_depth: int,
     graph_min_length: int,
     schedule: str,
@@ -242,12 +260,21 @@ def run(
     """Run ARGextender 2.0 (M3: profile compat, schedule A, legacy scaffold targets)."""
     from argextender.orchestrator import run_workflow
 
+    filters = {
+        "identity": bandage_min_identity,
+        "alignment_length": bandage_min_alignment,
+        "query_coverage": bandage_min_query_coverage,
+        "evalue": bandage_max_evalue,
+        "bitscore": bandage_min_bitscore,
+    }
     config = make_config(
         **inputs,
         profile=profile,
         target_source=target_source,
         graph_policy=graph_policy,
         graph_anchor_rule=graph_anchor_rule,
+        bandage_prefix=bandage_prefix,
+        bandage_filters={k: v for k, v in filters.items() if v is not None},
         graph_depth=graph_depth,
         graph_min_length=graph_min_length,
         schedule=schedule,
