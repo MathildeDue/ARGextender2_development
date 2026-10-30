@@ -23,8 +23,9 @@ OUT=$RUNS/cami/bandage_compare_${RUNJOB}_sample_$N
 export XDG_RUNTIME_DIR=$RUNS/cami/tmp_$JOB_ID; mkdir -p "$XDG_RUNTIME_DIR"
 use_job_tmp "$XDG_RUNTIME_DIR"
 job_header
-echo "bandage:   $("$ENV_ROOT/argextender-bandage/bin/Bandage" --version 2>/dev/null | tail -1); $("$ENV_ROOT/argextender-bandage/bin/blastn" -version | head -1)"
-PATH=$ENV_ROOT/argextender-bandage/bin:$PATH python slurm/bandage_compare.py \
+echo "bandage:   $(QT_QPA_PLATFORM=offscreen "$ENV_ROOT/argextender-bandage/bin/Bandage" --version 2>/dev/null | tail -1); $("$ENV_ROOT/argextender-bandage/bin/blastn" -version | head -1)"
+# Bandage finds blastn/makeblastdb on PATH; python stays argextender-dev's (the bandage env has its own)
+PATH=$ENV_ROOT/argextender-bandage/bin:$PATH "$DEV_ENV/bin/python" slurm/bandage_compare.py \
     --run "$RUNS/cami/$RUNJOB/A-graph/sample_$N/sample_$N" --truth "$RUNS/cami/truth/sample_$N" \
     --panres-meta "$UP/prerequisites/manual_panres/v2.1.0/PanGenes.tsv" \
     --bandage "$ENV_ROOT/argextender-bandage/bin/Bandage" --minimap2 "$ENV_ROOT/argextender-eval/bin/minimap2" \
