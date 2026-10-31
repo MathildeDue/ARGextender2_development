@@ -2,7 +2,9 @@
 
 `Bandage reduce GRAPH OUT --scope aroundblast --query SEEDS --distance 0 [filters]` BLASTs the seeds
 against the graph's segments (blastn with Bandage's defaults, i.e. megablast) and saves the segments
-with a hit as GFA; those segments are the anchors. Bandage's hit filters are off unless given:
+with a hit as GFA; those segments are the anchors. The default filters (DEFAULT_FILTERS; D55: identity
+>= 90%, alignment >= 100 bp, chosen on the CAMI strain graphs by slurm/bandage_tune.py, job 182651) use
+two of Bandage's hit filters:
 
   identity          --ifilter   minimum identity (%)
   alignment_length  --alfilter  minimum alignment length (bp)
@@ -38,6 +40,7 @@ FILTER_FLAGS = {
     "evalue": "--evfilter",
     "bitscore": "--bsfilter",
 }
+DEFAULT_FILTERS = {"identity": 90.0, "alignment_length": 100.0}
 NO_HITS = "To draw the graph around BLAST hits, you must first conduct a BLAST search."
 
 

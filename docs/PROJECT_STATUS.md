@@ -64,7 +64,8 @@ SPAdes 3.15.5, iter = 25, threads = 1 everywhere. Scoring uses the same independ
   - 291 microbial genomes, GSA coordinates exact, minimap2 2.28 in `argextender-eval`.
   - 188 recoverable target ARG loci in 20 genomes, mostly with identical copies or shared contexts (labelled).
   - Next: contig scorer and its validation, then recruited-read evaluation, before the CAMI pilot.
-- **Graph anchors (D50, 2026-10-28):**
+- **Graph anchors: Bandage by default (D55, 2026-10-31):** `bandage-reduce` (Bandage 0.9.0 `reduce`, BLAST hits with identity ≥ 90% and alignment ≥ 100 bp) replaces `legacy-match` as the default for graph targets. On the five CAMI samples it gives the same correct and incorrect flank as `legacy-match`, 15% less contig sequence without a target and slightly cleaner recruitment, for ~1 min per run. B(3) with Bandage anchors: job running (see plan D55).
+- **Graph anchors (D50, 2026-10-28; default until D55):**
   - The original-compatible `legacy-match` (Perl KMA selection flags + `matchAsm`, no extra threshold, no `-mrs 0`) is the primary rule for A-graph and B(3).
   - The D49 0.97 rule is kept as a comparison arm.
   - On CAMI sample_4 legacy-match keeps the 33 genuine 92–97% target variants that D49 would exclude.

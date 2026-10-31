@@ -134,7 +134,8 @@ def test_bandage_rule_end_to_end(env: dict[str, Any]) -> None:  # noqa: F811
     r0 = c.work_dir / "round_000"
     prov = json.loads((r0 / "targets_provenance.json").read_text())
     assert prov["anchor_rule"] == "bandage-reduce" and prov["bandage"]["anchors"] == ["2"]
-    assert prov["bandage"]["filters"] == {} and "--scope" in prov["bandage"]["command"]
+    assert prov["bandage"]["filters"] == {"identity": 90.0, "alignment_length": 100.0}  # the D55 defaults
+    assert prov["bandage"]["command"][-4:] == ["--ifilter", "90", "--alfilter", "100"]
     assert not (r0 / "graph_select.frag.gz").exists()  # no KMA selection on the segments
     # on this graph the same anchor, hence the same targets, as legacy-match
     legacy = cfg(env, "legacy", graph_anchor_rule="legacy-match")
@@ -195,3 +196,42 @@ def test_tuning_search_equals_bandage(tmp_path: Path, small_graph: tuple[Path, P
         )
         ours = tune.kept(hits, filters.get("identity", 0), filters.get("alignment_length", 0))
         assert set(names) == ours, filters
+
+
+def test_bandage_reduce_with_the_tuned_filters_is_the_default(env: dict[str, Any]) -> None:  # noqa: F811
+    """D55: graph runs anchor by Bandage with identity >= 90% and alignment >= 100 bp unless told otherwise."""
+    from argextender.config import RunConfig
+
+    c = cfg(env)
+    d = RunConfig(**{k: v for k, v in c.model_dump().items() if k not in ("graph_anchor_rule", "bandage_filters")})
+    assert d.graph_anchor_rule == "bandage-reduce" and d.bandage_filters is None and d.uses_bandage
+    assert d.bandage_filter_values == {"identity": 90.0, "alignment_length": 100.0}
+    nofilter = cfg(env, graph_anchor_rule="bandage-reduce", bandage_filters={})
+    assert nofilter.bandage_filter_values == {}
+    # scaffold targets (compat) need no Bandage although the default rule is bandage-reduce
+    compat = RunConfig(**{**d.model_dump(), "profile": "compat", "target_source": "scaffolds"})
+    assert compat.graph_anchor_rule == "bandage-reduce" and not compat.uses_bandage
+
+
+def test_cli_bandage_filter_options(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """No filter option: the defaults; any filter option: only those; --bandage-no-filters: none."""
+    from click.testing import CliRunner
+
+    import argextender.orchestrator as orch
+    from argextender.cli import cli
+
+    seen: list[Any] = []
+    monkeypatch.setattr(orch, "run_workflow", lambda c, argv=None: seen.append(c) or {"rounds": 1, "stopped_by": "x"})
+    fx = env["fx"]
+    base = ["run", "--reads-1", str(fx["read_1"]), "--reads-2", str(fx["read_2"]), "--targets", str(fx["db"])]
+    base += ["--profile", "msg", "--target-source", "strain-graph", "--tool-prefix", str(env["prefix"])]
+    for extra, expected in (
+        ([], {"identity": 90.0, "alignment_length": 100.0}),
+        (["--bandage-min-identity", "95"], {"identity": 95.0}),
+        (["--bandage-no-filters"], {}),
+    ):
+        r = CliRunner().invoke(cli, [*base, *extra, "--out-prefix", str(env["tmp"] / f"cli{len(seen)}" / "fx")])
+        assert r.exit_code == 0, r.output
+        assert seen[-1].graph_anchor_rule == "bandage-reduce" and seen[-1].bandage_filter_values == expected
+    r = CliRunner().invoke(cli, [*base, "--bandage-no-filters", "--bandage-min-identity", "95", "--out-prefix", "x"])
+    assert r.exit_code != 0 and "cannot be combined" in r.output

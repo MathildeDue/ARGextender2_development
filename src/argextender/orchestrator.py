@@ -43,7 +43,7 @@ from argextender import __version__
 from argextender.arg_hits import find_arg_hits, write_arg_hits
 from argextender.assemble.spades import Assembly, LegacySpades
 from argextender.config import RunConfig
-from argextender.errors import ConfigError, InputError
+from argextender.errors import ConfigError, InputError, ToolNotFoundError
 from argextender.extract.scaffolds import LegacyScaffoldSelection, Selection
 from argextender.fastq import parse_internal_id
 from argextender.graph.bandage import TOOLS as BANDAGE_TOOLS
@@ -81,7 +81,15 @@ def resolve_tools(
     tools: dict[str, dict[str, Any]] = {}
     for name, pre in wanted:
         bin_dir = pre / "bin" if pre is not None else None
-        path = require_tool(name, bin_dir)
+        try:
+            path = require_tool(name, bin_dir)
+        except ToolNotFoundError as exc:
+            if name not in BANDAGE_TOOLS:
+                raise
+            raise ToolNotFoundError(
+                f"{exc} The default graph-anchor rule bandage-reduce (D55) needs Bandage and BLAST+: give "
+                "--bandage-prefix (the argextender-bandage environment) or choose another --graph-anchor-rule."
+            ) from None
         line = tool_version(name, path, bin_dir)
         tools[name] = {"path": path, "version_line": line, "version": parse_version(line)}
         tools[name]["sha256"] = sha256_file(Path(path).resolve())
@@ -287,7 +295,7 @@ class Workflow:
         if not cfg.uses_bandage:
             return None
         bin_dir = cfg.bandage_prefix / "bin" if cfg.bandage_prefix is not None else None
-        return BandageReduce(self.tools["Bandage"]["path"], bin_dir, dict(cfg.bandage_filters), self.work / "tools.log")
+        return BandageReduce(self.tools["Bandage"]["path"], bin_dir, cfg.bandage_filter_values, self.work / "tools.log")
 
     def begin_session(self, argv: list[str] | None, events: EventLog, resumed: bool) -> None:
         session = {

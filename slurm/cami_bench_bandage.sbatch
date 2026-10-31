@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# CAMI benchmark arm A-graph-bandage: A-graph with Bandage graph anchors (D54: bandage-reduce, BLAST hits
-# with identity >= 90% and alignment length >= 100 bp, chosen by slurm/bandage_tune.py, job 182651) on the
-# five CAMI toy human-gut samples. Everything else exactly as in slurm/cami_benchmark.sbatch: seeds = every
+# CAMI benchmark arms with Bandage graph anchors (D54/D55: bandage-reduce, BLAST hits with identity >= 90% and
+# alignment length >= 100 bp, chosen by slurm/bandage_tune.py, job 182651) on the five CAMI toy human-gut
+# samples: A-graph-bandage (schedule A; default) or B3-graph-bandage (schedule B, every 3 rounds). Everything else exactly as in slurm/cami_benchmark.sbatch: seeds = every
 # PanRes v2.1.0 gene in the unfiltered <sample>.mapstat (D52), streaming reads, whole ARG-connected
 # components (D48), 15 recruitment rounds (fixed-rounds), KMA 1.6.18, SPAdes 3.15.5, Bandage 0.9.0,
 # BLAST+ 2.17.0. Task = sample index (0-4: samples 0 2 3 4 6). The runs are written next to the arms of an
 # existing benchmark, runs/cami/<bench>/A-graph-bandage/<sample>/ (refuses to overwrite), so that one
 # evaluation scores all arms together. Reads the upstream ARGprofiler files only.
-#   j=$(sbatch --parsable --array=0-4%5 slurm/cami_bench_bandage.sbatch bench_182133)
+#   j=$(sbatch --parsable --array=0-4%5 slurm/cami_bench_bandage.sbatch bench_182133 [A|B3])
 #
 #SBATCH --job-name=argx_cami_bench_bandage
 #SBATCH --partition=standard
@@ -21,7 +21,8 @@ set -euo pipefail
 source "${ARGX_REPO:-${SLURM_SUBMIT_DIR:-$PWD}}/slurm/config.sh"
 cd "$REPO"
 
-BENCH=${1:?usage: sbatch --array=0-4%5 slurm/cami_bench_bandage.sbatch BENCH_DIR (e.g. bench_182133)}
+BENCH=${1:?usage: sbatch --array=0-4%5 slurm/cami_bench_bandage.sbatch BENCH_DIR (e.g. bench_182133) [A|B3]}
+SCHEDULE=${2:-A}
 SAMPLES=(sample_0 sample_2 sample_3 sample_4 sample_6)
 TASK=${SLURM_ARRAY_TASK_ID:?run as an array job}
 (( TASK < 5 )) || { echo "error: task $TASK out of range" >&2; exit 2; }
@@ -33,8 +34,12 @@ MAPSTAT=$UPSTREAM/results/kma_panres/paired_end/$SAMPLE/$SAMPLE.mapstat
 PANRES=$UPSTREAM/prerequisites/manual_panres/v2.1.0/panres_genes.fa
 BANDAGE=(--graph-anchor-rule bandage-reduce --bandage-prefix "$ENV_ROOT/argextender-bandage"
          --bandage-min-identity 90 --bandage-min-alignment 100)
-ARM=A-graph-bandage
-ARM_ARGS=(--profile msg --target-source strain-graph --graph-policy component "${BANDAGE[@]}" --schedule A)
+GRAPH=(--profile msg --target-source strain-graph --graph-policy component "${BANDAGE[@]}")
+case $SCHEDULE in
+    A)  ARM=A-graph-bandage;  ARM_ARGS=("${GRAPH[@]}" --schedule A) ;;
+    B3) ARM=B3-graph-bandage; ARM_ARGS=("${GRAPH[@]}" --schedule B --assemble-every 3) ;;
+    *)  echo "error: schedule must be A or B3" >&2; exit 2 ;;
+esac
 for f in "${READS}_1.dedup.fastq" "${READS}_2.dedup.fastq" "${READS}_singleton.dedup.fastq" "$MAPSTAT" "$PANRES"; do
     [[ -s $f ]] || { echo "error: missing input $f" >&2; exit 2; }
 done

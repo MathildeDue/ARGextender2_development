@@ -31,9 +31,20 @@ SC = "F1_single_context"
 CLUSTERS = Path(__file__).parent / "fixtures" / "data" / "panres2_filtered_subset_m2_clusters.tsv"
 ROUNDS = 4
 ARM_SETTINGS: dict[str, dict[str, Any]] = {
-    "A-graph": {"profile": "msg", "target_source": "strain-graph", "schedule": "A"},
+    "A-graph": {
+        "profile": "msg",
+        "target_source": "strain-graph",
+        "schedule": "A",
+        "graph_anchor_rule": "legacy-match",
+    },
     "A-scaffold": {"profile": "compat", "target_source": "scaffolds", "schedule": "A"},
-    "B3-graph": {"profile": "msg", "target_source": "strain-graph", "schedule": "B", "assemble_every": 3},
+    "B3-graph": {
+        "profile": "msg",
+        "target_source": "strain-graph",
+        "schedule": "B",
+        "assemble_every": 3,
+        "graph_anchor_rule": "legacy-match",
+    },
     "C": {"profile": "compat", "target_source": "scaffolds", "schedule": "C"},
 }
 
@@ -72,7 +83,13 @@ def pilot(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
 
 
 def run_analysis(pilot: dict[str, Path], **kw: Any) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
-    args: dict[str, Any] = {"scenarios": [SC], "arms": list(ARM_SETTINGS), "seed": "pan_27", "rounds": ROUNDS}
+    args: dict[str, Any] = {
+        "scenarios": [SC],
+        "arms": list(ARM_SETTINGS),
+        "seed": "pan_27",
+        "rounds": ROUNDS,
+        "expected_anchor_rule": "legacy-match",  # the pilot's graph arms (stand-in KMA)
+    }
     args.update(kw)
     return analyse(
         kw.pop("runs", pilot["runs"]),

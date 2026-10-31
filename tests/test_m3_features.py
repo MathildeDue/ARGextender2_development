@@ -245,6 +245,7 @@ def cfg(e: dict[str, Any], name: str = "run", **kw: Any) -> RunConfig:
         "targets": fx["db"],
         "out_prefix": e["tmp"] / name / "fx",
         "tool_prefix": e["prefix"],
+        "graph_anchor_rule": "legacy-match",  # graph runs here use the stand-in KMA selection
     }
     return RunConfig(**{**base, **kw})
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from argextender.assemble.spades import LEGACY_SPADES_FLAGS
-from argextender.graph.bandage import FILTER_FLAGS
+from argextender.graph.bandage import DEFAULT_FILTERS, FILTER_FLAGS
 from argextender.recruit.kma import INDEX_FLAGS, RECRUIT_FLAGS, SELECT_FLAGS
 from argextender.schedule import SCHEDULES, Schedule
 from argextender.stop import STOP_RULES
@@ -60,18 +60,19 @@ class RunConfig(BaseModel):
     graph_depth: int = 1  # links from ARG segments (msg, one-link policy only)
     graph_min_length: int = 0  # minimum neighbour length (msg, one-link policy only)
     graph_anchor_rule: str = Field(
-        "legacy-match",
-        description="msg: graph anchors by 'legacy-match' (primary, D50: targetAsm.pl's KMA selection and "
-        "matchAsm on the segments, no further threshold), 'seed-consistent' (D49, >= 0.97 substitution "
-        "identity; comparison) or 'bandage-reduce' (D54, segments with a BLAST hit by Bandage reduce)",
+        "bandage-reduce",
+        description="msg: graph anchors by 'bandage-reduce' (default, D55: segments with a filtered BLAST hit "
+        "by Bandage reduce, D54), 'legacy-match' (D50: targetAsm.pl's KMA selection and matchAsm on the "
+        "segments, no further threshold) or 'seed-consistent' (D49, >= 0.97 substitution identity; comparison)",
     )
     bandage_prefix: Path | None = Field(
         None, description="bandage-reduce: environment whose bin/ supplies Bandage, blastn and makeblastdb"
     )
-    bandage_filters: dict[str, float] = Field(
-        default_factory=dict,
+    bandage_filters: dict[str, float] | None = Field(
+        None,
         description="bandage-reduce: Bandage BLAST hit filters (identity %, alignment_length bp, query_coverage %, "
-        "evalue, bitscore); none = Bandage defaults (every hit)",
+        "evalue, bitscore); None = the default filters (D55: identity >= 90, alignment_length >= 100); "
+        "{} = no filter (every hit, Bandage's own default)",
     )
     assemble_every: int | None = Field(None, description="schedule B: assemble after every N-th recruitment round")
     read_store: str = Field(
@@ -128,12 +129,12 @@ class RunConfig(BaseModel):
             raise ValueError("schedule C builds no intermediate targets; leave --target-source at scaffolds")
         if self.graph_anchor_rule not in ("seed-consistent", "legacy-match", "bandage-reduce"):
             raise ValueError("graph_anchor_rule must be legacy-match, seed-consistent or bandage-reduce")
-        if self.bandage_filters and self.graph_anchor_rule != "bandage-reduce":
+        if self.bandage_filters is not None and self.graph_anchor_rule != "bandage-reduce":
             raise ValueError("bandage_filters apply to graph_anchor_rule bandage-reduce only")
-        unknown = sorted(set(self.bandage_filters) - set(FILTER_FLAGS))
+        f = self.bandage_filter_values
+        unknown = sorted(set(f) - set(FILTER_FLAGS))
         if unknown:
             raise ValueError(f"unknown Bandage filter(s) {', '.join(unknown)}; choose from {', '.join(FILTER_FLAGS)}")
-        f = self.bandage_filters
         if any(not 0 <= f[k] <= 100 for k in ("identity", "query_coverage") if k in f):
             raise ValueError("Bandage identity and query_coverage filters must be between 0 and 100")
         if f.get("alignment_length", 1) < 1 or f.get("evalue", 1) <= 0 or f.get("bitscore", 0) < 0:
@@ -153,6 +154,11 @@ class RunConfig(BaseModel):
         if self.mapstat is not None and self.panres is None:
             raise ValueError("mapstat needs panres (the FASTA holding the detected references)")
         return self
+
+    @property
+    def bandage_filter_values(self) -> dict[str, float]:
+        """The Bandage hit filters in effect (the D55 defaults unless given)."""
+        return dict(DEFAULT_FILTERS) if self.bandage_filters is None else dict(self.bandage_filters)
 
     @property
     def uses_bandage(self) -> bool:

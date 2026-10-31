@@ -18,7 +18,8 @@ For every scenario and arm (default: A-graph, A-scaffold, B3-graph, C) of one ab
                measurement, never a stopping rule)
 
 Exits 1 if a run is missing, incomplete (fewer rounds than expected), its settings differ, or a graph arm
-used another graph-anchor rule than --anchor-rule (default legacy-match, D50; jobs before D50 used D49).
+used another graph-anchor rule than --anchor-rule (default bandage-reduce, D55; legacy-match before D55, D50;
+jobs before D50 used D49).
 
 Usage: python abc_compare.py --runs runs/abc/JOB --fixtures runs/m2/fixtures --clusters TSV --out DIR
        [--scenarios F1_single_context,...] [--arms A-graph,...] [--rounds 15]
@@ -285,7 +286,7 @@ def analyse(
     arms: list[str],
     seed: str,
     rounds: int,
-    expected_anchor_rule: str = "legacy-match",
+    expected_anchor_rule: str = "bandage-reduce",
 ) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
     tables: dict[str, list[dict[str, Any]]] = {"summary": [], "rounds": [], "assemblies": [], "frontier": []}
     problems: list[str] = []
@@ -356,9 +357,9 @@ def main() -> None:
     parser.add_argument("--rounds", type=int, default=15, help="expected recruitment rounds per run")
     parser.add_argument(
         "--anchor-rule",
-        default="legacy-match",
-        choices=("legacy-match", "seed-consistent"),
-        help="graph-anchor rule every graph arm must have used (D50: legacy-match)",
+        default="bandage-reduce",
+        choices=("bandage-reduce", "legacy-match", "seed-consistent"),
+        help="graph-anchor rule every graph arm must have used (D55: bandage-reduce; before D55 legacy-match)",
     )
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()

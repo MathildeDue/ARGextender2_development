@@ -150,6 +150,7 @@ def cfg(e: dict[str, Any], name: str = "run", **kw: Any) -> RunConfig:
         "tool_prefix": e["prefix"],
         "profile": "msg",
         "target_source": "strain-graph",
+        "graph_anchor_rule": "legacy-match",  # the stand-in KMA answers the selection; Bandage: test_bandage_anchors
     }
     return RunConfig(**{**base, **kw})
 

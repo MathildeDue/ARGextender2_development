@@ -11,7 +11,7 @@ contexts meeting at a branch are not combined).
 
 The segments that start the traversal (**anchors**) are chosen by one of three rules:
 
-- `legacy-match` (original-compatible; the primary rule, D50): exactly targetAsm.pl's scaffold
+- `legacy-match` (original-compatible; the primary rule until D55, D50): exactly targetAsm.pl's scaffold
   selection applied to the segments: `kma -i SEGMENTS -t_db SELECTION_DB -ID 50
   -na -nc -a -proxi -0.7` against the run's selection database, then matchAsm
   (every segment named in `.frag.gz`). No further threshold.
@@ -19,8 +19,9 @@ The segments that start the traversal (**anchors**) are chosen by one of three r
   substitution identity >= 0.97 over the related part; segments that are only
   *candidate* ARG hits (a >= 90% local window, e.g. a divergent homolog) are
   recorded in the provenance but recruit nothing.
-- `bandage-reduce` (optional, D54): the segments a seed has a BLAST hit on, by `Bandage reduce
-  --scope aroundblast --distance 0` (`argextender.graph.bandage`), with Bandage's hit filters if given.
+- `bandage-reduce` (D54; the default since D55): the segments a seed has a BLAST hit on, by `Bandage
+  reduce --scope aroundblast --distance 0` (`argextender.graph.bandage`), with hit filters (by default
+  identity >= 90%, alignment >= 100 bp).
 
 If the graph is missing (e.g. SPAdes ran in `--sc` mode, or no assembly),
 unusable (malformed), or holds no recruitment anchor, the round falls back to the
@@ -108,7 +109,8 @@ class GraphTargets:
             raise ValueError(f"unknown target source {self.source!r}; choose one of {TARGET_SOURCES}")
         if self.anchor_rule not in ANCHOR_RULES:
             raise ValueError(f"unknown anchor rule {self.anchor_rule!r}; choose one of {ANCHOR_RULES}")
-        if self.anchor_rule == "bandage-reduce" and (self.bandage is None or self.seeds_fasta is None):
+        graph = self.source != "scaffolds"  # scaffold targets choose no anchors
+        if graph and self.anchor_rule == "bandage-reduce" and (self.bandage is None or self.seeds_fasta is None):
             raise ValueError("anchor rule bandage-reduce needs a Bandage runner and the seeds FASTA")
 
     def build(self, rd: Path, assembly: Assembly | None, selection: Selection) -> RoundTargets:
