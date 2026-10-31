@@ -45,7 +45,9 @@ for f in "${READS}_1.dedup.fastq" "${READS}_2.dedup.fastq" "${READS}_singleton.d
 done
 OUT=$RUNS/cami/$BENCH/$ARM/$SAMPLE
 [[ -e $OUT ]] && { echo "error: $OUT exists" >&2; exit 2; }
-mkdir -p "$OUT"
+# uutils mkdir -p (the system mkdir) fails with "Already exists" when parallel tasks create the same parent
+for _ in 1 2 3 4 5; do mkdir -p "$OUT" 2>/dev/null && break; sleep 2; done
+[[ -d $OUT ]] || { echo "error: cannot create $OUT" >&2; exit 2; }
 use_job_tmp "$OUT"
 job_header | tee "$OUT/job_header.txt"
 echo "sample: $SAMPLE; arm: $ARM (${ARM_ARGS[*]}); 15 rounds; read store: stream; seeds: unfiltered mapstat" \
