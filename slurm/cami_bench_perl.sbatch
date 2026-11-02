@@ -5,7 +5,8 @@
 # one change only: the fixed-rounds comparator (legacy/corrected/targetAsm_fixed_rounds.pl, saturation
 # stop commented out) and iter = 14, i.e. exactly 15 recruitment/assembly rounds as every Python arm.
 # Same input reads, CPUs and node class as slurm/cami_bench_arm.sbatch (8 CPUs; the pipeline gives it 20);
-# 5 GB (Perl peaked at 0.5 GB on sample_4, jobs 182056/182067) so that it fits beside the 120 GB C runs.
+# 1700 MB (Perl peaked at 0.5 GB on sample_4, jobs 182056/182067; Python A-scaffold <= 1 GB): what is
+# allocatable beside a 120 GB C run on a 128 GB node (4 GB MemSpecLimit), so timings stay on this node class.
 # One array task per sample; output runs/cami/<bench>/Perl-fixed15/<sample>/ (refuses to overwrite).
 # UPSTREAM_RESULTS (environment) = the ARGprofiler results directory holding the samples
 # (default results_cami_toy_human_gut). Reads the upstream files only.
@@ -15,7 +16,7 @@
 #SBATCH --job-name=argx_cami_bench_perl
 #SBATCH --partition=standard
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=5G
+#SBATCH --mem=1700M
 #SBATCH --time=24:00:00
 #SBATCH --exclude=arrakis,atreides,dune,fremen,harkonnen
 #SBATCH --output=runs/slurm/%x_%A_%a.out
