@@ -36,3 +36,22 @@ So the two scripts differ only from the first iteration without improvement onwa
 ## Use
 
 `argextender legacy run --script human_microbiome_stopfix …` (optionally `--instrumented`; the instrumentation patch applies unchanged). The run manifest records the script name and checksum. Results from this comparator are labelled as such and never reported as the historical baseline.
+
+# Fixed-rounds Perl comparator
+
+`targetAsm_fixed_rounds.pl` is **not** the baseline either. It is the vendored human-microbiome `targetAsm.pl` with **one line commented out**, added 2026-11-02 for the CAMI benchmark so that the original script runs the same fixed number of rounds as the Python strategies (D33). The exact change is `../patches/fixed_rounds.patch` (`tests/test_legacy_fixed_rounds.py` checks that applying it to the vendored script reproduces this file byte for byte).
+
+| File | SHA-256 |
+|---|---|
+| `targetAsm_fixed_rounds.pl` | `fa9eef29624cb5a3dd9cbaa9e1c9f79ab789778af83a8f6ca7fa3447c547eacc` |
+
+```diff
+ 		} else { # no improvement
+-			$reAsm = 0;
++			# $reAsm = 0;  # fixed rounds: no saturation stop
+ 		}
+```
+
+With the saturation stop gone, `$reAsm` only counts down from `iter`, so the script runs exactly 1 + `iter` recruitment/assembly rounds (`iter = 14` gives 15), whether or not the summed `readCountAln` improves; it still ends early if the selected target becomes empty. `iter < 1` would never stop and is rejected by the harness. Where every round improves, it executes exactly the same commands as the vendored script. Everything else (KMA and SPAdes commands, selection, outputs) is unchanged.
+
+`argextender legacy run --script human_microbiome_fixed_rounds --iter 14 …`; results are labelled with the script name and checksum in the run manifest.

@@ -32,7 +32,8 @@ def legacy() -> None:
     type=click.Choice(sorted(ALL_SCRIPTS)),
     default="human_microbiome",
     show_default=True,
-    help="Vendored baseline script, or a separately named comparator (human_microbiome_stopfix: stopping-corrected).",
+    help="Vendored baseline script, or a separately named comparator (human_microbiome_stopfix: stopping-corrected; "
+    "human_microbiome_fixed_rounds: no saturation stop, exactly 1 + iter rounds).",
 )
 @click.option(
     "--iter", "iterations", type=int, required=True, help="Legacy iter argument (-1 = unlimited; pipeline: 25)."

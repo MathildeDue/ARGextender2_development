@@ -1,0 +1,11 @@
+--- a/targetAsm.pl
++++ b/targetAsm.pl
+@@ -276,7 +276,7 @@
+ 		if($prev_matches < $matches) { # Improvement
+ 			$prev_matches = $matches;
+ 		} else { # no improvement
+-			$reAsm = 0;
++			# $reAsm = 0;  # fixed rounds: no saturation stop
+ 		}
+ 		
+ 		# update iter

@@ -40,6 +40,8 @@ SCRIPTS = {
 # Separately named comparators derived from a vendored script (legacy/corrected/README.md). Never the baseline.
 COMPARATORS = {
     "human_microbiome_stopfix": Path("corrected/targetAsm_stopfix.pl"),
+    # the saturation stop removed: exactly 1 + iter recruitment/assembly rounds (needs iter >= 1)
+    "human_microbiome_fixed_rounds": Path("corrected/targetAsm_fixed_rounds.pl"),
 }
 COMPARATOR_CHECKSUMS = Path("corrected/checksums.sha256")
 ALL_SCRIPTS = {**SCRIPTS, **COMPARATORS}
@@ -255,6 +257,8 @@ def run_legacy(run: LegacyRun) -> dict[str, Any]:
             raise InputError(f"Input file not found: {path}")
     if run.iterations == 0 or run.threads < 1:
         raise InputError("iterations must be non-zero (-1 = unlimited) and threads >= 1")
+    if run.script == "human_microbiome_fixed_rounds" and run.iterations < 1:
+        raise InputError("human_microbiome_fixed_rounds needs iterations >= 1 (it has no saturation stop)")
 
     work_dir = run.resolved_work_dir().resolve()
     if work_dir.exists():
