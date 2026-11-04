@@ -64,6 +64,14 @@ def variants(ks: list[int]) -> list[tuple[str, tuple[str, ...], tuple[str, ...]]
     return [(f"sasm-k{k}", ("-k", str(k)), (*RECRUIT_FLAGS, "-sasm")) for k in ks]
 
 
+def upstream(path: str) -> Path:
+    """An input recorded by a run; ARGprofiler's CAMI Toy Gut results moved from results/ to
+    results_cami_toy_human_gut/ (results/ now holds Strain Madness), so fall back to the new location."""
+    p = Path(path)
+    moved = Path(path.replace("/results/", "/results_cami_toy_human_gut/", 1))
+    return p if p.is_file() or not moved.is_file() else moved
+
+
 def pool_of(direct: set[tuple[int, str]]) -> int:
     pairs = {i for i, m in direct if m != "s"}
     return 2 * len(pairs) + sum(1 for _, m in direct if m == "s")
@@ -144,7 +152,7 @@ def main() -> None:
             shutil.rmtree(d)
         # place the union of recruited reads once and label every read with the CAMI categories
         union = set().union(*recruited.values())
-        rs = StreamStore(Path(cfg["reads_1"]), Path(cfg["reads_2"]), Path(cfg["singletons"]), 0, 0)
+        rs = StreamStore(upstream(cfg["reads_1"]), upstream(cfg["reads_2"]), upstream(cfg["singletons"]), 0, 0)
         original = rs.names(union)
         fq = scratch / "union.fq"
         with fq.open("w") as h:
