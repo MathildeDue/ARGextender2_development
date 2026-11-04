@@ -7,8 +7,13 @@ For each strategy (arm) of a benchmark, on its final output contigs (<sample>.fa
                             positions come from the pipeline's own annotation (argextender.arg_hits,
                             the seeds of the benchmark), found the same way for every arm (also Perl)
   correct_flank_bp          flank bases that align contiguously to the true genome around the ARG
-                            (the validated CAMI scorer: minimap2 -x asm5 on the sample's genomes)
-  unscored_bp               flank bases the truth cannot judge (N gaps, ends of draft genomes)
+                            (the validated CAMI scorer: minimap2 -x asm5 on the sample's genomes),
+                            counted once per base: the scorer scores each gene side from the gene to
+                            the contig end, so on a contig with several ARGs the bases between them
+                            belong to several sides; a base is correct if any side scores it correct
+                            (a side's correct bases are the run next to the gene end)
+  unscored_bp               flank bases the truth cannot judge (N gaps, ends of draft genomes) and
+                            no side scores correct
   pct_correct               correct / (total flank - unscored)
   wall_h, peak_gb           run time and peak memory of the run (manifest, time.txt)
 
@@ -36,7 +41,7 @@ from cami_evaluate import build_index, score_contigs
 
 from argextender.arg_hits import find_arg_hits
 from argextender.eval.cami import load_truth
-from argextender.eval.refscore import summary
+from argextender.eval.refscore import Assessment
 from argextender.targets import read_fasta_records
 
 
@@ -49,12 +54,45 @@ def n50(lengths: list[int]) -> int:
     return 0
 
 
-def arg_bp(length: int, spans: list[tuple[int, int]]) -> int:
-    """Bases covered by the ARG hits (1-based inclusive spans, possibly overlapping)."""
-    covered = bytearray(length)
-    for a, b in spans:
-        covered[min(a, b) - 1 : max(a, b)] = b"\x01" * (abs(b - a) + 1)
-    return sum(covered)
+def mark(mask: bytearray, x: Assessment, side: str, skip: int, n: int) -> None:
+    """Set the contig bases `skip` .. `skip + n` (counted outwards from the gene end) of one gene side."""
+    rightwards = (side == "down") == (x.locus.strand == "+")  # increasing genome coordinates outwards
+    if (x.aln.strand == "+") == rightwards:  # contig coordinates increase outwards
+        lo, hi = x.gene_q1 + skip, x.gene_q1 + skip + n
+    else:
+        lo, hi = x.gene_q0 - skip - n, x.gene_q0 - skip
+    lo, hi = max(lo, 0), min(hi, len(mask))
+    if hi > lo:
+        mask[lo:hi] = b"\x01" * (hi - lo)
+
+
+def flank_bases(
+    contigs: dict[str, str], spans: dict[str, list[tuple[int, int]]], chosen: list[Assessment]
+) -> tuple[int, int, int]:
+    """Total, correct and unscored flank bases, each base counted once."""
+    correct: dict[str, bytearray] = {}
+    unscored: dict[str, bytearray] = {}
+    for x in chosen:
+        n = len(contigs[x.contig])
+        for side in ("up", "down"):
+            s = getattr(x, side)
+            mark(correct.setdefault(x.contig, bytearray(n)), x, side, 0, s.correct)
+            mark(unscored.setdefault(x.contig, bytearray(n)), x, side, s.correct + s.incorrect, s.unscored)
+    total = good = unknown = 0
+    for c, hits in spans.items():
+        n = len(contigs[c])
+        gene = bytearray(n)
+        for a, b in hits:
+            gene[min(a, b) - 1 : max(a, b)] = b"\x01" * (abs(b - a) + 1)
+        ok, un = correct.get(c, bytearray(n)), unscored.get(c, bytearray(n))
+        for i in range(n):
+            if not gene[i]:
+                total += 1
+                if ok[i]:
+                    good += 1
+                elif un[i]:
+                    unknown += 1
+    return total, good, unknown
 
 
 def peak_gb(run: Path) -> float | str:
@@ -97,14 +135,12 @@ def main() -> None:
                 rows.append({"sample": sample, "strategy": arm, "status": "no finished run"})
                 continue
             m = json.loads((run / f"{sample}.run_manifest.json").read_text())
-            contigs = dict(read_fasta_records(fasta))
+            contigs = {h.split()[0]: s for h, s in read_fasta_records(fasta)}  # as the scorer names them
             spans: dict[str, list[tuple[int, int]]] = {}
             for h in find_arg_hits(list(contigs.items()), seeds):
                 spans.setdefault(h.contig, []).append((h.contig_start, h.contig_end))
-            flank = sum(len(contigs[c]) - arg_bp(len(contigs[c]), s) for c, s in spans.items())
-            chosen, off, scored = score_contigs(fasta, truth, a.minimap2, index, a.threads)
-            final = summary(chosen, off, scored, truth.loci)
-            correct, unscored = int(final["correct_flank_bp_all"]), int(final["unscored_bp_all"])
+            chosen, _, _ = score_contigs(fasta, truth, a.minimap2, index, a.threads)
+            flank, correct, unscored = flank_bases(contigs, spans, chosen)
             lengths = [len(s) for s in contigs.values()]
             rows.append(
                 {
