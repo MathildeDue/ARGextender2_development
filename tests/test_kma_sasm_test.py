@@ -1,7 +1,7 @@
 """slurm/kma_sasm_test.py on a saved round built from the F1 fixture, with the real KMA 1.6.18 and minimap2.
 
-The round's recruitment is first made with the production flags, so the script's `align` variant must
-reproduce it exactly; every variant's reads are placed and labelled with the CAMI categories.
+The round's recruitment is first made with the production flags (the run's own recruitment, the
+baseline); every variant's reads and the baseline's are placed and labelled with the CAMI categories.
 """
 
 from __future__ import annotations
@@ -88,12 +88,15 @@ def test_kma_sasm_test_script(tmp_path: Path) -> None:
     args += ["--truth-root", str(truth_root), "--panres-meta", str(meta), "--threads", "2", "--out", str(out)]
     res = subprocess.run(args, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr[-3000:]
-    assert "reproduces the run's recruitment in 1/1 cases" in res.stdout
+    assert "1 cases, 2 KMA runs without alignment" in res.stdout
     rows = {r["variant"]: r for r in csv.DictReader((out / "variants.tsv").open(), delimiter="\t")}
-    assert list(rows) == ["align", "align-k25", "sasm-k25", "align-k31", "sasm-k31"]
-    assert rows["align"]["equals_run"] == "1" and int(rows["align"]["recruited"]) > 100
-    for r in rows.values():
+    assert list(rows) == ["run", "sasm-k25", "sasm-k31"]
+    assert int(rows["run"]["recruited"]) > 100 and rows["run"]["kma_cpu_s"] == ""
+    for name in ("sasm-k25", "sasm-k31"):
+        r = rows[name]
         assert r["index_exit"] == "0" and r["kma_exit"] == "0" and float(r["kma_cpu_s"]) >= 0
+        assert r["frag_written"] == "1" and int(r["shared_with_run"]) > 0
+    for r in rows.values():
         if r["frag_written"] == "1":
             cats = sum(int(v) for k, v in r.items() if k.startswith("cat_"))
             assert cats == int(r["recruited"])
