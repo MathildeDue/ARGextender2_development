@@ -9,7 +9,7 @@ description = "ARGextender 2.0: iterative read recruitment and targeted assembly
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11"
-dependencies = ["click>=8", "pydantic>=2", "PyYAML>=6"]
+dependencies = ["click>=8", "pydantic>=2", "PyYAML>=6", "networkx>=3.4"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "mypy", "types-PyYAML"]
@@ -35,3 +35,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 python_version = "3.11"
 strict = true
 files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["networkx", "networkx.*"]
+ignore_missing_imports = true

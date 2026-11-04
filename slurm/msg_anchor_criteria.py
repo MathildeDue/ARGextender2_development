@@ -28,8 +28,7 @@ from msg_kma_detection import build_cases  # noqa: E402
 
 from argextender.eval.align import revcomp  # noqa: E402
 from argextender.eval.truth import read_fasta  # noqa: E402
-from argextender.graph.gfa import parse_gfa  # noqa: E402
-from argextender.graph.kma_segments import (  # noqa: E402
+from argextender.graph.archive.kma_segments import (  # noqa: E402
     DETECTION_FLAGS,
     anchor_call,
     best_window,
@@ -37,6 +36,7 @@ from argextender.graph.kma_segments import (  # noqa: E402
     parse_sam,
     weight_for,
 )
+from argextender.graph.gfa import parse_gfa  # noqa: E402
 
 LINK_OVERLAP = 87
 LOCAL = (0.90, 0.95, 0.97, 0.98, 0.99)

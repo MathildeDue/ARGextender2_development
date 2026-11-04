@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# HISTORICAL: uses graph options retired with D56 (--graph-policy, --graph-anchor-rule, --graph-depth);
+# it documents earlier jobs and runs only with commit 920a47c or earlier.
 # A/B/C pilot (plan 08, docs/planning/08_ABC_plan.md): 15 recruitment rounds in total
 # (rounds 1-15, fixed-rounds) for every arm; KMA 1.6.18 and SPAdes 3.15.5 from
 # argextender-dev; the same reads, 27-gene fixture database (seeds) and flags.

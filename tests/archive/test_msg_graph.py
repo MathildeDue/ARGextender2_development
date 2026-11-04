@@ -1,4 +1,5 @@
-"""M-sg graph handling on real SPAdes 3.15.5 graphs of the synthetic fixtures and on hand-made GFA."""
+"""Retired graph-target code (argextender.graph.archive, replaced by graph_selection in D56) on real SPAdes
+3.15.5 graphs of the synthetic fixtures and on hand-made GFA. GFA parsing: tests/test_gfa.py."""
 
 from __future__ import annotations
 
@@ -7,63 +8,13 @@ from pathlib import Path
 import pytest
 
 from argextender.eval.truth import read_fasta
-from argextender.graph.gfa import GraphError, parse_gfa
-from argextender.graph.neighbourhood import find_arg_segments, neighbourhood, write_targets
+from argextender.graph.archive.neighbourhood import find_arg_segments, neighbourhood, write_targets
+from argextender.graph.gfa import parse_gfa
 
-DATA = Path(__file__).resolve().parent / "fixtures" / "data"
+DATA = Path(__file__).resolve().parents[1] / "fixtures" / "data"
 GRAPHS = DATA / "strain_graphs"
 DB = read_fasta(DATA / "panres2_filtered_subset_m2.fasta")
 SEED = [("pan_27", DB["pan_27"])]
-
-
-# --- parsing --------------------------------------------------------------------------------
-
-
-def test_parse_spades_strain_graph() -> None:
-    g = parse_gfa(GRAPHS / "F3_round000_strain_graph.gfa")
-    assert sorted(g.segments, key=int) == ["3", "5", "7", "9", "11"]
-    assert len(g.links) == 4 and g.max_overlap == 87 and not g.paths and not g.header
-    s = g.segments["11"]
-    assert len(s.sequence) == 879 and s.depth == pytest.approx(23.5859) and s.kmer_count == 18680
-    assert g.ends("11") == {"left": set(), "right": {("3", "right"), ("5", "right"), ("7", "left"), ("9", "left")}} or (
-        len(g.ends("11")["left"]) == 2 and len(g.ends("11")["right"]) == 2
-    )
-
-
-def test_link_ends_follow_orientation(tmp_path: Path) -> None:
-    gfa = tmp_path / "g.gfa"
-    gfa.write_text("S\ta\tACGT\nS\tb\tACGT\nS\tc\tACGT\nL\ta\t+\tb\t+\t2M\nL\tc\t-\ta\t-\t2M\n")
-    g = parse_gfa(gfa)
-    assert g.ends("a") == {"left": set(), "right": {("b", "left"), ("c", "left")}}
-    assert g.ends("b") == {"left": {("a", "right")}, "right": set()}
-    # c- -> a- is a+ -> c+ read backwards: it joins a's right end to c's left end
-    assert g.ends("c") == {"left": {("a", "right")}, "right": set()}
-
-
-def test_final_graph_paths_are_parsed() -> None:
-    g = parse_gfa(GRAPHS / "F4_round000_assembly_graph.gfa")
-    assert len(g.paths) == 5 and all(len(p) == 1 for p in g.paths.values())
-
-
-@pytest.mark.parametrize(
-    ("text", "message"),
-    [
-        ("S\ta\tACGT\nL\ta\t+\tz\t+\t2M\n", "missing segments"),
-        ("S\ta\tACGT\nS\ta\tACGT\n", "duplicate"),
-        ("S\ta\tACGT\nS\tb\tACGT\nL\ta\t+\tb\t+\t2X\n", "unsupported overlap"),
-        ("W\tsample\n", "unsupported GFA record"),
-    ],
-)
-def test_malformed_graphs_are_rejected(tmp_path: Path, text: str, message: str) -> None:
-    gfa = tmp_path / "bad.gfa"
-    gfa.write_text(text)
-    with pytest.raises(GraphError, match=message):
-        parse_gfa(gfa)
-
-
-def test_missing_graph_file(tmp_path: Path) -> None:
-    with pytest.raises(GraphError, match="not found"):
-        parse_gfa(tmp_path / "strain_graph.gfa")
 
 
 # --- ARG segments and neighbourhoods on the fixtures' real graphs --------------------------------
@@ -168,11 +119,11 @@ def test_no_arg_segment(tmp_path: Path) -> None:
     assert find_arg_segments(g, SEED) == [] and neighbourhood(g, []).segments == []
 
 
-# --- KMA-based ARG-segment detection (argextender.graph.kma_segments) ------------------------
+# --- KMA-based ARG-segment detection (argextender.graph.archive.kma_segments) ------------------------
 
 
 def test_kma_sam_detection_on_the_f4_strain_graph() -> None:
-    from argextender.graph.kma_segments import arg_alignments, parse_sam
+    from argextender.graph.archive.kma_segments import arg_alignments, parse_sam
 
     sam = GRAPHS / "F4_round000_segments_vs_pan27_pan81.kma1.6.18.sam"
     g = parse_gfa(GRAPHS / "F4_round000_strain_graph.gfa")
@@ -188,7 +139,7 @@ def test_kma_sam_detection_on_the_f4_strain_graph() -> None:
 
 
 def test_local_window_trims_unrelated_flank() -> None:
-    from argextender.graph.kma_segments import best_window, cigar_ops
+    from argextender.graph.archive.kma_segments import best_window, cigar_ops
 
     # 400 matching bases, then an unrelated tail forced into the alignment (mismatches and gaps)
     ops = cigar_ops("400=" + "1X2=3I1X1D" * 40)
@@ -200,7 +151,7 @@ def test_local_window_trims_unrelated_flank() -> None:
 
 
 def test_cigar_with_plain_m_is_refused(tmp_path: Path) -> None:
-    from argextender.graph.kma_segments import parse_cigar
+    from argextender.graph.archive.kma_segments import parse_cigar
 
     with pytest.raises(ValueError, match="uses M"):
         parse_cigar("100M")
@@ -305,11 +256,11 @@ def test_policies_agree_on_the_small_fixture_graphs(name: str) -> None:
 
 # --- recruitment anchors vs candidate ARG hits (kma_segments.anchor_call) --------------------
 
-ANCHORS = Path(__file__).parent / "fixtures" / "data" / "anchor_criteria"
+ANCHORS = DATA / "anchor_criteria"
 
 
 def anchor_labels() -> dict[str, str]:
-    from argextender.graph.kma_segments import anchor_call, parse_sam
+    from argextender.graph.archive.kma_segments import anchor_call, parse_sam
 
     calls = {a.query: anchor_call(a, 87) for a in parse_sam(ANCHORS / "cases_vs_27genes.kma1.6.18.sam", local=False)}
     return {q: "anchor" if c.anchor else "reject" for q, c in calls.items()}
@@ -325,7 +276,7 @@ def test_anchor_criterion_matches_every_labelled_case() -> None:
 
 
 def test_f6_homolog_is_a_candidate_but_not_an_anchor() -> None:
-    from argextender.graph.kma_segments import anchor_call, parse_sam
+    from argextender.graph.archive.kma_segments import anchor_call, parse_sam
 
     alignments = {a.query: a for a in parse_sam(ANCHORS / "cases_vs_27genes.kma1.6.18.sam", local=False)}
     homolog = anchor_call(alignments["F6_round025_seg5"], 87)
@@ -354,7 +305,7 @@ def test_anchor_keeps_partials_reverse_indels_and_allele_branches() -> None:
 
 
 def test_anchor_window_trims_forced_flank_but_not_divergence() -> None:
-    from argextender.graph.kma_segments import SamAlignment, anchor_call
+    from argextender.graph.archive.kma_segments import SamAlignment, anchor_call
 
     def aln(cigar: str) -> SamAlignment:
         return SamAlignment("q", "pan_27", False, 0, 0, 0, 0, 0, 0, 0, 0, "", cigar)

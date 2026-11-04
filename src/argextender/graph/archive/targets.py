@@ -44,10 +44,10 @@ from argextender.assemble.spades import Assembly
 from argextender.errors import ToolError
 from argextender.eval.align import revcomp
 from argextender.extract.scaffolds import Selection
+from argextender.graph.archive.kma_segments import ANCHOR_IDENTITY, DETECTION_FLAGS, anchor_call, parse_sam
+from argextender.graph.archive.neighbourhood import ArgSegment, neighbourhood, write_targets
 from argextender.graph.bandage import BandageReduce
 from argextender.graph.gfa import GraphError, parse_gfa
-from argextender.graph.kma_segments import ANCHOR_IDENTITY, DETECTION_FLAGS, anchor_call, parse_sam
-from argextender.graph.neighbourhood import ArgSegment, neighbourhood, write_targets
 from argextender.recruit.kma import Kma, match_asm
 from argextender.tools import sha256_file
 

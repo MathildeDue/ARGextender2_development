@@ -38,8 +38,8 @@ from argextender.eval.align import revcomp
 from argextender.eval.legacy_score import read_clusters
 from argextender.eval.metrics import circular_distance, target_instances
 from argextender.eval.truth import Truth, load_truth, read_fasta
+from argextender.graph.archive.neighbourhood import find_arg_segments, neighbourhood
 from argextender.graph.gfa import Graph, parse_gfa
-from argextender.graph.neighbourhood import find_arg_segments, neighbourhood
 
 K = 31
 STEP = 10

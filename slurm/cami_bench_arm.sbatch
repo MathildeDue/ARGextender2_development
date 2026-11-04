@@ -2,17 +2,21 @@
 # One CAMI benchmark arm on a list of samples (one array task per sample), written to
 # runs/cami/<bench>/<arm>/<sample>/ (refuses to overwrite), so that one evaluation scores all arms of a
 # benchmark together and arms with different resources (C) can be submitted separately.
-# Settings exactly as slurm/cami_benchmark.sbatch (legacy-match arms) and slurm/cami_bench_bandage.sbatch
-# (D55 bandage-reduce arms): seeds = every PanRes v2.1.0 gene in the unfiltered <sample>.mapstat (D52),
-# streaming reads (D53), whole ARG-connected components (D48), 15 recruitment rounds (fixed-rounds),
+# Settings exactly as slurm/cami_bench_bandage.sbatch: seeds = every PanRes v2.1.0 gene in the unfiltered
+# <sample>.mapstat (D52), streaming reads (D53), graph targets = every strain-graph component holding a
+# Bandage anchor (D56; identity >= 90%, alignment >= 100 bp, D55), 15 recruitment rounds (fixed-rounds),
 # KMA 1.6.18, SPAdes 3.15.5 (argextender-dev), Bandage 0.9.0 + BLAST+ 2.17.0 (argextender-bandage).
-# Arms: A-scaffold, A-graph, B3-graph (legacy-match), A-graph-bandage, B3-graph-bandage (bandage-reduce,
-# identity >= 90%, alignment >= 100 bp), C (compat, schedule C: read recruitment only, one final assembly).
+# Arms: A-scaffold, A-graph-bandage, B3-graph-bandage, C (compat, schedule C: read recruitment only, one
+# final assembly). Experimental arms B3-graph-bandage-sasm-k25 and C-sasm-k25: the same without read
+# alignment in recruitment (kma -sasm, round targets indexed with k = 25). The KMA-anchored arms A-graph and B3-graph (legacy-match, D50) were retired with D56;
+# their existing runs came from commit 920a47c or earlier.
 # UPSTREAM_RESULTS (environment) = the ARGprofiler results directory holding the samples
 # (default results_cami_toy_human_gut). Reads the upstream ARGprofiler files only.
 #   sbatch --array=0-2 slurm/cami_bench_arm.sbatch bench_toy_extra A-scaffold sample_12 sample_15 sample_18
 #   sbatch --array=0-2 --cpus-per-task=16 --mem=120G --time=7-00:00:00 \
 #       slurm/cami_bench_arm.sbatch bench_toy_extra C sample_12 sample_15 sample_18
+#   sbatch --array=0-2 --cpus-per-task=16 --mem=64G --time=3-00:00:00 \
+#       slurm/cami_bench_arm.sbatch bench_sasm C-sasm-k25 sample_0 sample_2 sample_18
 #
 #SBATCH --job-name=argx_cami_bench_arm
 #SBATCH --partition=standard
@@ -40,17 +44,18 @@ UPRES=$UPSTREAM/${UPSTREAM_RESULTS:-results_cami_toy_human_gut}
 READS=$UPRES/trimmed_dedup/paired_end/$SAMPLE/$SAMPLE
 MAPSTAT=$UPRES/kma_panres/paired_end/$SAMPLE/$SAMPLE.mapstat
 PANRES=$UPSTREAM/prerequisites/manual_panres/v2.1.0/panres_genes.fa
-LEGACY=(--profile msg --target-source strain-graph --graph-policy component --graph-anchor-rule legacy-match)
-BANDAGE=(--profile msg --target-source strain-graph --graph-policy component
-         --graph-anchor-rule bandage-reduce --bandage-prefix "$ENV_ROOT/argextender-bandage"
+BANDAGE=(--profile msg --target-source strain-graph --bandage-prefix "$ENV_ROOT/argextender-bandage"
          --bandage-min-identity 90 --bandage-min-alignment 100)
+SASM=(--recruit-skip-alignment --recruit-kmer-size 25)
 case $ARM in
     A-scaffold)       ARM_ARGS=(--profile compat --schedule A) ;;
-    A-graph)          ARM_ARGS=("${LEGACY[@]}" --schedule A) ;;
-    B3-graph)         ARM_ARGS=("${LEGACY[@]}" --schedule B --assemble-every 3) ;;
+    A-graph|B3-graph) echo "error: $ARM (KMA anchors, legacy-match) was retired with D56; use commit 920a47c" >&2
+                      exit 2 ;;
     A-graph-bandage)  ARM_ARGS=("${BANDAGE[@]}" --schedule A) ;;
     B3-graph-bandage) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3) ;;
     C)                ARM_ARGS=(--profile compat --schedule C) ;;
+    B3-graph-bandage-sasm-k25) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 "${SASM[@]}") ;;
+    C-sasm-k25)       ARM_ARGS=(--profile compat --schedule C "${SASM[@]}") ;;
     *) echo "error: unknown arm $ARM" >&2; exit 2 ;;
 esac
 for f in "${READS}_1.dedup.fastq" "${READS}_2.dedup.fastq" "${READS}_singleton.dedup.fastq" "$MAPSTAT" "$PANRES"; do

@@ -34,9 +34,9 @@ from pathlib import Path
 from typing import Any
 
 from argextender.eval.cami import load_truth
+from argextender.graph.archive.neighbourhood import ArgSegment, neighbourhood
 from argextender.graph.bandage import BandageReduce
 from argextender.graph.gfa import parse_gfa
-from argextender.graph.neighbourhood import ArgSegment, neighbourhood
 
 IDENTITY = (0, 80, 85, 90, 92, 95, 97, 99)
 ALIGNMENT = (0, 50, 100, 150, 200, 300, 500)

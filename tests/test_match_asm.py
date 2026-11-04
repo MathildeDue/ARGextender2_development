@@ -1,23 +1,21 @@
-"""Original-compatible graph anchors (`legacy-match`): targetAsm.pl's matchAsm applied to graph segments.
+"""The legacy scaffold selection's matchAsm (`argextender.recruit.kma.match_asm`) equals targetAsm.pl's.
 
 The Perl `matchAsm` is taken read-only from the vendored script and run with perl on the same `.frag.gz`
-as the Python selection, so the selection logic is compared with the original itself.
+as the Python selection, so the selection logic is compared with the original itself. (The retired
+`legacy-match` graph-anchor rule, D50, applied the same selection to graph segments; its end-to-end test
+was removed with the rule, D56.)
 """
 
 from __future__ import annotations
 
 import gzip
-import json
 import re
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
 
 import pytest
-from test_msg_workflow import cfg, env, records, targets_table  # noqa: F401  (env is a fixture)
 
-from argextender.orchestrator import run_workflow
 from argextender.recruit.kma import match_asm
 
 LEGACY = Path(__file__).resolve().parents[1] / "legacy"
@@ -55,22 +53,3 @@ def test_python_selection_equals_perl_match_asm(tmp_path: Path, script: str, cas
         for seq, query, template in FRAG_CASES[case]:
             h.write(f"{seq}\t1\t100\t0\t{len(seq)}\t{template}\t{query}\n")
     assert match_asm(frag) == perl_match_asm(LEGACY / script, frag, tmp_path / "perl.fasta")
-
-
-def test_legacy_match_mode_end_to_end(env: dict[str, Any]) -> None:  # noqa: F811
-    legacy = cfg(env, "legacy", graph_anchor_rule="legacy-match")
-    m = run_workflow(legacy)
-    assert m["config"]["graph_anchor_rule"] == "legacy-match" and m["target_fallbacks"] == []
-    r0 = legacy.work_dir / "round_000"
-    prov = json.loads((r0 / "targets_provenance.json").read_text())
-    assert prov["anchor_rule"] == "legacy-match" and "candidate_only" not in prov
-    # the stand-in KMA selection reports the first segment (the ARG segment "2") against pan_27
-    assert [x["segment"] for x in prov["legacy_match"]] == ["2"] and prov["legacy_match"][0]["template"] == "pan_27"
-    assert (r0 / "graph_select.frag.gz").is_file() and not (r0 / "graph_vs_seeds.sam").exists()
-    # the selection command is exactly targetAsm.pl's (-ID 50 -na -nc -a -proxi -0.7)
-    calls = Path(env["tmp"] / "calls.txt").read_text().splitlines()
-    sel = [c for c in calls if "graph_select" in c][0]
-    assert " -ID 50 -na -nc -a -proxi -0.7 " in f" {sel} " and "-sam" not in sel and "-mrs" not in sel
-    # whole component, one reference per segment, as with the D49 rule
-    assert records(r0 / "next_targets.fasta")[0] == "seg_2_arg"
-    assert targets_table(legacy.out_prefix)[0]["policy"] == "component"

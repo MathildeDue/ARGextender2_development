@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -14,6 +15,43 @@ from argextender.stop import STOP_RULES
 
 # Tool versions for ARGextender 2.0 (plan D7, D44).
 DEV_VERSIONS = {"kma": "1.6.18", "spades.py": "3.15.5"}
+
+# Graph settings retired by D56 (graph targets are always Bandage anchors + whole components), with the
+# value that matches what the current code does; a checkpoint holding another value cannot be resumed.
+RETIRED_GRAPH_SETTINGS = {
+    "graph_policy": "component",
+    "graph_depth": 1,
+    "graph_min_length": 0,
+    "graph_anchor_rule": "bandage-reduce",
+}
+
+
+def graph_anchor_rule(config: dict[str, Any]) -> str | None:
+    """The graph-anchor rule a recorded run used (None for scaffold targets): the setting if recorded;
+    otherwise bandage-reduce for D56 runs (they record bandage_filters) and the D49 rule before D54."""
+    if config.get("target_source", "scaffolds") == "scaffolds":
+        return None
+    if "graph_anchor_rule" in config:
+        return str(config["graph_anchor_rule"])
+    return "bandage-reduce" if "bandage_filters" in config else "seed-consistent"
+
+
+def upgrade_config(config: dict[str, Any]) -> dict[str, Any]:
+    """A checkpoint's config without the retired graph settings (D56), if the run means the same thing now.
+
+    Scaffold-target runs never used them; graph runs must have used whole components with Bandage anchors.
+    """
+    out = {k: v for k, v in config.items() if k not in RETIRED_GRAPH_SETTINGS}
+    if out.get("target_source", "scaffolds") == "scaffolds":
+        return out
+    changed = [k for k, v in RETIRED_GRAPH_SETTINGS.items() if k in config and config[k] != v]
+    if changed:
+        raise ValueError(
+            "this run used retired graph settings ("
+            + ", ".join(f"{k}={config[k]!r}" for k in changed)
+            + "); resume it with commit 920a47c or earlier"
+        )
+    return out
 
 
 class RunConfig(BaseModel):
@@ -59,28 +97,15 @@ class RunConfig(BaseModel):
     keep_round_files: bool = True
     target_source: str = Field(
         "scaffolds",
-        description="next-round targets: scaffolds (legacy selection, compat) or the ARG neighbourhood of "
-        "strain-graph / final-graph (profile msg, M-sg)",
-    )
-    graph_policy: str = Field(
-        "component",
-        description="msg: 'component' = every segment of every ARG-connected component (default, plan D48); "
-        "'one-link' = ARG segments + segments within graph_depth links (control)",
-    )
-    graph_depth: int = 1  # links from ARG segments (msg, one-link policy only)
-    graph_min_length: int = 0  # minimum neighbour length (msg, one-link policy only)
-    graph_anchor_rule: str = Field(
-        "bandage-reduce",
-        description="msg: graph anchors by 'bandage-reduce' (default, D55: segments with a filtered BLAST hit "
-        "by Bandage reduce, D54), 'legacy-match' (D50: targetAsm.pl's KMA selection and matchAsm on the "
-        "segments, no further threshold) or 'seed-consistent' (D49, >= 0.97 substitution identity; comparison)",
+        description="next-round targets: scaffolds (legacy selection, compat) or, profile msg, every connected "
+        "component of the strain-graph / final-graph holding a Bandage anchor (D56)",
     )
     bandage_prefix: Path | None = Field(
-        None, description="bandage-reduce: environment whose bin/ supplies Bandage, blastn and makeblastdb"
+        None, description="graph targets: environment whose bin/ supplies Bandage, blastn and makeblastdb"
     )
     bandage_filters: dict[str, float] | None = Field(
         None,
-        description="bandage-reduce: Bandage BLAST hit filters (identity %, alignment_length bp, query_coverage %, "
+        description="graph targets: Bandage BLAST hit filters (identity %, alignment_length bp, query_coverage %, "
         "evalue, bitscore); None = the default filters (D55: identity >= 90, alignment_length >= 100); "
         "{} = no filter (every hit, Bandage's own default)",
     )
@@ -137,10 +162,6 @@ class RunConfig(BaseModel):
             raise ValueError("profile msg needs --target-source strain-graph or final-graph")
         if self.schedule == "C" and self.target_source != "scaffolds":
             raise ValueError("schedule C builds no intermediate targets; leave --target-source at scaffolds")
-        if self.graph_anchor_rule not in ("seed-consistent", "legacy-match", "bandage-reduce"):
-            raise ValueError("graph_anchor_rule must be legacy-match, seed-consistent or bandage-reduce")
-        if self.bandage_filters is not None and self.graph_anchor_rule != "bandage-reduce":
-            raise ValueError("bandage_filters apply to graph_anchor_rule bandage-reduce only")
         f = self.bandage_filter_values
         unknown = sorted(set(f) - set(FILTER_FLAGS))
         if unknown:
@@ -149,12 +170,6 @@ class RunConfig(BaseModel):
             raise ValueError("Bandage identity and query_coverage filters must be between 0 and 100")
         if f.get("alignment_length", 1) < 1 or f.get("evalue", 1) <= 0 or f.get("bitscore", 0) < 0:
             raise ValueError("Bandage filters: alignment_length >= 1, evalue > 0, bitscore >= 0")
-        if self.graph_policy not in ("component", "one-link"):
-            raise ValueError("graph_policy must be component or one-link")
-        if self.graph_depth < 1 or self.graph_min_length < 0:
-            raise ValueError("graph_depth must be >= 1 and graph_min_length >= 0")
-        if self.graph_policy == "component" and (self.graph_depth != 1 or self.graph_min_length != 0):
-            raise ValueError("graph_depth and graph_min_length apply to the one-link policy only")
         return self
 
     @model_validator(mode="after")
@@ -189,9 +204,7 @@ class RunConfig(BaseModel):
 
     @property
     def uses_bandage(self) -> bool:
-        return (
-            self.profile == "msg" and self.target_source != "scaffolds" and self.graph_anchor_rule == "bandage-reduce"
-        )
+        return self.profile == "msg" and self.target_source != "scaffolds"
 
     @property
     def final_annotation_db(self) -> Path | None:

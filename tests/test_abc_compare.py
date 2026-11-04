@@ -35,7 +35,6 @@ ARM_SETTINGS: dict[str, dict[str, Any]] = {
         "profile": "msg",
         "target_source": "strain-graph",
         "schedule": "A",
-        "graph_anchor_rule": "legacy-match",
     },
     "A-scaffold": {"profile": "compat", "target_source": "scaffolds", "schedule": "A"},
     "B3-graph": {
@@ -43,7 +42,6 @@ ARM_SETTINGS: dict[str, dict[str, Any]] = {
         "target_source": "strain-graph",
         "schedule": "B",
         "assemble_every": 3,
-        "graph_anchor_rule": "legacy-match",
     },
     "C": {"profile": "compat", "target_source": "scaffolds", "schedule": "C"},
 }
@@ -75,6 +73,7 @@ def pilot(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
             tool_prefix=prefix,
             stop_rule="fixed-rounds",
             max_loop_rounds=ROUNDS - 1,
+            bandage_prefix=prefix if settings["target_source"] != "scaffolds" else None,  # the stand-in Bandage
             **settings,
         )
         run_workflow(cfg)
@@ -88,7 +87,6 @@ def run_analysis(pilot: dict[str, Path], **kw: Any) -> tuple[dict[str, list[dict
         "arms": list(ARM_SETTINGS),
         "seed": "pan_27",
         "rounds": ROUNDS,
-        "expected_anchor_rule": "legacy-match",  # the pilot's graph arms (stand-in KMA)
     }
     args.update(kw)
     return analyse(
@@ -172,19 +170,21 @@ def test_graph_arms_must_use_the_expected_anchor_rule(pilot: dict[str, Path], tm
     shutil.copytree(pilot["runs"], runs, symlinks=True)
     tables, problems = run_analysis(pilot, runs=runs)
     assert problems == [] and {r["arm"]: r["anchor_rule"] for r in tables["summary"]} == {
-        "A-graph": "legacy-match",
+        "A-graph": "bandage-reduce",  # D56 runs record no anchor rule: always Bandage
         "A-scaffold": "",
-        "B3-graph": "legacy-match",
+        "B3-graph": "bandage-reduce",
         "C": "",
     }
     manifest = runs / "B3-graph" / SC / f"{SC}.run_manifest.json"
     m = json.loads(manifest.read_text())
-    del m["config"]["graph_anchor_rule"]  # a run from before the setting existed: the D49 rule
+    m["config"]["graph_anchor_rule"] = "legacy-match"  # a KMA-anchored run from before D56
     manifest.write_text(json.dumps(m))
     tables, problems = run_analysis(pilot, runs=runs)
-    assert problems == [f"{SC}/B3-graph: graph anchor rule seed-consistent, expected legacy-match"]
+    assert problems == [f"{SC}/B3-graph: graph anchor rule legacy-match, expected bandage-reduce"]
+    del m["config"]["graph_anchor_rule"], m["config"]["bandage_filters"]  # a run from before D54: the D49 rule
+    manifest.write_text(json.dumps(m))
     _, problems = run_analysis(pilot, runs=runs, expected_anchor_rule="seed-consistent")
-    assert problems == [f"{SC}/A-graph: graph anchor rule legacy-match, expected seed-consistent"]
+    assert problems == [f"{SC}/A-graph: graph anchor rule bandage-reduce, expected seed-consistent"]
 
 
 # --- the CAMI evaluation (slurm/cami_evaluate.py) on a CAMI-shaped truth built from the F1 fixture ----------------
@@ -278,7 +278,7 @@ def test_cami_evaluation_end_to_end(pilot: dict[str, Path], tmp_path: Path) -> N
     # the stand-in assembler writes synthetic flanks around the real gene: every assessed flank is a join
     final = {r["arm"]: r for r in tab["summary"]}
     assert all(int(final[a]["final_incorrect_joins"]) > 0 for a in ARM_SETTINGS)
-    assert {final[a]["graph_anchor_rule"] for a in ("A-graph", "B3-graph")} == {"legacy-match"}
+    assert {final[a]["graph_anchor_rule"] for a in ("A-graph", "B3-graph")} == {"bandage-reduce"}
     for a in ARM_SETTINGS:  # resources and pool growth recorded per strategy
         r = final[a]
         assert r["status"] == "completed (4 rounds)" and int(r["disk_bytes_run"]) > 0 and int(r["pool_reads_max"]) > 0

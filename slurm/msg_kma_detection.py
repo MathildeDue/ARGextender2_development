@@ -5,7 +5,7 @@ Builds synthetic segment-like sequences from the fixture genes with known truth
 100 bp and 88 bp limits, the 87 bp k-mer overlap of a neighbour,
 substitutions around 90% identity, insertions, deletions, an allele, decoys
 and random sequence), aligns them with KMA (legacy selection flags + -sam,
-`argextender.graph.kma_segments`) and, for comparison, with the gapless Python
+`argextender.graph.archive.kma_segments`) and, for comparison, with the gapless Python
 aligner, and compares both with the truth. Writes cases.fasta, truth.tsv,
 results.tsv; exits 1 if KMA misclassifies any case.
 
@@ -24,7 +24,7 @@ from pathlib import Path
 from argextender.arg_hits import local_hit
 from argextender.eval.align import revcomp
 from argextender.eval.truth import read_fasta
-from argextender.graph.kma_segments import DETECTION_FLAGS, arg_alignments, parse_sam
+from argextender.graph.archive.kma_segments import DETECTION_FLAGS, arg_alignments, parse_sam
 
 LINK_OVERLAP = 87
 SEEDS = ("pan_27", "pan_81")  # an allele pair of one PanRes cluster (1 substitution)

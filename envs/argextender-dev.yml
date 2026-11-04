@@ -22,6 +22,7 @@ dependencies:
   - click
   - pydantic>=2
   - pyyaml
+  - networkx=3.4.2  # graph component selection (D56; added 2026-11-04, job 190239)
   # development tools
   - pytest
   - ruff

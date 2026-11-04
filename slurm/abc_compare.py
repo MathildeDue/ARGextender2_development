@@ -35,6 +35,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from argextender.config import graph_anchor_rule
 from argextender.eval.legacy_score import context_coverage, read_clusters, summary_metrics
 from argextender.eval.metrics import (
     RECRUITMENT_WINDOWS,
@@ -272,10 +273,8 @@ def settings_problems(reference: dict[str, Any], arm: dict[str, Any], work_ref: 
 
 
 def anchor_rule(m: dict[str, Any]) -> str | None:
-    """The graph-anchor rule of a graph-target run; manifests from before the setting used D49."""
-    if m["config"].get("target_source", "scaffolds") == "scaffolds":
-        return None
-    return m["config"].get("graph_anchor_rule", "seed-consistent")
+    """The graph-anchor rule of a graph-target run (argextender.config.graph_anchor_rule)."""
+    return graph_anchor_rule(m["config"])
 
 
 def analyse(

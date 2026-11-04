@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from argextender.config import graph_anchor_rule
 from argextender.eval.cami import CamiTruth, load_truth
 from argextender.eval.refreads import (
     MINIMAP2_READS,
@@ -216,9 +217,7 @@ def main() -> None:
                 "recruitment_rounds": n_rounds,
                 "assembly_rounds": ",".join(map(str, m.get("assembly_rounds", []))),
                 "stopped_by": m["stopped_by"],
-                "graph_anchor_rule": m["config"].get("graph_anchor_rule", "")
-                if m["config"].get("target_source") != "scaffolds"
-                else "",
+                "graph_anchor_rule": graph_anchor_rule(m["config"]) or "",
                 **{f"final_{k}": v for k, v in final.items()},
                 **{k: v for k, v in last.items() if k.startswith("cumulative_")},
                 "absolute_recall": "not computed (needs every read placed; recall here is relative to the union "

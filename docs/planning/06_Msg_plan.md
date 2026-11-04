@@ -1,5 +1,7 @@
 # M-sg plan: strain-graph targets
 
+> **Update 2026-11-04 (D56, `02_development_plan.md`):** graph targets are now only whole components holding a Bandage anchor, selected with NetworkX in `src/argextender/graph/graph_selection.py`. The one-link policy, `--graph-policy/--graph-depth/--graph-min-length` and the KMA anchor rules (`legacy-match`, `seed-consistent`, `--graph-anchor-rule`) described below are retired; their code is in `src/argextender/graph/archive/`.
+
 2026-10-25, updated 2026-10-26 · Status: **whole-component policy (D48, default) and one-link control implemented and unit-tested (profile `msg`); integration experiment prepared, not submitted** (decisions of 2026-10-25: four legacy outputs unchanged, no joined contexts; separate unchanged segments; pinned KMA for ARG segments; scaffold mode as unchanged control) · Plan references: §7.2, D38, D39, D40, D42; investigation §11.3, §13
 
 M-sg replaces the legacy scaffold selection, as the source of the next round's recruitment targets, by the ARG-associated segments of SPAdes' `strain_graph.gfa` and their directly linked neighbours. Everything else stays as in M3 (`compat`): KMA 1.6.18, SPAdes 3.15.5, schedule A, the same stop rule and rounds. It is measured on its own, before and separately from the A/B/C comparison (D40).

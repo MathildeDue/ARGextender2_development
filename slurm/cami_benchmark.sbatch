@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# HISTORICAL: uses graph options retired with D56 (--graph-policy, --graph-anchor-rule, --graph-depth);
+# it documents earlier jobs and runs only with commit 920a47c or earlier.
 # CAMI A/B/C benchmark: A-scaffold, A-graph, B(3)-graph on the five CAMI toy human-gut samples, with the
 # design of ARGextender 2.0: seeds = every PanRes v2.1.0 gene in the unfiltered <sample>.mapstat (D52),
 # streaming read handling (--read-store stream), legacy-match graph anchors (D50), whole ARG-connected

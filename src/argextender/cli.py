@@ -162,43 +162,26 @@ def make_config(**kw: Any) -> RunConfig:
     type=click.Choice(["scaffolds", "strain-graph", "final-graph"]),
     default="scaffolds",
     show_default=True,
-    help="Next-round targets (graph sources need --profile msg).",
-)
-@click.option(
-    "--graph-policy",
-    type=click.Choice(["component", "one-link"]),
-    default="component",
-    show_default=True,
-    help="msg: whole ARG-connected components (default) or ARG segments + neighbours within --graph-depth links.",
-)
-@click.option(
-    "--graph-anchor-rule",
-    type=click.Choice(["bandage-reduce", "legacy-match", "seed-consistent"]),
-    default="bandage-reduce",
-    show_default=True,
-    help="msg: graph anchors by a filtered BLAST hit in Bandage reduce (default, D54/D55), by targetAsm.pl's "
-    "KMA selection + matchAsm (D50) or by substitution identity >= 0.97 (D49, comparison).",
+    help="Next-round targets (graph sources need --profile msg): every graph component holding a Bandage anchor.",
 )
 @click.option(
     "--bandage-prefix",
     type=click.Path(exists=True, file_okay=False, path_type=Path),
-    help="bandage-reduce: environment whose bin/ supplies Bandage, blastn and makeblastdb (default: PATH).",
+    help="Graph targets: environment whose bin/ supplies Bandage, blastn and makeblastdb (default: PATH).",
 )
 @click.option(
     "--bandage-min-identity",
     type=float,
-    help="bandage-reduce: minimum BLAST hit identity (%). Giving any Bandage filter replaces the defaults "
+    help="Graph targets: minimum BLAST hit identity (%). Giving any Bandage filter replaces the defaults "
     "(identity 90, alignment 100).",
 )
-@click.option("--bandage-min-alignment", type=int, help="bandage-reduce: minimum BLAST alignment length (bp).")
+@click.option("--bandage-min-alignment", type=int, help="Graph targets: minimum BLAST alignment length (bp).")
 @click.option(
-    "--bandage-min-query-coverage", type=float, help="bandage-reduce: minimum seed coverage by one BLAST hit (%)."
+    "--bandage-min-query-coverage", type=float, help="Graph targets: minimum seed coverage by one BLAST hit (%)."
 )
-@click.option("--bandage-max-evalue", type=float, help="bandage-reduce: maximum BLAST e-value.")
-@click.option("--bandage-min-bitscore", type=float, help="bandage-reduce: minimum BLAST bit score.")
-@click.option("--bandage-no-filters", is_flag=True, help="bandage-reduce: no hit filter (every BLAST hit).")
-@click.option("--graph-depth", type=int, default=1, show_default=True, help="Links from ARG segments (one-link).")
-@click.option("--graph-min-length", type=int, default=0, show_default=True, help="Minimum neighbour length (msg).")
+@click.option("--bandage-max-evalue", type=float, help="Graph targets: maximum BLAST e-value.")
+@click.option("--bandage-min-bitscore", type=float, help="Graph targets: minimum BLAST bit score.")
+@click.option("--bandage-no-filters", is_flag=True, help="Graph targets: no hit filter (every BLAST hit).")
 @click.option(
     "--schedule",
     type=click.Choice(["A", "B", "C"]),
@@ -253,8 +236,6 @@ def run(
     tool_prefix: Path | None,
     profile: str,
     target_source: str,
-    graph_policy: str,
-    graph_anchor_rule: str,
     bandage_prefix: Path | None,
     bandage_min_identity: float | None,
     bandage_min_alignment: int | None,
@@ -262,8 +243,6 @@ def run(
     bandage_max_evalue: float | None,
     bandage_min_bitscore: float | None,
     bandage_no_filters: bool,
-    graph_depth: int,
-    graph_min_length: int,
     schedule: str,
     assemble_every: int | None,
     read_store: str,
@@ -295,12 +274,8 @@ def run(
         **inputs,
         profile=profile,
         target_source=target_source,
-        graph_policy=graph_policy,
-        graph_anchor_rule=graph_anchor_rule,
         bandage_prefix=bandage_prefix,
         bandage_filters=bandage_filters,
-        graph_depth=graph_depth,
-        graph_min_length=graph_min_length,
         schedule=schedule,
         assemble_every=assemble_every,
         read_store=read_store,

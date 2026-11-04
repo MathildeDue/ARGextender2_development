@@ -30,8 +30,8 @@ import subprocess
 from pathlib import Path
 
 from argextender.eval.cami import load_truth
+from argextender.graph.archive.neighbourhood import ArgSegment, neighbourhood
 from argextender.graph.gfa import parse_gfa
-from argextender.graph.neighbourhood import ArgSegment, neighbourhood
 
 METHODS = ("kma", "reduce", "querypaths")
 

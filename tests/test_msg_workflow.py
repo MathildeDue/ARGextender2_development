@@ -1,11 +1,13 @@
-"""The graph-target mode (profile msg) end to end with stand-in KMA and SPAdes.
+"""The graph-target mode (profile msg) end to end with stand-in KMA, SPAdes and Bandage.
 
 The fake SPAdes writes scaffolds, a strain graph and a final graph: an ARG
 segment (flank + gene + flank) with one neighbour on each side (87 bp
 overlaps), or variants without the strain graph or without the gene. The
-fake KMA answers recruitment from the round number, selection like
-targetAsm.pl's KMA, and `-sam` like KMA 1.6.18: SEQ in the template's
-orientation, flag 0, extended CIGAR.
+fake KMA answers recruitment from the round number and selection like
+targetAsm.pl's KMA. The fake Bandage (`reduce`) reports the segments holding a
+whole seed (either strand) and, like Bandage 0.9.0, crashes with its no-hit
+message when none does; fake blastn/makeblastdb only report their versions.
+The real Bandage is used in test_bandage_anchors.
 """
 
 from __future__ import annotations
@@ -117,10 +119,35 @@ if os.environ.get("FAKE_NO_STRAIN") != "1":
 """
 
 
+FAKE_BANDAGE = r"""
+import os, sys
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("Version: 0.9.0"); sys.exit(0)
+with open(os.environ["FAKE_CALLS"], "a") as log:
+    log.write("Bandage " + " ".join(args) + "\n")
+assert args[0] == "reduce" and args[args.index("--scope") + 1] == "aroundblast"
+graph, out, query = args[1], args[2], args[args.index("--query") + 1]
+comp = str.maketrans("ACGT", "TGCA")
+seeds = "".join("\n" if l.startswith(">") else l.strip() for l in open(query)).split()
+segs = [l.rstrip("\n").split("\t") for l in open(graph) if l.startswith("S\t")]
+hits = [f for f in segs if any(x in f[2] or x.translate(comp)[::-1] in f[2] for x in seeds)]
+if not hits:
+    print("To draw the graph around BLAST hits, you must first conduct a BLAST search."); sys.exit(139)
+with open(out, "w") as f:
+    f.write("".join("\t".join(h) + "\n" for h in hits))
+"""
+FAKE_BLAST = r"""
+import sys
+print(sys.argv[0].rsplit("/", 1)[-1] + ": 2.17.0+")
+"""
+
+
 def fake_prefix(root: Path) -> Path:
     bin_dir = root / "bin"
     bin_dir.mkdir(parents=True)
-    for name, body in (("kma", FAKE_KMA), ("spades.py", FAKE_SPADES)):
+    tools = (("kma", FAKE_KMA), ("spades.py", FAKE_SPADES), ("Bandage", FAKE_BANDAGE))
+    for name, body in (*tools, ("blastn", FAKE_BLAST), ("makeblastdb", FAKE_BLAST)):
         exe = bin_dir / name
         exe.write_text(f"#!{sys.executable}\n{body}")
         exe.chmod(0o755)
@@ -150,7 +177,7 @@ def cfg(e: dict[str, Any], name: str = "run", **kw: Any) -> RunConfig:
         "tool_prefix": e["prefix"],
         "profile": "msg",
         "target_source": "strain-graph",
-        "graph_anchor_rule": "legacy-match",  # the stand-in KMA answers the selection; Bandage: test_bandage_anchors
+        "bandage_prefix": e["prefix"],  # the stand-in Bandage; the real one: test_bandage_anchors
     }
     return RunConfig(**{**base, **kw})
 
@@ -163,12 +190,13 @@ def records(path: Path) -> list[str]:
     return [line[1:] for line in path.read_text().splitlines() if line.startswith(">")]
 
 
-def test_strain_graph_targets_are_the_arg_neighbourhood(env: dict[str, Any]) -> None:
-    c = cfg(env, graph_policy="one-link")
+def test_strain_graph_targets_are_the_anchored_component(env: dict[str, Any]) -> None:
+    c = cfg(env)
     m = run_workflow(c)
     assert m["target_source"] == "strain-graph" and m["profile"] == "msg" and m["target_fallbacks"] == []
+    assert m["tools"]["Bandage"]["version"] == "0.9.0" and m["config"]["bandage_filters"] is None
     r0 = c.work_dir / "round_000"
-    assert records(r0 / "next_targets.fasta") == ["seg_2_arg", "seg_1_neighbour", "seg_3_neighbour"]
+    assert records(r0 / "next_targets.fasta") == ["seg_2_arg", "seg_1_component", "seg_3_component"]
     # the next round recruits against exactly these segments, unchanged
     assert (c.work_dir / "round_001" / "target.fasta").read_bytes() == (r0 / "next_targets.fasta").read_bytes()
     prov = json.loads((r0 / "targets_provenance.json").read_text())
@@ -176,16 +204,26 @@ def test_strain_graph_targets_are_the_arg_neighbourhood(env: dict[str, Any]) -> 
         prov["source"] == "strain-graph"
         and prov["graph"].endswith("strain_graph.gfa")
         and len(prov["graph_sha256"]) == 64
+        and prov["selection"].startswith("networkx ")
     )
+    assert prov["bandage"]["anchors"] == ["2"] and prov["bandage"]["filters"] == {
+        "identity": 90.0,
+        "alignment_length": 100.0,
+    }
+    assert prov["bandage"]["command"][-4:] == ["--ifilter", "90", "--alfilter", "100"]
     assert [(lk["a"], lk["a_orient"], lk["b"], lk["b_orient"], lk["overlap"]) for lk in prov["links"]] == [
         ("1", "+", "2", "+", 87),
         ("2", "+", "3", "+", 87),
     ]
-    assert prov["arg_alignments"][0]["segment"] == "2" and prov["arg_alignments"][0]["strand"] == "+"
     assert prov["branching_ends"] == {"2": {"left": 1, "right": 1}} and not prov["ambiguous"]
+    assert not (r0 / "graph_segments.fasta").exists() and not (r0 / "graph_select.frag.gz").exists()
     rows = targets_table(c.out_prefix)
     assert {r["source"] for r in rows} == {"strain-graph"} and rows[0]["arg_segments"] == "1"
     assert rows[0]["neighbour_segments"] == "2" and rows[0]["fallback_reason"] == ""
+    assert "policy" not in rows[0] and "candidate_only_segments" not in rows[0]
+    # no KMA call on the graph: Bandage alone finds the anchors
+    calls = (env["tmp"] / "calls.txt").read_text().splitlines()
+    assert not any("graph_s" in x for x in calls) and sum(x.startswith("Bandage reduce") for x in calls) == m["rounds"]
     # the four outputs still come from the legacy scaffold selection (D39)
     final = Path(m["outputs"][".fasta"]["path"]).read_text()
     assert final.startswith(">NODE_1_length_") and m["outputs_from_round"] == m["rounds"] - 1
@@ -213,12 +251,13 @@ def test_missing_strain_graph_falls_back_to_scaffolds(env: dict[str, Any], monke
     assert (r0 / "next_targets.fasta").read_bytes() == (r0 / "selected.fasta").read_bytes()
 
 
-@pytest.mark.parametrize("rule", ["legacy-match", "seed-consistent"])
-def test_graph_without_arg_segment_falls_back(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch, rule: str) -> None:
+def test_graph_without_anchor_falls_back(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKE_NO_ARG_GRAPH", "1")
-    c = cfg(env, graph_anchor_rule=rule)
+    c = cfg(env)
     run_workflow(c)
     assert {r["fallback_reason"] for r in targets_table(c.out_prefix)} == {"no recruitment anchor in the graph"}
+    prov = json.loads((c.work_dir / "round_000" / "targets_provenance.json").read_text())
+    assert prov["bandage"]["no_blast_hit"] is True and prov["source"] == "scaffolds (fallback)"
 
 
 def test_scaffold_control_is_unchanged(env: dict[str, Any]) -> None:
@@ -228,7 +267,7 @@ def test_scaffold_control_is_unchanged(env: dict[str, Any]) -> None:
     for rd in sorted(c.work_dir.glob("round_*")):
         assert (rd / "next_targets.fasta").read_bytes() == (rd / "selected.fasta").read_bytes()
     calls = (env["tmp"] / "calls.txt").read_text()
-    assert "-sam" not in calls  # no graph alignment in the control
+    assert "Bandage" not in calls and "graph_s" not in calls  # no graph step in the control
 
 
 @pytest.mark.parametrize(("profile", "source"), [("compat", "strain-graph"), ("msg", "scaffolds")])
@@ -253,14 +292,12 @@ def test_graph_mode_resumes_to_identical_outputs(env: dict[str, Any], monkeypatc
     assert a == b
 
 
-def test_component_policy_reaches_the_outermost_flank(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
-    """With several links between the ARG and the outermost flank, the policies select different targets."""
+def test_whole_components_reach_the_outermost_flank(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """Several links between the ARG and the outermost flank: the whole component is targeted."""
     monkeypatch.setenv("FAKE_GRAPH", "multi")
-    comp, one = cfg(env, "component"), cfg(env, "one-link", graph_policy="one-link")
-    mc, mo = run_workflow(comp), run_workflow(one)
-    rc = records(comp.work_dir / "round_000" / "next_targets.fasta")
-    ro = records(one.work_dir / "round_000" / "next_targets.fasta")
-    assert rc == [
+    c = cfg(env)
+    m = run_workflow(c)
+    assert records(c.work_dir / "round_000" / "next_targets.fasta") == [
         "seg_2_arg",
         "seg_1_component",
         "seg_3_component",
@@ -269,27 +306,48 @@ def test_component_policy_reaches_the_outermost_flank(env: dict[str, Any], monke
         "seg_6_component",
         "seg_7_component",
     ]
-    assert ro == ["seg_2_arg", "seg_1_neighbour", "seg_3_neighbour"]
-    tc, to = targets_table(comp.out_prefix)[0], targets_table(one.out_prefix)[0]
-    assert (tc["policy"], tc["max_link_distance"], tc["excluded_components"], tc["excluded_segments"]) == (
-        "component",
+    t = targets_table(c.out_prefix)[0]
+    assert (t["max_link_distance"], t["excluded_components"], t["excluded_segments"], t["excluded_bp"]) == (
         "4",
         "1",
         "2",
+        "500",
     )
-    assert (to["policy"], to["max_link_distance"], to["excluded_components"], to["excluded_segments"]) == (
-        "one-link",
-        "1",
-        "1",
-        "6",
-    )
-    assert tc["excluded_bp"] == "500" and tc["branching_segments"] == "2" and tc["arg_components"] == "1"
-    prov = json.loads((comp.work_dir / "round_000" / "targets_provenance.json").read_text())
-    assert prov["policy"] == "component" and prov["link_distance"]["7"] == 4
-    assert prov["excluded"] == {"components": 1, "segments": 2, "bp": 500}
-    assert len(prov["links"]) == 7 and prov["links_leaving"] == []  # the whole component, all links kept
-    rows = targets_table(comp.out_prefix)
+    assert t["branching_segments"] == "2" and t["arg_components"] == "1"
+    prov = json.loads((c.work_dir / "round_000" / "targets_provenance.json").read_text())
+    assert prov["link_distance"]["7"] == 4 and prov["excluded"] == {"components": 1, "segments": 2, "bp": 500}
+    assert len(prov["links"]) == 7  # the whole component, all links kept
+    rows = targets_table(c.out_prefix)
     assert rows[0]["growth_ratio"] == "" and all(r["growth_ratio"] for r in rows[1:])
-    # the four outputs are unaffected by the target policy (legacy scaffold selection, D39)
-    assert Path(mc["outputs"][".fasta"]["path"]).read_text().startswith(">NODE_1_length_")
-    assert mo["target_source"] == mc["target_source"] == "strain-graph"
+    # the four outputs are unaffected by the targets (legacy scaffold selection, D39)
+    assert Path(m["outputs"][".fasta"]["path"]).read_text().startswith(">NODE_1_length_")
+
+
+def test_graph_targets_need_bandage(env: dict[str, Any]) -> None:
+    from argextender.errors import ToolNotFoundError
+
+    c = cfg(env, bandage_prefix=env["tmp"])  # no bin/Bandage there
+    with pytest.raises(ToolNotFoundError, match="--bandage-prefix"):
+        run_workflow(c)
+
+
+def test_checkpoints_from_before_d56(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    """A checkpoint with the retired graph settings resumes if they match D56, and is refused otherwise."""
+    from argextender.errors import InputError
+
+    monkeypatch.setenv("FAKE_FAIL_ROUND", "2")
+    broken = cfg(env, "old")
+    with pytest.raises(ToolError):
+        run_workflow(broken)
+    monkeypatch.delenv("FAKE_FAIL_ROUND")
+    ck = broken.work_dir / "checkpoint.json"
+    state = json.loads(ck.read_text())
+    retired = {"graph_policy": "component", "graph_depth": 1, "graph_min_length": 0}
+    ck.write_text(json.dumps({**state, "config": {**state["config"], **retired, "graph_anchor_rule": "legacy-match"}}))
+    with pytest.raises(InputError, match="graph_anchor_rule='legacy-match'"):
+        resume_workflow(broken.work_dir)
+    ck.write_text(
+        json.dumps({**state, "config": {**state["config"], **retired, "graph_anchor_rule": "bandage-reduce"}})
+    )
+    m = resume_workflow(broken.work_dir)
+    assert "graph_policy" not in m["config"] and m["target_fallbacks"] == [] and m["rounds"] > 2

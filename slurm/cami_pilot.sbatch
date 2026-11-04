@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# HISTORICAL: uses graph options retired with D56 (--graph-policy, --graph-anchor-rule, --graph-depth);
+# it documents earlier jobs and runs only with commit 920a47c or earlier.
 # CAMI A/B/C pilot (docs/planning/09_CAMI_pilot_plan.md): one CAMI toy human-gut sample, read-only
 # upstream ARGprofiler inputs (deduplicated reads; seeds = every PanRes v2.1.0 gene listed in the
 # unfiltered <sample>.mapstat, D2/D52), KMA 1.6.18 and SPAdes 3.15.5 from argextender-dev, fixed-rounds.

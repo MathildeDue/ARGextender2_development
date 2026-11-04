@@ -42,14 +42,14 @@ from typing import Any
 from argextender import __version__
 from argextender.arg_hits import find_arg_hits, write_arg_hits
 from argextender.assemble.spades import Assembly, LegacySpades
-from argextender.config import RunConfig
+from argextender.config import RunConfig, upgrade_config
 from argextender.errors import ConfigError, InputError, ToolNotFoundError
 from argextender.extract.scaffolds import LegacyScaffoldSelection, Selection
 from argextender.fastq import parse_internal_id
 from argextender.graph.bandage import TOOLS as BANDAGE_TOOLS
 from argextender.graph.bandage import VERSIONS as BANDAGE_VERSIONS
 from argextender.graph.bandage import BandageReduce
-from argextender.graph.targets import GraphTargets
+from argextender.graph.graph_selection import GraphTargets
 from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.readstore import ReadStore, open_store, reopen_store
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
@@ -87,8 +87,8 @@ def resolve_tools(
             if name not in BANDAGE_TOOLS:
                 raise
             raise ToolNotFoundError(
-                f"{exc} The default graph-anchor rule bandage-reduce (D55) needs Bandage and BLAST+: give "
-                "--bandage-prefix (the argextender-bandage environment) or choose another --graph-anchor-rule."
+                f"{exc} Graph targets (D56) need Bandage and BLAST+: give --bandage-prefix (the "
+                "argextender-bandage environment)."
             ) from None
         line = tool_version(name, path, bin_dir)
         tools[name] = {"path": path, "version_line": line, "version": parse_version(line)}
@@ -247,8 +247,9 @@ class Workflow:
         problems = []
         if cp.get("schema") != CHECKPOINT_SCHEMA:
             problems.append(f"checkpoint schema {cp.get('schema')} (expected {CHECKPOINT_SCHEMA})")
-        if cp["config"] != cfg.model_dump(mode="json"):
-            changed = sorted(k for k, v in cfg.model_dump(mode="json").items() if cp["config"].get(k) != v)
+        recorded = upgrade_config(cp["config"])  # without the retired graph settings (D56)
+        if recorded != cfg.model_dump(mode="json"):
+            changed = sorted(k for k, v in cfg.model_dump(mode="json").items() if recorded.get(k) != v)
             problems.append(f"configuration changed ({', '.join(changed)})")
         self.tools = resolve_tools(cfg.tool_prefix, cfg.expected_versions, cfg.uses_bandage, cfg.bandage_prefix)
         for name, rec in cp["tools"].items():
@@ -331,19 +332,7 @@ class Workflow:
     ) -> dict[str, Any]:
         cfg = self.config
         extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
-        seed_lengths = {h.split()[0]: len(s) for h, s in read_fasta_records(self.work / "seeds.fasta")}
-        next_targets = GraphTargets(
-            cfg.target_source,
-            kma,
-            self.work / "db" / "selection",
-            seed_lengths,
-            cfg.graph_depth,
-            cfg.graph_min_length,
-            cfg.graph_policy,
-            anchor_rule=cfg.graph_anchor_rule,
-            bandage=self.bandage_runner(),
-            seeds_fasta=self.work / "seeds.fasta",
-        )
+        next_targets = GraphTargets(cfg.target_source, self.bandage_runner(), self.work / "seeds.fasta")
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         rnd = start_round
         target = self.work / "seeds.fasta" if rnd == 0 else round_dir(self.work, rnd - 1) / "next_targets.fasta"
@@ -352,7 +341,7 @@ class Workflow:
             result, direct, rescued, pool, readcount, matched = self.round(
                 rnd, target, reads, internal, kma, spades, extractor
             )
-            # the next round's targets: the selected scaffolds (compat) or the graph neighbourhood (msg)
+            # the next round's targets: the selected scaffolds (compat) or the anchored graph components (msg)
             rt = next_targets.build(round_dir(self.work, rnd), result[0], result[1])
             targets_empty = rt.records == 0
             stopping = (
@@ -510,19 +499,7 @@ class Workflow:
         plan = cfg.schedule_plan
         assert plan is not None  # B and C require fixed-rounds, hence a round limit
         extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
-        seed_lengths = {h.split()[0]: len(s) for h, s in read_fasta_records(self.work / "seeds.fasta")}
-        next_targets = GraphTargets(
-            cfg.target_source,
-            kma,
-            self.work / "db" / "selection",
-            seed_lengths,
-            cfg.graph_depth,
-            cfg.graph_min_length,
-            cfg.graph_policy,
-            anchor_rule=cfg.graph_anchor_rule,
-            bandage=self.bandage_runner(),
-            seeds_fasta=self.work / "seeds.fasta",
-        )
+        next_targets = GraphTargets(cfg.target_source, self.bandage_runner(), self.work / "seeds.fasta")
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         cycle_targets, cycle, pool_pairs, pool_singles = self.periodic_state(start_round)
         rnd = start_round
@@ -802,7 +779,6 @@ class Workflow:
         columns = (
             "round",
             "source",
-            "policy",
             "fallback_reason",
             "records",
             "bp",
@@ -817,7 +793,6 @@ class Workflow:
             "max_end_degree",
             "max_link_distance",
             "repeat_suspects",
-            "candidate_only_segments",
             "ambiguous",
         )
         with path.open("w") as handle:
@@ -902,7 +877,11 @@ def resume_workflow(work_dir: Path, argv: list[str] | None = None, allow_code_ch
     path = work_dir / "checkpoint.json"
     if not path.is_file():
         raise InputError(f"No checkpoint in {work_dir}; nothing to resume")
-    config = RunConfig.model_validate(json.loads(path.read_text())["config"])
+    try:
+        raw = upgrade_config(json.loads(path.read_text())["config"])
+    except ValueError as exc:
+        raise InputError(f"Cannot resume {work_dir}: {exc}") from None
+    config = RunConfig.model_validate(raw)
     if config.work_dir.resolve() != work_dir.resolve():
         raise InputError(f"{work_dir} is not the work directory of the run in its checkpoint ({config.work_dir})")
     return Workflow(config).resume(argv, allow_code_change)

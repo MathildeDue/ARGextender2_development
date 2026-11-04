@@ -23,8 +23,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from msg_anchor_criteria import GRAPH_SEGMENTS  # noqa: E402
 
+from argextender.graph.archive.kma_segments import DETECTION_FLAGS, anchor_call, parse_sam  # noqa: E402
 from argextender.graph.gfa import parse_gfa  # noqa: E402
-from argextender.graph.kma_segments import DETECTION_FLAGS, anchor_call, parse_sam  # noqa: E402
 from argextender.recruit.kma import Kma, match_asm  # noqa: E402
 
 SCENARIOS = (

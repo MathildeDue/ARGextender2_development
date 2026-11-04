@@ -1,6 +1,6 @@
 # ARGextender 2.0: project status
 
-Updated 2026-10-25. Short overview; details in `planning/02_development_plan.md` (decisions, roadmap), `reports/` (milestone reports; latest results in `reports/M2_progress.md`) and `hpc/README.md` (how jobs run). Synthetic data only so far; CAMI is handled separately and not used by these jobs.
+Updated 2026-11-04. Short overview; details in `planning/02_development_plan.md` (decisions, roadmap), `reports/` (milestone reports; latest results in `reports/M2_progress.md`) and `hpc/README.md` (how jobs run). Synthetic data only so far; CAMI is handled separately and not used by these jobs.
 
 ## Goal in one paragraph
 
@@ -14,7 +14,7 @@ ARGextender recovers the genomic context (flanks) of antimicrobial-resistance ge
 | V1 KMA with read and short-segment templates | **Complete** (qualified GO / GO) |
 | M2 Fixtures, evaluation, baseline characterisation | **Partly complete, rest deferred**: fixtures, truth, evaluation spec v3, scoring, pilot and the **stopping-corrected comparator validation** (12/12) done; full arrays deferred |
 | M3 Python core (`compat`) | **Complete** (2026-10-25, `reports/M3_report.md`): identical to the corrected comparator on all 14 synthetic scenarios; real-tool resume verified; complete-PanRes annotation changes only `.frag` files |
-| M-sg Strain-graph targets | **In progress** (`planning/06_Msg_plan.md`): graph-target mode (profile `msg`) with the **whole ARG-connected component as default policy** (D48) and one-link as control; KMA-based ARG-segment detection validated on synthetic truth (24/24, one known seeding limit); integration experiment (18 tasks) prepared |
+| M-sg Strain-graph targets | **In progress** (`planning/06_Msg_plan.md`): graph-target mode (profile `msg`); since D56 (2026-11-04) the targets are every strain-graph component holding a Bandage anchor, selected with NetworkX (`src/argextender/graph/graph_selection.py`); the one-link policy and the KMA anchor rules are retired (`src/argextender/graph/archive/`) |
 | M4, M5, M6 | Not started |
 
 ## Controls used in M2 (synthetic fixtures)

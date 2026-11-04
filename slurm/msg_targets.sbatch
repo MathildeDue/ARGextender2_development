@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# HISTORICAL: uses graph options retired with D56 (--graph-policy, --graph-anchor-rule, --graph-depth);
+# it documents earlier jobs and runs only with commit 920a47c or earlier.
 # M-sg integration experiment: graph targets vs scaffold targets (plan §7.2, D48,
 # docs/planning/06_Msg_plan.md). Python `argextender run --profile msg` with
 # next-round targets from
