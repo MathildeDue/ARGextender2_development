@@ -236,6 +236,16 @@ def make_config(**kw: Any) -> RunConfig:
     "(= --max-rounds N-1); overrides --max-rounds.",
 )
 @click.option("--threads", type=int, default=1, show_default=True)
+@click.option(
+    "--recruit-kmer-size",
+    type=int,
+    help="Experimental: k-mer size of the round targets' recruitment index (16-31; default: legacy -m 14, k 16).",
+)
+@click.option(
+    "--recruit-skip-alignment",
+    is_flag=True,
+    help="Experimental: recruit by KMA k-mer mapping only (kma -sasm, no read alignment); needs fixed-rounds.",
+)
 @click.option("--expect-kma", default="1.6.18", show_default=True)
 @click.option("--expect-spades", default="3.15.5", show_default=True)
 def run(
@@ -261,6 +271,8 @@ def run(
     max_rounds: int,
     total_rounds: int | None,
     threads: int,
+    recruit_kmer_size: int | None,
+    recruit_skip_alignment: bool,
     expect_kma: str,
     expect_spades: str,
     **inputs: Any,
@@ -298,6 +310,8 @@ def run(
         stop_rule=stop_rule,
         max_loop_rounds=(total_rounds - 1) if total_rounds is not None else (None if max_rounds < 0 else max_rounds),
         threads=threads,
+        recruit_kmer_size=recruit_kmer_size,
+        recruit_skip_alignment=recruit_skip_alignment,
     )
     manifest = run_workflow(config, sys.argv)
     click.echo(

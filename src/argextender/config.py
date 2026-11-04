@@ -44,6 +44,16 @@ class RunConfig(BaseModel):
     threads: int = 1
     kma_index_flags: tuple[str, ...] = INDEX_FLAGS
     kma_recruit_flags: tuple[str, ...] = RECRUIT_FLAGS
+    recruit_kmer_size: int | None = Field(
+        None,
+        description="experimental: k-mer size of the round targets' recruitment index (kma index -k); "
+        "None = the legacy index flags (-m 14, k 16). The selection database is not affected",
+    )
+    recruit_skip_alignment: bool = Field(
+        False,
+        description="experimental: recruit by KMA's k-mer mapping only (kma -sasm, no read alignment, so -mrc "
+        "and the relative-score filter do not apply); needs fixed-rounds",
+    )
     kma_select_flags: tuple[str, ...] = SELECT_FLAGS
     spades_flags: tuple[str, ...] = LEGACY_SPADES_FLAGS
     keep_round_files: bool = True
@@ -146,6 +156,23 @@ class RunConfig(BaseModel):
         if self.graph_policy == "component" and (self.graph_depth != 1 or self.graph_min_length != 0):
             raise ValueError("graph_depth and graph_min_length apply to the one-link policy only")
         return self
+
+    @model_validator(mode="after")
+    def _recruitment(self) -> RunConfig:
+        if self.recruit_kmer_size is not None and not 16 <= self.recruit_kmer_size <= 31:
+            raise ValueError("recruit_kmer_size must be between 16 and 31")
+        if self.recruit_skip_alignment and self.stop_rule != "fixed-rounds":
+            # readCountAln counts aligned reads: without alignment the saturation stop has no meaning
+            raise ValueError("recruit_skip_alignment needs --stop-rule fixed-rounds")
+        return self
+
+    @property
+    def target_index_flags(self) -> tuple[str, ...] | None:
+        return None if self.recruit_kmer_size is None else ("-k", str(self.recruit_kmer_size))
+
+    @property
+    def recruit_flags(self) -> tuple[str, ...]:
+        return (*self.kma_recruit_flags, "-sasm") if self.recruit_skip_alignment else self.kma_recruit_flags
 
     @model_validator(mode="after")
     def _inputs(self) -> RunConfig:

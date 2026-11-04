@@ -283,8 +283,9 @@ class Workflow:
             cfg.threads,
             log,
             cfg.kma_index_flags,
-            cfg.kma_recruit_flags,
+            cfg.recruit_flags,
             cfg.kma_select_flags,
+            target_index_flags=cfg.target_index_flags,
             env=self.env,
         )
         spades = LegacySpades(self.tools["spades.py"]["path"], cfg.threads, log, cfg.spades_flags, env=self.env)
@@ -433,7 +434,7 @@ class Workflow:
         rd = round_dir(self.work, rnd)
         rd.mkdir()
         shutil.copyfile(target, rd / "target.fasta")
-        kma.index(rd / "target.fasta", rd / "target_db")
+        kma.index_targets(rd / "target.fasta", rd / "target_db")
         kma.recruit([internal[m] for m in ("1", "2", "s") if m in internal], rd / "target_db", rd / "recruit")
         frag = rd / "recruit.frag.gz"
         names = frag_query_names(frag) if frag.is_file() else set()
@@ -534,7 +535,7 @@ class Workflow:
             n_cycle, bp_cycle = fasta_stats(cycle_targets)
             pool_before = 2 * len(pool_pairs) + len(pool_singles)
             self.write_templates(cycle_targets, reads, pool_pairs, pool_singles, rd / "target.fasta")
-            kma.index(rd / "target.fasta", rd / "target_db")
+            kma.index_targets(rd / "target.fasta", rd / "target_db")
             kma.recruit([internal[m] for m in ("1", "2", "s") if m in internal], rd / "target_db", rd / "recruit")
             frag = rd / "recruit.frag.gz"
             names = frag_query_names(frag) if frag.is_file() else set()

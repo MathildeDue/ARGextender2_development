@@ -31,6 +31,7 @@ class Kma:
     index_flags: tuple[str, ...] = INDEX_FLAGS
     recruit_flags: tuple[str, ...] = RECRUIT_FLAGS
     select_flags: tuple[str, ...] = SELECT_FLAGS
+    target_index_flags: tuple[str, ...] | None = None  # the round targets' index; None = index_flags
     calls: list[list[str]] = field(default_factory=list)
     env: dict[str, str] | None = None  # subprocess environment (the tool prefix first on PATH)
 
@@ -47,6 +48,11 @@ class Kma:
     def index(self, fasta: Path, db: Path) -> None:
         """`kma index -i FASTA -o DB -m 14`."""
         self._run(["index", "-i", str(fasta), "-o", str(db), *self.index_flags], db.parent)
+
+    def index_targets(self, fasta: Path, db: Path) -> None:
+        """The recruitment index of a round's targets (`index_flags` unless `target_index_flags` are set)."""
+        flags = self.index_flags if self.target_index_flags is None else self.target_index_flags
+        self._run(["index", "-i", str(fasta), "-o", str(db), *flags], db.parent)
 
     def recruit(self, reads: list[Path], db: Path, out: Path) -> None:
         """`kma -i READS... -o OUT -tmp -t_db DB -mem_mode -1t1 -mrc 0.25 -ID 50 -na -nc -ef -t T`."""
