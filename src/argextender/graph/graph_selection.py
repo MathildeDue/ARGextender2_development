@@ -41,9 +41,11 @@ from argextender.errors import ToolError
 from argextender.extract.scaffolds import Selection
 from argextender.graph.bandage import BandageReduce
 from argextender.graph.gfa import Graph, GraphError, parse_gfa
+from argextender.targets import read_fasta_records
 from argextender.tools import sha256_file
 
 TARGET_SOURCES = ("scaffolds", "strain-graph", "final-graph")
+CONTIG_END_BP = 400  # schedule T: bases recruited to at each end of a selected contig
 GRAPH_FILES = {"strain-graph": "strain_graph.gfa", "final-graph": "assembly_graph_with_scaffolds.gfa"}
 Ends = dict[str, dict[str, set[tuple[str, str]]]]
 
@@ -198,6 +200,18 @@ def fasta_counts(path: Path) -> tuple[int, int]:
     return n, bp
 
 
+def write_contig_ends(contigs: Path, out: Path, end_bp: int) -> None:
+    """Schedule T's recruitment targets: the first and the last `end_bp` bases of every contig, as
+    `<name>_left` and `<name>_right`; a contig of at most 2 x `end_bp` (its ends would overlap) is kept whole."""
+    with out.open("w") as handle:
+        for header, seq in read_fasta_records(contigs):
+            if len(seq) <= 2 * end_bp:
+                handle.write(f">{header}\n{seq}\n")
+            else:
+                name = header.split()[0]
+                handle.write(f">{name}_left\n{seq[:end_bp]}\n>{name}_right\n{seq[-end_bp:]}\n")
+
+
 @dataclass
 class GraphTargets:
     """Builds each round's next targets for one target source (graph sources need Bandage and the seeds)."""
@@ -205,6 +219,7 @@ class GraphTargets:
     source: str
     bandage: BandageReduce | None = None
     seeds_fasta: Path | None = None  # the BLAST queries
+    end_bp: int | None = None  # schedule T: scaffold targets are the contig ends (CONTIG_END_BP), not whole contigs
 
     def __post_init__(self) -> None:
         if self.source not in TARGET_SOURCES:
@@ -313,9 +328,12 @@ class GraphTargets:
     def _scaffolds(
         self, out: Path, selection: Selection, reason: str | None, provenance: dict[str, Any], rd: Path
     ) -> RoundTargets:
-        shutil.copyfile(selection.targets, out)
+        if self.end_bp is None:
+            shutil.copyfile(selection.targets, out)
+        else:
+            write_contig_ends(selection.targets, out, self.end_bp)
         source = "scaffolds" if reason is None else "scaffolds (fallback)"
-        provenance.update({"source": source, "fallback_reason": reason})
+        provenance.update({"source": source, "fallback_reason": reason, "end_bp": self.end_bp})
         (rd / "targets_provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
         n, bp = fasta_counts(out)
         return RoundTargets(out, source, reason, n, bp)

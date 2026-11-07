@@ -81,6 +81,16 @@ def test_spades_input_choice_follows_targetasm(tmp_path: Path) -> None:
     cmd, mode = s.command(fq("c1", ""), fq("c2", ""), fq("cs", rec), tmp_path / "o")
     assert mode == "--sc" and cmd is not None and cmd[-2:] == ["-s", str(tmp_path / "cs")]
     assert s.command(fq("d1", ""), fq("d2", ""), fq("ds", ""), tmp_path / "o") == (None, None)
+    # schedule T: the previous round's contigs as trusted contigs, in either mode, before the reads
+    trusted = tmp_path / "selected.fasta"
+    cmd, mode = s.command(fq("e1", rec), fq("e2", rec), fq("es", ""), tmp_path / "o", trusted)
+    assert mode == "--meta" and cmd is not None and cmd[-7:-4] == ["--trusted-contigs", str(trusted), "--meta"]
+    cmd, mode = s.command(fq("f1", ""), fq("f2", ""), fq("fs", rec), tmp_path / "o", trusted)
+    assert (
+        mode == "--sc"
+        and cmd is not None
+        and cmd[-5:] == ["--trusted-contigs", str(trusted), "--sc", "-s", str(tmp_path / "fs")]
+    )
 
 
 # --- mate rescue vs targetAsm.pl's extractFastqById ------------------------------------

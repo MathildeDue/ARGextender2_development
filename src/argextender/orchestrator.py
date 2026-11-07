@@ -49,7 +49,7 @@ from argextender.fastq import parse_internal_id
 from argextender.graph.bandage import TOOLS as BANDAGE_TOOLS
 from argextender.graph.bandage import VERSIONS as BANDAGE_VERSIONS
 from argextender.graph.bandage import BandageReduce
-from argextender.graph.graph_selection import GraphTargets
+from argextender.graph.graph_selection import CONTIG_END_BP, GraphTargets
 from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.readstore import ReadStore, open_store, reopen_store
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
@@ -332,7 +332,8 @@ class Workflow:
     ) -> dict[str, Any]:
         cfg = self.config
         extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
-        next_targets = GraphTargets(cfg.target_source, self.bandage_runner(), self.work / "seeds.fasta")
+        end_bp = CONTIG_END_BP if cfg.schedule == "T" else None  # T: recruit to the ends of the selected contigs
+        next_targets = GraphTargets(cfg.target_source, self.bandage_runner(), self.work / "seeds.fasta", end_bp)
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         rnd = start_round
         target = self.work / "seeds.fasta" if rnd == 0 else round_dir(self.work, rnd - 1) / "next_targets.fasta"
@@ -461,7 +462,9 @@ class Workflow:
             empty = rd / "selected.fasta"
             empty.write_text("")
             return (None, Selection(empty, None, None, 0)), direct, rescued, 0, readcount, len(names)
-        assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades")
+        # T: the previous round's complete selected contigs guide the assembly (round 0 has only the seeds)
+        trusted = round_dir(self.work, rnd - 1) / "selected.fasta" if self.config.schedule == "T" and rnd else None
+        assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades", trusted)
         selection = extractor.extract(assembly, rd)
         return (assembly, selection), direct, rescued, pool, readcount, len(names)
 

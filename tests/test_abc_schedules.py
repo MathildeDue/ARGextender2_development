@@ -22,8 +22,10 @@ from test_msg_workflow import cfg, env, records  # noqa: F401  (env is a fixture
 from argextender.cli import cli
 from argextender.config import RunConfig
 from argextender.errors import ToolError
+from argextender.graph.graph_selection import CONTIG_END_BP, write_contig_ends
 from argextender.orchestrator import resume_workflow, run_workflow
 from argextender.schedule import Schedule
+from argextender.targets import read_fasta_records
 
 # --- the schedule itself ----------------------------------------------------------------------
 
@@ -32,6 +34,7 @@ def test_pilot_assembly_rounds() -> None:
     assert Schedule("A", 15).assembly_rounds() == list(range(1, 16))
     assert Schedule("B", 15, 3).assembly_rounds() == [3, 6, 9, 12, 15]
     assert Schedule("C", 15).assembly_rounds() == [15]
+    assert Schedule("T", 15).assembly_rounds() == list(range(1, 16))
     # later B variants: the last round always assembles
     assert Schedule("B", 15, 2).assembly_rounds() == [2, 4, 6, 8, 10, 12, 14, 15]
     assert Schedule("B", 15, 5).assembly_rounds() == [5, 10, 15]
@@ -197,3 +200,94 @@ def test_resume_mid_cycle_gives_identical_results(
     for k in range(7):
         rd = f"round_{k:03d}/target.fasta"
         assert (whole.work_dir / rd).read_bytes() == (broken / rd).read_bytes()
+
+
+# --- schedule T: recruitment to the contig ends, the previous contigs as SPAdes trusted contigs -------
+
+
+def test_contig_ends_keep_short_contigs_whole(tmp_path: Path) -> None:
+    long, short = "A" * 400 + "C" * 200 + "G" * 400, "T" * 800  # 1,000 bp: two ends; 800 bp: the ends would meet
+    contigs = tmp_path / "selected.fasta"
+    contigs.write_text(f">NODE_1_length_1000 extra\n{long}\n>NODE_2_length_800\n{short}\n")
+    write_contig_ends(contigs, tmp_path / "ends.fasta", 400)
+    assert read_fasta_records(tmp_path / "ends.fasta") == [
+        ("NODE_1_length_1000_left", "A" * 400),
+        ("NODE_1_length_1000_right", "G" * 400),
+        ("NODE_2_length_800", short),
+    ]
+    contigs.write_text("")  # nothing selected: no targets, so the run stops on empty targets
+    write_contig_ends(contigs, tmp_path / "none.fasta", 400)
+    assert (tmp_path / "none.fasta").read_text() == ""
+
+
+def test_config_rules_for_t(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    c = cfg(env, profile="compat", target_source="scaffolds", schedule="T", stop_rule="fixed-rounds")
+    assert c.schedule_plan == Schedule("T", 26)
+    with pytest.raises(ValueError, match="fixed-rounds"):
+        cfg(env, profile="compat", target_source="scaffolds", schedule="T")  # legacy-corrected
+    with pytest.raises(ValueError, match="schedule T"):
+        cfg(env, schedule="T", stop_rule="fixed-rounds")  # graph targets
+    seen: list[RunConfig] = []
+    monkeypatch.setattr(
+        "argextender.orchestrator.run_workflow",
+        lambda config, argv=None: seen.append(config) or {"rounds": 0, "stopped_by": None},
+    )
+    fx = env["fx"]
+    args = ["run", "--reads-1", str(fx["read_1"]), "--reads-2", str(fx["read_2"]), "--targets", str(fx["db"])]
+    args += ["--out-prefix", str(env["tmp"] / "cli" / "t"), "--profile", "compat", "--schedule", "T"]
+    result = CliRunner().invoke(cli, [*args, "--stop-rule", "fixed-rounds", "--total-rounds", "15"])
+    assert result.exit_code == 0, result.output
+    assert seen[0].schedule == "T" and seen[0].total_rounds == 15
+
+
+def spades_calls(work: Path) -> list[str]:
+    return [line for line in (work / "tools.log").read_text().splitlines() if "spades.py" in line]
+
+
+def test_t_recruits_to_the_ends_and_assembles_with_the_previous_contigs(env: dict[str, Any]) -> None:  # noqa: F811
+    c, m = run_schedule(env, "t", "T", profile="compat", target_source="scaffolds")
+    w = c.work_dir.resolve()
+    assert m["schedule"] == "T" and m["assembly_rounds"] == list(range(1, 8)) and m["stopped_by"] == "max_rounds"
+    assert not Path(f"{c.out_prefix}.schedule.tsv").exists()  # T runs in A's loop
+    # round 0 recruits to the seeds; every later round to the ends of the previous round's selected contigs
+    assert (w / "round_000" / "target.fasta").read_bytes() == (w / "seeds.fasta").read_bytes()
+    for k in range(1, 7):
+        (name, seq), *rest = read_fasta_records(w / f"round_{k - 1:03d}" / "selected.fasta")
+        assert not rest and len(seq) > 2 * CONTIG_END_BP  # the stand-in SPAdes: one long scaffold
+        assert read_fasta_records(w / f"round_{k:03d}" / "target.fasta") == [
+            (f"{name.split()[0]}_left", seq[:CONTIG_END_BP]),
+            (f"{name.split()[0]}_right", seq[-CONTIG_END_BP:]),
+        ]
+        prov = json.loads((w / f"round_{k - 1:03d}" / "targets_provenance.json").read_text())
+        assert prov["source"] == "scaffolds" and prov["end_bp"] == CONTIG_END_BP
+    # SPAdes: no trusted contigs in round 0 (only seeds exist), then the complete previous selection
+    calls = spades_calls(w)
+    assert len(calls) == 7 and "--trusted-contigs" not in calls[0]
+    for k in range(1, 7):
+        assert f"--trusted-contigs {w}/round_{k - 1:03d}/selected.fasta --meta " in calls[k]
+
+
+def test_a_gets_no_trusted_contigs_and_whole_targets(env: dict[str, Any]) -> None:  # noqa: F811
+    c, _ = run_schedule(env, "a", "A", profile="compat", target_source="scaffolds")
+    w = c.work_dir
+    assert not any("--trusted-contigs" in line for line in spades_calls(w))
+    assert (w / "round_001" / "target.fasta").read_bytes() == (w / "round_000" / "selected.fasta").read_bytes()
+
+
+def test_t_resumes_to_identical_results(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    t = {"profile": "compat", "target_source": "scaffolds"}
+    whole, _ = run_schedule(env, "whole", "T", **t)
+    monkeypatch.setenv("FAKE_FAIL_ROUND", "4")
+    with pytest.raises(ToolError):
+        run_schedule(env, "resumed", "T", **t)
+    monkeypatch.delenv("FAKE_FAIL_ROUND")
+    broken = Path(env["tmp"] / "resumed" / "fx.argx_work")
+    resume_workflow(broken)
+    prefix = env["tmp"] / "resumed" / "fx"
+    for suffix in (".fasta", ".gfa", ".targets.tsv", ".arg_hits.tsv"):
+        assert Path(f"{whole.out_prefix}{suffix}").read_bytes() == Path(f"{prefix}{suffix}").read_bytes(), suffix
+    for k in range(7):
+        rd = f"round_{k:03d}/target.fasta"
+        assert (whole.work_dir / rd).read_bytes() == (broken / rd).read_bytes()
+    # the resumed round 4 still assembles with round 3's contigs
+    assert f"--trusted-contigs {broken.resolve()}/round_003/selected.fasta " in spades_calls(broken)[-3]

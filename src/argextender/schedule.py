@@ -9,13 +9,16 @@ round; only the rounds after which the pool is assembled differ:
   A     after every round
   B(N)  after rounds N, 2N, ... and always after the last round
   C     after the last round only
+  T     after every round, as A; recruitment uses only the 400 bp ends of the
+        previous round's selected contigs, and the complete contigs go to
+        SPAdes as --trusted-contigs
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-SCHEDULES = ("A", "B", "C")
+SCHEDULES = ("A", "B", "C", "T")
 
 
 @dataclass(frozen=True)
@@ -38,7 +41,7 @@ class Schedule:
         """Is the pool assembled after recruitment round k (1-based)?"""
         if not 1 <= k <= self.total_rounds:
             raise ValueError(f"round {k} outside 1..{self.total_rounds}")
-        if self.name == "A" or k == self.total_rounds:
+        if self.name in ("A", "T") or k == self.total_rounds:
             return True
         return self.name == "B" and self.assemble_every is not None and k % self.assemble_every == 0
 

@@ -10,6 +10,8 @@
 # final assembly). Experimental arms B3-graph-bandage-sasm-k25 and C-sasm-k25: the same without read
 # alignment in recruitment (kma -sasm, round targets indexed with k = 25). The KMA-anchored arms A-graph and B3-graph (legacy-match, D50) were retired with D56;
 # their existing runs came from commit 920a47c or earlier.
+# Arm T-scaffold (D57): compat, schedule T (assembly every round; recruitment to the 400 bp ends of the
+# previous round's selected contigs, which go to SPAdes as --trusted-contigs).
 # UPSTREAM_RESULTS (environment) = the ARGprofiler results directory holding the samples
 # (default results_cami_toy_human_gut). Reads the upstream ARGprofiler files only.
 #   sbatch --array=0-2 slurm/cami_bench_arm.sbatch bench_toy_extra A-scaffold sample_12 sample_15 sample_18
@@ -54,6 +56,7 @@ case $ARM in
     A-graph-bandage)  ARM_ARGS=("${BANDAGE[@]}" --schedule A) ;;
     B3-graph-bandage) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3) ;;
     C)                ARM_ARGS=(--profile compat --schedule C) ;;
+    T-scaffold)       ARM_ARGS=(--profile compat --schedule T) ;;
     B3-graph-bandage-sasm-k25) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 "${SASM[@]}") ;;
     C-sasm-k25)       ARM_ARGS=(--profile compat --schedule C "${SASM[@]}") ;;
     *) echo "error: unknown arm $ARM" >&2; exit 2 ;;

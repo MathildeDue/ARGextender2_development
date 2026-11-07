@@ -184,10 +184,11 @@ def make_config(**kw: Any) -> RunConfig:
 @click.option("--bandage-no-filters", is_flag=True, help="Graph targets: no hit filter (every BLAST hit).")
 @click.option(
     "--schedule",
-    type=click.Choice(["A", "B", "C"]),
+    type=click.Choice(["A", "B", "C", "T"]),
     default="A",
     show_default=True,
-    help="A: assemble after every round; B: every --assemble-every rounds and at the end; C: only at the end.",
+    help="A: assemble after every round; B: every --assemble-every rounds and at the end; C: only at the end; "
+    "T: as A, recruiting to the 400 bp ends of the last selected contigs, which go to SPAdes as trusted contigs.",
 )
 @click.option("--assemble-every", type=int, default=None, help="Schedule B: assemble after every N-th round.")
 @click.option(

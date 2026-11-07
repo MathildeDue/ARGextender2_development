@@ -162,6 +162,8 @@ class RunConfig(BaseModel):
             raise ValueError("profile msg needs --target-source strain-graph or final-graph")
         if self.schedule == "C" and self.target_source != "scaffolds":
             raise ValueError("schedule C builds no intermediate targets; leave --target-source at scaffolds")
+        if self.schedule == "T" and self.target_source != "scaffolds":
+            raise ValueError("schedule T recruits to the ends of the selected scaffolds; use --profile compat")
         f = self.bandage_filter_values
         unknown = sorted(set(f) - set(FILTER_FLAGS))
         if unknown:
@@ -218,8 +220,9 @@ class RunConfig(BaseModel):
             raise ValueError("max_loop_rounds must be >= 0 (None = no limit)")
         if self.stop_rule == "fixed-rounds" and self.max_loop_rounds is None:
             raise ValueError("fixed-rounds needs max_loop_rounds")
-        if self.schedule in ("B", "C") and self.stop_rule != "fixed-rounds":
-            raise ValueError("schedules B and C use the fixed-rounds stop rule (plan 08 §2)")
+        if self.schedule in ("B", "C", "T") and self.stop_rule != "fixed-rounds":
+            # T: the contig ends keep the targets' size flat, so readCountAln no longer measures growth
+            raise ValueError("schedules B, C and T use the fixed-rounds stop rule (plan 08 §2)")
         if (self.schedule == "B") != (self.assemble_every is not None):
             raise ValueError("assemble_every is required for schedule B and only applies to B")
         if self.assemble_every is not None and self.assemble_every < 1:

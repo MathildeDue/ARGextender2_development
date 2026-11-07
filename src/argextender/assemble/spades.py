@@ -33,7 +33,7 @@ class Assembly:
 
 
 class Assembler(Protocol):
-    def assemble(self, r1: Path, r2: Path, singletons: Path, out: Path) -> Assembly: ...
+    def assemble(self, r1: Path, r2: Path, singletons: Path, out: Path, trusted: Path | None = None) -> Assembly: ...
 
 
 def nonempty(path: Path) -> bool:
@@ -47,7 +47,8 @@ class LegacySpades:
 
     paired reads -> `--meta -1 R1 -2 R2 [-s S]`; only singletons -> `--sc -s S`;
     no reads -> not run. `keep` lists the files kept after the run (the rest of
-    the SPAdes directory is removed to save space).
+    the SPAdes directory is removed to save space). Schedule T adds
+    `--trusted-contigs FILE` (the previous round's selected contigs).
     """
 
     exe: str
@@ -58,8 +59,12 @@ class LegacySpades:
     calls: list[list[str]] = field(default_factory=list)
     env: dict[str, str] | None = None  # subprocess environment (the tool prefix first on PATH)
 
-    def command(self, r1: Path, r2: Path, singletons: Path, out: Path) -> tuple[list[str] | None, str | None]:
+    def command(
+        self, r1: Path, r2: Path, singletons: Path, out: Path, trusted: Path | None = None
+    ) -> tuple[list[str] | None, str | None]:
         cmd = [self.exe, *self.flags, "-o", str(out), "-t", str(self.threads)]
+        if trusted is not None:
+            cmd += ["--trusted-contigs", str(trusted)]
         has_s, has_pair = nonempty(singletons), nonempty(r1)
         if has_pair and has_s:
             return [*cmd, "--meta", "-1", str(r1), "-2", str(r2), "-s", str(singletons)], "--meta"
@@ -69,10 +74,10 @@ class LegacySpades:
             return [*cmd, "--sc", "-s", str(singletons)], "--sc"
         return None, None
 
-    def assemble(self, r1: Path, r2: Path, singletons: Path, out: Path) -> Assembly:
+    def assemble(self, r1: Path, r2: Path, singletons: Path, out: Path, trusted: Path | None = None) -> Assembly:
         if out.exists():
             shutil.rmtree(out)
-        cmd, mode = self.command(r1, r2, singletons, out)
+        cmd, mode = self.command(r1, r2, singletons, out, trusted)
         if cmd is None:
             return Assembly(out, None)
         self.calls.append(cmd)
