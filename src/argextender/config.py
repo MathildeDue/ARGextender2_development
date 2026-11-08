@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from argextender.assemble.spades import LEGACY_SPADES_FLAGS
 from argextender.graph.bandage import DEFAULT_FILTERS, FILTER_FLAGS
+from argextender.graph.graph_selection import CONTIG_END_BP
 from argextender.recruit.kma import INDEX_FLAGS, RECRUIT_FLAGS, SELECT_FLAGS
 from argextender.schedule import SCHEDULES, Schedule
 from argextender.stop import STOP_RULES
@@ -42,6 +43,7 @@ def upgrade_config(config: dict[str, Any]) -> dict[str, Any]:
     Scaffold-target runs never used them; graph runs must have used whole components with Bandage anchors.
     """
     out = {k: v for k, v in config.items() if k not in RETIRED_GRAPH_SETTINGS}
+    out.setdefault("contig_end_bp", CONTIG_END_BP)  # checkpoints from before the setting: its default
     if out.get("target_source", "scaffolds") == "scaffolds":
         return out
     changed = [k for k, v in RETIRED_GRAPH_SETTINGS.items() if k in config and config[k] != v]
@@ -110,6 +112,11 @@ class RunConfig(BaseModel):
         "{} = no filter (every hit, Bandage's own default)",
     )
     assemble_every: int | None = Field(None, description="schedule B: assemble after every N-th recruitment round")
+    contig_end_bp: int = Field(
+        CONTIG_END_BP,
+        description="schedule T: bases recruited to at each end of the previous round's selected contigs; "
+        "0 = the whole contigs (A's recruitment, still with the contigs as SPAdes trusted contigs)",
+    )
     read_store: str = Field(
         "stream",
         description="input reads: 'stream' (default; only paths and counts held, records read from the files when "
@@ -227,6 +234,10 @@ class RunConfig(BaseModel):
             raise ValueError("assemble_every is required for schedule B and only applies to B")
         if self.assemble_every is not None and self.assemble_every < 1:
             raise ValueError("assemble_every must be >= 1")
+        if self.contig_end_bp < 0:
+            raise ValueError("contig_end_bp must be >= 0 (0 = the whole contigs)")
+        if self.schedule != "T" and self.contig_end_bp != CONTIG_END_BP:
+            raise ValueError("contig_end_bp only applies to schedule T")
         return self
 
     @property

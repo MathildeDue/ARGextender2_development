@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from argextender import __version__
 from argextender.config import RunConfig
 from argextender.errors import ArgExtenderError
+from argextender.graph.graph_selection import CONTIG_END_BP
 from argextender.legacy.harness import ALL_SCRIPTS, BASELINE_VERSIONS, ENV_PREFIX_VAR, LegacyRun, run_legacy
 
 
@@ -192,6 +193,13 @@ def make_config(**kw: Any) -> RunConfig:
 )
 @click.option("--assemble-every", type=int, default=None, help="Schedule B: assemble after every N-th round.")
 @click.option(
+    "--contig-end-bp",
+    type=int,
+    default=CONTIG_END_BP,
+    show_default=True,
+    help="Schedule T: bases recruited to at each end of the last selected contigs; 0 = the whole contigs.",
+)
+@click.option(
     "--read-store",
     type=click.Choice(["stream", "memory"]),
     default="stream",
@@ -246,6 +254,7 @@ def run(
     bandage_no_filters: bool,
     schedule: str,
     assemble_every: int | None,
+    contig_end_bp: int,
     read_store: str,
     stop_rule: str,
     max_rounds: int,
@@ -279,6 +288,7 @@ def run(
         bandage_filters=bandage_filters,
         schedule=schedule,
         assemble_every=assemble_every,
+        contig_end_bp=contig_end_bp,
         read_store=read_store,
         out_prefix=out_prefix,
         tool_prefix=tool_prefix,

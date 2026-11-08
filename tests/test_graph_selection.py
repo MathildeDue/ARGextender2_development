@@ -194,13 +194,18 @@ def test_old_checkpoints_resume_only_if_they_mean_the_same_now() -> None:
     from argextender.config import upgrade_config
 
     old = {"target_source": "strain-graph", "graph_policy": "component", "graph_depth": 1, "graph_min_length": 0}
-    assert upgrade_config({**old, "graph_anchor_rule": "bandage-reduce"}) == {"target_source": "strain-graph"}
+    # (every upgraded config also gains contig_end_bp's default: older checkpoints predate the setting)
+    assert upgrade_config({**old, "graph_anchor_rule": "bandage-reduce"}) == {
+        "target_source": "strain-graph",
+        "contig_end_bp": 400,
+    }
     for retired_value in ({"graph_policy": "one-link"}, {"graph_anchor_rule": "legacy-match"}):
         with pytest.raises(ValueError, match="retired graph settings"):
             upgrade_config({**old, **retired_value})
     # scaffold-target runs never used the graph settings
     assert upgrade_config({"target_source": "scaffolds", "graph_anchor_rule": "legacy-match"}) == {
-        "target_source": "scaffolds"
+        "target_source": "scaffolds",
+        "contig_end_bp": 400,
     }
 
 

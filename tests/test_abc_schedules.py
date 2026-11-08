@@ -20,7 +20,7 @@ from click.testing import CliRunner
 from test_msg_workflow import cfg, env, records  # noqa: F401  (env is a fixture)
 
 from argextender.cli import cli
-from argextender.config import RunConfig
+from argextender.config import RunConfig, upgrade_config
 from argextender.errors import ToolError
 from argextender.graph.graph_selection import CONTIG_END_BP, write_contig_ends
 from argextender.orchestrator import resume_workflow, run_workflow
@@ -291,3 +291,35 @@ def test_t_resumes_to_identical_results(env: dict[str, Any], monkeypatch: pytest
         assert (whole.work_dir / rd).read_bytes() == (broken / rd).read_bytes()
     # the resumed round 4 still assembles with round 3's contigs
     assert f"--trusted-contigs {broken.resolve()}/round_003/selected.fasta " in spades_calls(broken)[-3]
+
+
+def test_contig_end_bp_rules(env: dict[str, Any]) -> None:  # noqa: F811
+    t = {"profile": "compat", "target_source": "scaffolds", "stop_rule": "fixed-rounds"}
+    assert cfg(env, schedule="T", **t).contig_end_bp == CONTIG_END_BP
+    assert cfg(env, schedule="T", contig_end_bp=0, **t).contig_end_bp == 0
+    with pytest.raises(ValueError, match=">= 0"):
+        cfg(env, schedule="T", contig_end_bp=-1, **t)
+    with pytest.raises(ValueError, match="only applies to schedule T"):
+        cfg(env, schedule="A", contig_end_bp=1000, profile="compat", target_source="scaffolds")
+    # a checkpoint written before the setting existed still resumes (its config gains the default)
+    recorded = cfg(env, schedule="T", **t).model_dump(mode="json")
+    del recorded["contig_end_bp"]
+    assert upgrade_config(recorded) == cfg(env, schedule="T", **t).model_dump(mode="json")
+
+
+@pytest.mark.parametrize("end_bp", [100, 0])
+def test_t_contig_end_bp(env: dict[str, Any], end_bp: int) -> None:  # noqa: F811
+    c, m = run_schedule(env, f"t{end_bp}", "T", profile="compat", target_source="scaffolds", contig_end_bp=end_bp)
+    w = c.work_dir.resolve()
+    assert m["config"]["contig_end_bp"] == end_bp
+    for k in range(1, 7):
+        (name, seq), *_ = read_fasta_records(w / f"round_{k - 1:03d}" / "selected.fasta")
+        targets = read_fasta_records(w / f"round_{k:03d}" / "target.fasta")
+        if end_bp:  # the ends at the chosen length
+            assert targets == [(f"{name.split()[0]}_left", seq[:end_bp]), (f"{name.split()[0]}_right", seq[-end_bp:])]
+        else:  # 0: the whole contigs, exactly A's targets
+            assert (w / f"round_{k:03d}" / "target.fasta").read_bytes() == (
+                w / f"round_{k - 1:03d}" / "selected.fasta"
+            ).read_bytes()
+        # either way SPAdes gets the complete previous selection as trusted contigs
+        assert f"--trusted-contigs {w}/round_{k - 1:03d}/selected.fasta " in spades_calls(w)[k]

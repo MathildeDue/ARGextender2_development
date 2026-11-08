@@ -49,7 +49,7 @@ from argextender.fastq import parse_internal_id
 from argextender.graph.bandage import TOOLS as BANDAGE_TOOLS
 from argextender.graph.bandage import VERSIONS as BANDAGE_VERSIONS
 from argextender.graph.bandage import BandageReduce
-from argextender.graph.graph_selection import CONTIG_END_BP, GraphTargets
+from argextender.graph.graph_selection import GraphTargets
 from argextender.legacy.harness import git_info, host_info, slurm_info
 from argextender.readstore import ReadStore, open_store, reopen_store
 from argextender.recruit.kma import Kma, frag_query_names, sum_read_count_aln
@@ -332,7 +332,8 @@ class Workflow:
     ) -> dict[str, Any]:
         cfg = self.config
         extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
-        end_bp = CONTIG_END_BP if cfg.schedule == "T" else None  # T: recruit to the ends of the selected contigs
+        # T: recruit to the ends of the selected contigs (contig_end_bp 0: to the whole contigs, as A)
+        end_bp = (cfg.contig_end_bp or None) if cfg.schedule == "T" else None
         next_targets = GraphTargets(cfg.target_source, self.bandage_runner(), self.work / "seeds.fasta", end_bp)
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         rnd = start_round

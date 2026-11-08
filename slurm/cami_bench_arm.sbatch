@@ -12,6 +12,8 @@
 # their existing runs came from commit 920a47c or earlier.
 # Arm T-scaffold (D57): compat, schedule T (assembly every round; recruitment to the 400 bp ends of the
 # previous round's selected contigs, which go to SPAdes as --trusted-contigs).
+# Arms T1000-scaffold (1000 bp ends) and T-whole-scaffold (--contig-end-bp 0: A's recruitment to the whole
+# contigs, with the trusted contigs) separate the ends' length from the trusted contigs.
 # UPSTREAM_RESULTS (environment) = the ARGprofiler results directory holding the samples
 # (default results_cami_toy_human_gut). Reads the upstream ARGprofiler files only.
 #   sbatch --array=0-2 slurm/cami_bench_arm.sbatch bench_toy_extra A-scaffold sample_12 sample_15 sample_18
@@ -57,6 +59,8 @@ case $ARM in
     B3-graph-bandage) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3) ;;
     C)                ARM_ARGS=(--profile compat --schedule C) ;;
     T-scaffold)       ARM_ARGS=(--profile compat --schedule T) ;;
+    T1000-scaffold)   ARM_ARGS=(--profile compat --schedule T --contig-end-bp 1000) ;;
+    T-whole-scaffold) ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0) ;;
     B3-graph-bandage-sasm-k25) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 "${SASM[@]}") ;;
     C-sasm-k25)       ARM_ARGS=(--profile compat --schedule C "${SASM[@]}") ;;
     *) echo "error: unknown arm $ARM" >&2; exit 2 ;;
