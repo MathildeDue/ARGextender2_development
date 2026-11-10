@@ -14,6 +14,7 @@
 # previous round's selected contigs, which go to SPAdes as --trusted-contigs).
 # Arms T1000-scaffold (1000 bp ends) and T-whole-scaffold (--contig-end-bp 0: A's recruitment to the whole
 # contigs, with the trusted contigs) separate the ends' length from the trusted contigs.
+# Arms A-scaffold-sasm-k25, T-whole-scaffold-sasm-k25 and T-scaffold-sasm-k25: the same with mapping-only recruitment.
 # UPSTREAM_RESULTS (environment) = the ARGprofiler results directory holding the samples
 # (default results_cami_toy_human_gut). Reads the upstream ARGprofiler files only.
 #   sbatch --array=0-2 slurm/cami_bench_arm.sbatch bench_toy_extra A-scaffold sample_12 sample_15 sample_18
@@ -63,6 +64,9 @@ case $ARM in
     T-whole-scaffold) ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0) ;;
     B3-graph-bandage-sasm-k25) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 "${SASM[@]}") ;;
     C-sasm-k25)       ARM_ARGS=(--profile compat --schedule C "${SASM[@]}") ;;
+    A-scaffold-sasm-k25)       ARM_ARGS=(--profile compat --schedule A "${SASM[@]}") ;;
+    T-whole-scaffold-sasm-k25) ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0 "${SASM[@]}") ;;
+    T-scaffold-sasm-k25)       ARM_ARGS=(--profile compat --schedule T "${SASM[@]}") ;;
     *) echo "error: unknown arm $ARM" >&2; exit 2 ;;
 esac
 for f in "${READS}_1.dedup.fastq" "${READS}_2.dedup.fastq" "${READS}_singleton.dedup.fastq" "$MAPSTAT" "$PANRES"; do
