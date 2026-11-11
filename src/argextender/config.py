@@ -44,6 +44,7 @@ def upgrade_config(config: dict[str, Any]) -> dict[str, Any]:
     """
     out = {k: v for k, v in config.items() if k not in RETIRED_GRAPH_SETTINGS}
     out.setdefault("contig_end_bp", CONTIG_END_BP)  # checkpoints from before the setting: its default
+    out.setdefault("select_from", "scaffolds")  # checkpoints from before D58 all selected from scaffolds.fasta
     if out.get("target_source", "scaffolds") == "scaffolds":
         return out
     changed = [k for k, v in RETIRED_GRAPH_SETTINGS.items() if k in config and config[k] != v]
@@ -116,6 +117,11 @@ class RunConfig(BaseModel):
         CONTIG_END_BP,
         description="schedule T: bases recruited to at each end of the previous round's selected contigs; "
         "0 = the whole contigs (A's recruitment, still with the contigs as SPAdes trusted contigs)",
+    )
+    select_from: str | None = Field(
+        None,
+        description="SPAdes output the selection runs on: 'scaffolds' (targetAsm.pl; schedules A, B, C) or "
+        "'contigs' (schedule T, D58); None = the schedule's choice",
     )
     read_store: str = Field(
         "stream",
@@ -198,6 +204,14 @@ class RunConfig(BaseModel):
     def recruit_flags(self) -> tuple[str, ...]:
         return (*self.kma_recruit_flags, "-sasm") if self.recruit_skip_alignment else self.kma_recruit_flags
 
+    @model_validator(mode="before")
+    @classmethod
+    def _select_from_default(cls, data: Any) -> Any:
+        # D58: schedule T selects from contigs.fasta, every other schedule from scaffolds.fasta (as targetAsm.pl)
+        if isinstance(data, dict) and data.get("select_from") is None:
+            data = {**data, "select_from": "contigs" if data.get("schedule", "A") == "T" else "scaffolds"}
+        return data
+
     @model_validator(mode="after")
     def _inputs(self) -> RunConfig:
         if (self.targets is None) == (self.mapstat is None):
@@ -238,6 +252,10 @@ class RunConfig(BaseModel):
             raise ValueError("contig_end_bp must be >= 0 (0 = the whole contigs)")
         if self.schedule != "T" and self.contig_end_bp != CONTIG_END_BP:
             raise ValueError("contig_end_bp only applies to schedule T")
+        if self.select_from not in ("scaffolds", "contigs"):
+            raise ValueError("select_from must be 'scaffolds' or 'contigs'")
+        if self.schedule != "T" and self.select_from != "scaffolds":
+            raise ValueError("selection from contigs.fasta only applies to schedule T")
         return self
 
     @property

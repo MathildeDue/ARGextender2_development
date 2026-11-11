@@ -307,6 +307,36 @@ def test_contig_end_bp_rules(env: dict[str, Any]) -> None:  # noqa: F811
     assert upgrade_config(recorded) == cfg(env, schedule="T", **t).model_dump(mode="json")
 
 
+def selection_inputs(work: Path) -> list[str]:
+    """The `-i` file of every KMA selection run (`select.kma`), in run order."""
+    lines = [line.split() for line in (work / "tools.log").read_text().splitlines() if "select.kma" in line]
+    return [Path(words[words.index("-i") + 1]).name for words in lines]
+
+
+def test_t_selects_from_contigs_and_a_from_scaffolds(env: dict[str, Any]) -> None:  # noqa: F811
+    t, mt = run_schedule(env, "tc", "T", profile="compat", target_source="scaffolds")
+    a, ma = run_schedule(env, "ac", "A", profile="compat", target_source="scaffolds")
+    assert mt["config"]["select_from"] == "contigs" and ma["config"]["select_from"] == "scaffolds"
+    assert selection_inputs(t.work_dir) == ["contigs.fasta"] * 7  # D58: every round of T
+    assert set(selection_inputs(a.work_dir)) == {"scaffolds.fasta"}
+
+
+def test_select_from_rules(env: dict[str, Any]) -> None:  # noqa: F811
+    t = {"profile": "compat", "target_source": "scaffolds", "stop_rule": "fixed-rounds"}
+    a = {"profile": "compat", "target_source": "scaffolds"}
+    assert cfg(env, schedule="T", **t).select_from == "contigs"
+    assert cfg(env, schedule="A", **a).select_from == "scaffolds"
+    assert cfg(env, schedule="T", select_from="scaffolds", **t).select_from == "scaffolds"  # the pre-D58 T
+    with pytest.raises(ValueError, match="only applies to schedule T"):
+        cfg(env, schedule="A", select_from="contigs", **a)
+    with pytest.raises(ValueError, match="'scaffolds' or 'contigs'"):
+        cfg(env, schedule="T", select_from="graph", **t)
+    # a T checkpoint from before D58 selected from scaffolds.fasta, and resumes doing so
+    recorded = cfg(env, schedule="T", **t).model_dump(mode="json")
+    del recorded["select_from"]
+    assert upgrade_config(recorded)["select_from"] == "scaffolds"
+
+
 @pytest.mark.parametrize("end_bp", [100, 0])
 def test_t_contig_end_bp(env: dict[str, Any], end_bp: int) -> None:  # noqa: F811
     c, m = run_schedule(env, f"t{end_bp}", "T", profile="compat", target_source="scaffolds", contig_end_bp=end_bp)

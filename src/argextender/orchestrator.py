@@ -331,7 +331,7 @@ class Workflow:
         stop: StopState | None,
     ) -> dict[str, Any]:
         cfg = self.config
-        extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
+        extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection", cfg.select_from)
         # T: recruit to the ends of the selected contigs (contig_end_bp 0: to the whole contigs, as A)
         end_bp = (cfg.contig_end_bp or None) if cfg.schedule == "T" else None
         next_targets = GraphTargets(cfg.target_source, self.bandage_runner(), self.work / "seeds.fasta", end_bp)

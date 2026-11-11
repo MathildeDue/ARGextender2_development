@@ -15,6 +15,10 @@
 # Arms T1000-scaffold (1000 bp ends) and T-whole-scaffold (--contig-end-bp 0: A's recruitment to the whole
 # contigs, with the trusted contigs) separate the ends' length from the trusted contigs.
 # Arms A-scaffold-sasm-k25, T-whole-scaffold-sasm-k25 and T-scaffold-sasm-k25: the same with mapping-only recruitment.
+# D58: schedule T now selects from SPAdes contigs.fasta instead of scaffolds.fasta. The arms above that
+# selected from scaffolds (T-scaffold, T1000-scaffold, T-whole-scaffold, T-*-scaffold-sasm-k25) are retired;
+# their existing runs came from commit 6fa206e. Arms T-contigs (400 bp ends), T-whole-contigs (whole
+# contigs) and their mapping-only versions T-contigs-sasm-k25 and T-whole-contigs-sasm-k25 select from contigs.
 # UPSTREAM_RESULTS (environment) = the ARGprofiler results directory holding the samples
 # (default results_cami_toy_human_gut). Reads the upstream ARGprofiler files only.
 #   sbatch --array=0-2 slurm/cami_bench_arm.sbatch bench_toy_extra A-scaffold sample_12 sample_15 sample_18
@@ -59,14 +63,17 @@ case $ARM in
     A-graph-bandage)  ARM_ARGS=("${BANDAGE[@]}" --schedule A) ;;
     B3-graph-bandage) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3) ;;
     C)                ARM_ARGS=(--profile compat --schedule C) ;;
-    T-scaffold)       ARM_ARGS=(--profile compat --schedule T) ;;
-    T1000-scaffold)   ARM_ARGS=(--profile compat --schedule T --contig-end-bp 1000) ;;
-    T-whole-scaffold) ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0) ;;
+    T-scaffold|T1000-scaffold|T-whole-scaffold|T-whole-scaffold-sasm-k25|T-scaffold-sasm-k25)
+                      echo "error: $ARM (schedule T selecting from scaffolds.fasta) was replaced with D58;" \
+                           "use commit 6fa206e" >&2
+                      exit 2 ;;
+    T-contigs)        ARM_ARGS=(--profile compat --schedule T) ;;
+    T-whole-contigs)  ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0) ;;
+    T-contigs-sasm-k25)       ARM_ARGS=(--profile compat --schedule T "${SASM[@]}") ;;
+    T-whole-contigs-sasm-k25) ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0 "${SASM[@]}") ;;
     B3-graph-bandage-sasm-k25) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 "${SASM[@]}") ;;
     C-sasm-k25)       ARM_ARGS=(--profile compat --schedule C "${SASM[@]}") ;;
     A-scaffold-sasm-k25)       ARM_ARGS=(--profile compat --schedule A "${SASM[@]}") ;;
-    T-whole-scaffold-sasm-k25) ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0 "${SASM[@]}") ;;
-    T-scaffold-sasm-k25)       ARM_ARGS=(--profile compat --schedule T "${SASM[@]}") ;;
     *) echo "error: unknown arm $ARM" >&2; exit 2 ;;
 esac
 for f in "${READS}_1.dedup.fastq" "${READS}_2.dedup.fastq" "${READS}_singleton.dedup.fastq" "$MAPSTAT" "$PANRES"; do

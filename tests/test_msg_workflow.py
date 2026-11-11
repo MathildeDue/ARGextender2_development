@@ -100,8 +100,9 @@ left, right = "ACGTTGCA" * 40, "TTGACCAG" * 40
 if os.environ.get("FAKE_NO_ARG_GRAPH") == "1":
     gene = "GGGAAACCC" * 100
 arg = left[-100:] + gene + right[:100]
-with open(os.path.join(out, "scaffolds.fasta"), "w") as f:
-    f.write(f">NODE_1_length_{len(left + gene + right)}_cov_10.0\n{left + gene + right}\n")
+for fasta in ("scaffolds.fasta", "contigs.fasta"):  # SPAdes writes both (equal here: nothing scaffolded)
+    with open(os.path.join(out, fasta), "w") as f:
+        f.write(f">NODE_1_length_{len(left + gene + right)}_cov_10.0\n{left + gene + right}\n")
 graph = (f"S\t2\t{arg}\tDP:f:20.0\tKC:i:1000\nS\t1\t{left}\tDP:f:10.0\nS\t3\t{right}\tDP:f:10.0\n"
          "L\t1\t+\t2\t+\t87M\nL\t2\t+\t3\t+\t87M\n")
 if os.environ.get("FAKE_GRAPH") == "multi":

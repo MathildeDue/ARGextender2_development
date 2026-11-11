@@ -24,6 +24,10 @@ class Assembly:
         return self.directory / "scaffolds.fasta"
 
     @property
+    def contigs(self) -> Path:
+        return self.directory / "contigs.fasta"
+
+    @property
     def graph(self) -> Path:
         return self.directory / "assembly_graph_with_scaffolds.gfa"
 
