@@ -200,6 +200,11 @@ def make_config(**kw: Any) -> RunConfig:
     help="Schedule T: bases recruited to at each end of the last selected contigs; 0 = the whole contigs.",
 )
 @click.option(
+    "--trusted-contigs",
+    is_flag=True,
+    help="Schedule B: give SPAdes the last assembly's selected contigs (from contigs.fasta) as --trusted-contigs.",
+)
+@click.option(
     "--read-store",
     type=click.Choice(["stream", "memory"]),
     default="stream",
@@ -255,6 +260,7 @@ def run(
     schedule: str,
     assemble_every: int | None,
     contig_end_bp: int,
+    trusted_contigs: bool,
     read_store: str,
     stop_rule: str,
     max_rounds: int,
@@ -289,6 +295,7 @@ def run(
         schedule=schedule,
         assemble_every=assemble_every,
         contig_end_bp=contig_end_bp,
+        trusted_contigs=trusted_contigs,
         read_store=read_store,
         out_prefix=out_prefix,
         tool_prefix=tool_prefix,

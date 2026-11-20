@@ -502,10 +502,15 @@ class Workflow:
         cfg = self.config
         plan = cfg.schedule_plan
         assert plan is not None  # B and C require fixed-rounds, hence a round limit
-        extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection")
+        extractor = LegacyScaffoldSelection(kma, self.work / "db" / "selection", cfg.select_from)
         next_targets = GraphTargets(cfg.target_source, self.bandage_runner(), self.work / "seeds.fasta")
         stop = stop or StopState(cfg.stop_rule, cfg.max_loop_rounds)
         cycle_targets, cycle, pool_pairs, pool_singles = self.periodic_state(start_round)
+        # D59: the last assembly's selected contigs guide the next assembly (the first one has none)
+        last_selected = None
+        for r in range(start_round):
+            if plan.assemble_after(r + 1):
+                last_selected = round_dir(self.work, r) / "selected.fasta"
         rnd = start_round
         while True:
             r_t0 = time.perf_counter()
@@ -560,10 +565,13 @@ class Workflow:
             selection = Selection(rd / "selected.fasta", None, None, 0)
             rt = None
             if assemble and pool:  # pool FASTQs already written above
-                assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades")
+                trusted = last_selected if cfg.trusted_contigs else None
+                assembly = spades.assemble(rd / "pool_1.fq", rd / "pool_2.fq", rd / "pool_s.fq", rd / "spades", trusted)
                 selection = extractor.extract(assembly, rd)
             else:
                 (rd / "selected.fasta").write_text("")
+            if assemble:
+                last_selected = rd / "selected.fasta"
             assembled = assembly is not None and assembly.mode is not None
             round_cycle = cycle
             targets_empty = False

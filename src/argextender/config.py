@@ -45,6 +45,7 @@ def upgrade_config(config: dict[str, Any]) -> dict[str, Any]:
     out = {k: v for k, v in config.items() if k not in RETIRED_GRAPH_SETTINGS}
     out.setdefault("contig_end_bp", CONTIG_END_BP)  # checkpoints from before the setting: its default
     out.setdefault("select_from", "scaffolds")  # checkpoints from before D58 all selected from scaffolds.fasta
+    out.setdefault("trusted_contigs", False)  # checkpoints from before D59: schedule B without trusted contigs
     if out.get("target_source", "scaffolds") == "scaffolds":
         return out
     changed = [k for k, v in RETIRED_GRAPH_SETTINGS.items() if k in config and config[k] != v]
@@ -121,7 +122,12 @@ class RunConfig(BaseModel):
     select_from: str | None = Field(
         None,
         description="SPAdes output the selection runs on: 'scaffolds' (targetAsm.pl; schedules A, B, C) or "
-        "'contigs' (schedule T, D58); None = the schedule's choice",
+        "'contigs' (schedule T, D58; schedule B with trusted_contigs, D59); None = the schedule's choice",
+    )
+    trusted_contigs: bool = Field(
+        False,
+        description="schedule B: the previous assembly's selected contigs go to SPAdes as --trusted-contigs "
+        "(D59; schedule T always uses them)",
     )
     read_store: str = Field(
         "stream",
@@ -207,9 +213,11 @@ class RunConfig(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _select_from_default(cls, data: Any) -> Any:
-        # D58: schedule T selects from contigs.fasta, every other schedule from scaffolds.fasta (as targetAsm.pl)
+        # D58/D59: schedule T and schedule B with trusted contigs select from contigs.fasta, every other
+        # schedule from scaffolds.fasta (as targetAsm.pl)
         if isinstance(data, dict) and data.get("select_from") is None:
-            data = {**data, "select_from": "contigs" if data.get("schedule", "A") == "T" else "scaffolds"}
+            trusted = data.get("schedule", "A") == "T" or bool(data.get("trusted_contigs"))
+            data = {**data, "select_from": "contigs" if trusted else "scaffolds"}
         return data
 
     @model_validator(mode="after")
@@ -254,8 +262,10 @@ class RunConfig(BaseModel):
             raise ValueError("contig_end_bp only applies to schedule T")
         if self.select_from not in ("scaffolds", "contigs"):
             raise ValueError("select_from must be 'scaffolds' or 'contigs'")
-        if self.schedule != "T" and self.select_from != "scaffolds":
-            raise ValueError("selection from contigs.fasta only applies to schedule T")
+        if self.trusted_contigs and self.schedule != "B":
+            raise ValueError("trusted_contigs applies to schedule B (schedule T always uses trusted contigs)")
+        if self.select_from != "scaffolds" and not (self.schedule == "T" or self.trusted_contigs):
+            raise ValueError("selection from contigs.fasta only applies to schedule T and B with trusted contigs")
         return self
 
     @property

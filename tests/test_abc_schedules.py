@@ -337,6 +337,52 @@ def test_select_from_rules(env: dict[str, Any]) -> None:  # noqa: F811
     assert upgrade_config(recorded)["select_from"] == "scaffolds"
 
 
+# --- schedule B with trusted contigs (D59) ---------------------------------------------------------------
+
+
+def test_b_trusted_contigs_rules(env: dict[str, Any]) -> None:  # noqa: F811
+    b = {"schedule": "B", "assemble_every": 3, "stop_rule": "fixed-rounds", "max_loop_rounds": 14}
+    assert not cfg(env, **b).trusted_contigs and cfg(env, **b).select_from == "scaffolds"  # B unchanged
+    c = cfg(env, trusted_contigs=True, **b)
+    assert c.trusted_contigs and c.select_from == "contigs"
+    with pytest.raises(ValueError, match="trusted_contigs applies to schedule B"):
+        cfg(env, schedule="A", trusted_contigs=True, profile="compat", target_source="scaffolds")
+    with pytest.raises(ValueError, match="only applies to schedule T and B with trusted contigs"):
+        cfg(env, select_from="contigs", **b)
+    # a B checkpoint from before D59 resumes without trusted contigs
+    recorded = cfg(env, **b).model_dump(mode="json")
+    del recorded["trusted_contigs"]
+    assert upgrade_config(recorded)["trusted_contigs"] is False
+
+
+def test_b_trusted_contigs_come_from_the_previous_assembly(env: dict[str, Any]) -> None:  # noqa: F811
+    c, m = run_schedule(env, "bt", "B", trusted_contigs=True)
+    w = c.work_dir.resolve()
+    assert m["config"]["trusted_contigs"] and m["config"]["select_from"] == "contigs"
+    calls = spades_calls(w)  # B(3) over 7 rounds assembles after rounds 3, 6, 7 (internal 2, 5, 6)
+    assert len(calls) == 3 and "--trusted-contigs" not in calls[0]
+    assert f"--trusted-contigs {w}/round_002/selected.fasta " in calls[1]
+    assert f"--trusted-contigs {w}/round_005/selected.fasta " in calls[2]
+    assert selection_inputs(w) == ["contigs.fasta"] * 3
+    plain, _ = run_schedule(env, "bp", "B")  # without the option: B exactly as before
+    assert not any("--trusted-contigs" in line for line in spades_calls(plain.work_dir))
+    assert set(selection_inputs(plain.work_dir)) == {"scaffolds.fasta"}
+
+
+def test_b_trusted_contigs_resume_mid_cycle(env: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    whole, _ = run_schedule(env, "whole", "B", trusted_contigs=True)
+    monkeypatch.setenv("FAKE_FAIL_ROUND", "4")  # inside the second cycle: round 5 needs round 2's contigs
+    with pytest.raises(ToolError):
+        run_schedule(env, "resumed", "B", trusted_contigs=True)
+    monkeypatch.delenv("FAKE_FAIL_ROUND")
+    broken = Path(env["tmp"] / "resumed" / "fx.argx_work")
+    resume_workflow(broken)
+    prefix = env["tmp"] / "resumed" / "fx"
+    for suffix in (".fasta", ".gfa", ".schedule.tsv", ".targets.tsv", ".arg_hits.tsv"):
+        assert Path(f"{whole.out_prefix}{suffix}").read_bytes() == Path(f"{prefix}{suffix}").read_bytes(), suffix
+    assert f"--trusted-contigs {broken.resolve()}/round_002/selected.fasta " in spades_calls(broken)[-2]
+
+
 @pytest.mark.parametrize("end_bp", [100, 0])
 def test_t_contig_end_bp(env: dict[str, Any], end_bp: int) -> None:  # noqa: F811
     c, m = run_schedule(env, f"t{end_bp}", "T", profile="compat", target_source="scaffolds", contig_end_bp=end_bp)

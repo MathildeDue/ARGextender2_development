@@ -8,17 +8,22 @@
 # KMA 1.6.18, SPAdes 3.15.5 (argextender-dev), Bandage 0.9.0 + BLAST+ 2.17.0 (argextender-bandage).
 # Arms: A-scaffold, A-graph-bandage, B3-graph-bandage, C (compat, schedule C: read recruitment only, one
 # final assembly). Experimental arms B3-graph-bandage-sasm-k25 and C-sasm-k25: the same without read
-# alignment in recruitment (kma -sasm, round targets indexed with k = 25). The KMA-anchored arms A-graph and B3-graph (legacy-match, D50) were retired with D56;
+# alignment in recruitment (kma -sasm, round targets indexed with k = 25, no minimizers); arms
+# B3-graph-bandage-sasm-k16 and C-sasm-k16: the same with k = 16 (kma -sasm, targets indexed with k = 16,
+# no minimizers; production is -m 14 over k = 16). The KMA-anchored arms A-graph and B3-graph (legacy-match, D50) were retired with D56;
 # their existing runs came from commit 920a47c or earlier.
 # Arm T-scaffold (D57): compat, schedule T (assembly every round; recruitment to the 400 bp ends of the
 # previous round's selected contigs, which go to SPAdes as --trusted-contigs).
 # Arms T1000-scaffold (1000 bp ends) and T-whole-scaffold (--contig-end-bp 0: A's recruitment to the whole
 # contigs, with the trusted contigs) separate the ends' length from the trusted contigs.
 # Arms A-scaffold-sasm-k25, T-whole-scaffold-sasm-k25 and T-scaffold-sasm-k25: the same with mapping-only recruitment.
+# Arm A-graph-bandage-sasm-k25: A-graph-bandage with mapping-only recruitment.
 # D58: schedule T now selects from SPAdes contigs.fasta instead of scaffolds.fasta. The arms above that
 # selected from scaffolds (T-scaffold, T1000-scaffold, T-whole-scaffold, T-*-scaffold-sasm-k25) are retired;
 # their existing runs came from commit 6fa206e. Arms T-contigs (400 bp ends), T-whole-contigs (whole
 # contigs) and their mapping-only versions T-contigs-sasm-k25 and T-whole-contigs-sasm-k25 select from contigs.
+# Arm B3-graph-bandage-trusted-sasm-k25 (D59): B3-graph-bandage-sasm-k25 with the previous assembly's selected
+# contigs (from contigs.fasta) as SPAdes --trusted-contigs; recruitment and graph targets unchanged.
 # UPSTREAM_RESULTS (environment) = the ARGprofiler results directory holding the samples
 # (default results_cami_toy_human_gut). Reads the upstream ARGprofiler files only.
 #   sbatch --array=0-2 slurm/cami_bench_arm.sbatch bench_toy_extra A-scaffold sample_12 sample_15 sample_18
@@ -26,6 +31,8 @@
 #       slurm/cami_bench_arm.sbatch bench_toy_extra C sample_12 sample_15 sample_18
 #   sbatch --array=0-2 --cpus-per-task=16 --mem=64G --time=3-00:00:00 \
 #       slurm/cami_bench_arm.sbatch bench_sasm C-sasm-k25 sample_0 sample_2 sample_18
+#   sbatch --array=0-2 --cpus-per-task=16 --mem=120G --time=3-00:00:00 \
+#       slurm/cami_bench_arm.sbatch bench_sasm_k16 C-sasm-k16 sample_0 sample_2 sample_18
 #
 #SBATCH --job-name=argx_cami_bench_arm
 #SBATCH --partition=standard
@@ -56,6 +63,7 @@ PANRES=$UPSTREAM/prerequisites/manual_panres/v2.1.0/panres_genes.fa
 BANDAGE=(--profile msg --target-source strain-graph --bandage-prefix "$ENV_ROOT/argextender-bandage"
          --bandage-min-identity 90 --bandage-min-alignment 100)
 SASM=(--recruit-skip-alignment --recruit-kmer-size 25)
+SASM16=(--recruit-skip-alignment --recruit-kmer-size 16)
 case $ARM in
     A-scaffold)       ARM_ARGS=(--profile compat --schedule A) ;;
     A-graph|B3-graph) echo "error: $ARM (KMA anchors, legacy-match) was retired with D56; use commit 920a47c" >&2
@@ -72,8 +80,13 @@ case $ARM in
     T-contigs-sasm-k25)       ARM_ARGS=(--profile compat --schedule T "${SASM[@]}") ;;
     T-whole-contigs-sasm-k25) ARM_ARGS=(--profile compat --schedule T --contig-end-bp 0 "${SASM[@]}") ;;
     B3-graph-bandage-sasm-k25) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 "${SASM[@]}") ;;
+    B3-graph-bandage-trusted-sasm-k25)
+                      ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 --trusted-contigs "${SASM[@]}") ;;
     C-sasm-k25)       ARM_ARGS=(--profile compat --schedule C "${SASM[@]}") ;;
     A-scaffold-sasm-k25)       ARM_ARGS=(--profile compat --schedule A "${SASM[@]}") ;;
+    A-graph-bandage-sasm-k25)  ARM_ARGS=("${BANDAGE[@]}" --schedule A "${SASM[@]}") ;;
+    B3-graph-bandage-sasm-k16) ARM_ARGS=("${BANDAGE[@]}" --schedule B --assemble-every 3 "${SASM16[@]}") ;;
+    C-sasm-k16)       ARM_ARGS=(--profile compat --schedule C "${SASM16[@]}") ;;
     *) echo "error: unknown arm $ARM" >&2; exit 2 ;;
 esac
 for f in "${READS}_1.dedup.fastq" "${READS}_2.dedup.fastq" "${READS}_singleton.dedup.fastq" "$MAPSTAT" "$PANRES"; do

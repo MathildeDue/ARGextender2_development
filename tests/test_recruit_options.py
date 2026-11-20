@@ -34,6 +34,13 @@ def test_kmer_size_and_skip_alignment_reach_only_the_recruitment(env: dict[str, 
     assert not any("-sasm" in x for x in log if "-mem_mode" not in x)  # no other call changes
 
 
+def test_skip_alignment_alone_keeps_the_production_index(env: dict[str, Any]) -> None:  # noqa: F811
+    run_workflow(cfg(env, "sasm_k16", **C7, max_loop_rounds=2, recruit_skip_alignment=True))
+    log = calls(env)
+    assert all(x.endswith(" -m 14") for x in log if x.startswith("index"))
+    assert all(" -sasm" in x for x in log if "-mem_mode" in x)
+
+
 def test_defaults_keep_the_legacy_recruitment(env: dict[str, Any]) -> None:  # noqa: F811
     run_workflow(cfg(env, "default", **C7, max_loop_rounds=2))
     log = calls(env)
