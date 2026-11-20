@@ -37,6 +37,16 @@ def test_simple_evaluation(pilot: dict[str, Path], tmp_path: Path) -> None:  # n
     assert not list((tmp_path / "e").glob("*.mmi"))  # the genome index is removed
     again = subprocess.run(args, capture_output=True, text=True)
     assert again.returncode != 0 and "already holds an evaluation" in again.stderr
+    assert {r["max_diff"] for r in rows.values()} == {"2"}  # the CAMI default (D60)
+    two = subprocess.run([*args[:-1], str(tmp_path / "e2"), "--max-diff", "1,2"], capture_output=True, text=True)
+    assert two.returncode == 0, two.stderr[-3000:]
+    both = {
+        (r["strategy"], r["max_diff"]): r for r in csv.DictReader((tmp_path / "e2" / "simple.tsv").open(), delimiter="\t")
+    }
+    assert set(both) == {(s, d) for s in ARM_SETTINGS for d in ("1", "2")}
+    for s in ARM_SETTINGS:
+        assert both[(s, "2")]["correct_flank_bp"] == rows[s]["correct_flank_bp"]
+        assert both[(s, "1")]["total_flank_bp"] == both[(s, "2")]["total_flank_bp"]
 
 
 def test_flank_bases_are_counted_once_on_contigs_with_two_genes() -> None:
@@ -64,3 +74,28 @@ def test_flank_bases_are_counted_once_on_contigs_with_two_genes() -> None:
     assert unscored == 50
     # the per-side sum the old evaluation reports would be 1,350 here, more than the flank
     assert 100 + 400 + 600 + 250 > total
+
+
+@pytest.mark.skipif(not MINIMAP2.is_file(), reason="pinned minimap2 (argextender-eval) not installed")
+def test_final_loci_window_thresholds(pilot: dict[str, Path], tmp_path: Path) -> None:  # noqa: F811
+    """slurm/cami_final_loci.py --max-diff 1,2: one set of rows per threshold; correct flank never shrinks."""
+    root = tmp_path / "truth_root"
+    root.mkdir()
+    (root / SC).symlink_to(cami_truth(pilot["fixtures"] / SC, tmp_path / "t"))
+    meta = tmp_path / "PanGenes.tsv"
+    meta.write_text(
+        "PanGene\tmember_of_PanGeneCluster\n" + "".join(f"{g}\t{c}\n" for g, c in read_clusters(CLUSTERS).items())
+    )
+    script = Path(__file__).resolve().parents[1] / "slurm" / "cami_final_loci.py"
+    args = [sys.executable, str(script), "--bench", str(pilot["runs"]), "--arms", ",".join(ARM_SETTINGS)]
+    args += ["--sample", SC, "--truth-root", str(root), "--panres-meta", str(meta), "--minimap2", str(MINIMAP2)]
+    args += ["--threads", "2", "--max-diff", "2,1", "--out", str(tmp_path / "e")]
+    res = subprocess.run(args, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr[-3000:]
+    rows = list(csv.DictReader((tmp_path / "e" / "final_loci.tsv").open(), delimiter="\t"))
+    by = {(r["strategy"], r["locus"], r["max_diff"]): r for r in rows}
+    one = [k for k in by if k[2] == "1"]
+    assert one and len(by) == 2 * len(one) and {r["max_diff"] for r in rows} == {"1", "2"}
+    for s, lc, _ in one:
+        a, b = by[(s, lc, "1")], by[(s, lc, "2")]
+        assert int(b["correct_up"]) + int(b["correct_down"]) >= int(a["correct_up"]) + int(a["correct_down"])

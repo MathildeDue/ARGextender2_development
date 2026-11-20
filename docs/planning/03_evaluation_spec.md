@@ -46,7 +46,7 @@ A candidate hit that is truncated or divergent is still assessed for flanks on t
 
 Each side (upstream of the gene's 5' end, downstream of its 3' end, in gene orientation) is compared with the assigned occurrence's true context, read outwards from the gene:
 
-1. **Windows:** compare in **windows of 100 contig bases**; a window passes with **≤ 1 difference (≥ 99% identity)** [APPROVED-P].
+1. **Windows:** compare in **windows of 100 contig bases**; a window passes with **≤ 1 difference (≥ 99% identity)** [APPROVED-P]. **CAMI evaluation from 2026-11-13: ≤ 2 differences (≥ 98% identity)** [DECIDED, plan D60, after a sensitivity test of 1, 2, 3 and 5]; the synthetic-fixture scorer keeps ≤ 1.
 2. **First incorrect join:** the breakpoint is the first difference inside the first failing window. **Correct flank** = contig bases before the breakpoint. Counting stops there: **incorrect flank** = all scored contig bases after it on that side, even if a later stretch would match again (a join to another context is not repaired).
 3. **Differences:**
    - *substitution*: 1 difference;

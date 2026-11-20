@@ -95,6 +95,20 @@ def score_contigs(fasta: Path, truth: CamiTruth, minimap2: str, index: Path, thr
     return chosen, off, contigs
 
 
+def score_contigs_thresholds(
+    fasta: Path, truth: CamiTruth, minimap2: str, index: Path, threads: int, max_diffs: list[int]
+) -> tuple[dict[int, Any], dict[int, Any], Any]:
+    """As score_contigs, once per window threshold (differences allowed per 100 bp; D60), from one minimap2 run."""
+    contigs = read_fasta(fasta) if fasta.is_file() and fasta.stat().st_size else {}
+    if not contigs:
+        return {d: [] for d in max_diffs}, {d: [] for d in max_diffs}, {}
+    alns = parse_paf(run_minimap2(minimap2, MINIMAP2_CONTIGS, index, fasta, threads))
+    chosen, off = {}, {}
+    for d in max_diffs:
+        chosen[d], off[d] = assess(alns, contigs, truth.loci, d)
+    return chosen, off, contigs
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--runs", type=Path, required=True)

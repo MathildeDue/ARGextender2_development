@@ -33,7 +33,8 @@ from dataclasses import dataclass, field
 from argextender.eval.align import _windowed_correct
 
 WINDOW = 100
-MAX_DIFF = 1
+MAX_DIFF = 1  # the original spec rule (§3.3); the default of score_side / assess
+CAMI_MAX_DIFF = 2  # D60: the window threshold of the CAMI evaluation scripts from 2026-11-13
 FLANK_CAP = 5_000
 CONTEXT_BP = 500  # a context is recovered with >= 500 correct bp on one side (spec)
 MIN_LOCUS_OVERLAP = 100  # a contig alignment covering >= 100 bp of a locus carries it (candidate hit)
@@ -167,8 +168,11 @@ def columns(a: Aln) -> list[tuple[str, int, int]]:
     return out
 
 
-def score_side(a: Aln, cols: list[tuple[str, int, int]], contig: str, locus: Locus, side: str) -> Side:
-    """Agreement flags outwards from one gene end, then the spec windows."""
+def score_side(
+    a: Aln, cols: list[tuple[str, int, int]], contig: str, locus: Locus, side: str, max_diff: int = MAX_DIFF
+) -> Side:
+    """Agreement flags outwards from one gene end, then the spec windows (at most `max_diff` differences per
+    window; the spec value is MAX_DIFF, other values are the D60 sensitivity test)."""
     rightwards = (side == "down") == (locus.strand == "+")  # increasing genome coordinates
     gene_end_t = locus.end - 1 if rightwards else locus.start - 1  # 0-based genome index of the gene end
     order = cols if rightwards else cols[::-1]
@@ -200,7 +204,7 @@ def score_side(a: Aln, cols: list[tuple[str, int, int]], contig: str, locus: Loc
     stop = min(first_n, first_unscored)
     usable = [bool(f) for f in flags[:stop]]
     s = Side(flank=len(bases), unscored=len(bases) - stop)
-    s.correct = _windowed_correct(usable, WINDOW, MAX_DIFF)
+    s.correct = _windowed_correct(usable, WINDOW, max_diff)
     s.incorrect = len(usable) - s.correct
     s.join = s.incorrect > 0
     if first_n < first_unscored and first_n < len(bases):
@@ -227,8 +231,14 @@ def gene_agreement(cols: list[tuple[str, int, int]], locus: Locus) -> tuple[floa
     return covered / (hi - lo + 1), eq / len(span)
 
 
-def assess(alns: list[Aln], contigs: Mapping[str, str], loci: list[Locus]) -> tuple[list[Assessment], list[str]]:
-    """Assessments credited per contig gene region, and the contigs that carry no target locus."""
+def assess(
+    alns: list[Aln], contigs: Mapping[str, str], loci: list[Locus], max_diff: int = MAX_DIFF
+) -> tuple[list[Assessment], list[str]]:
+    """Assessments credited per contig gene region, and the contigs that carry no target locus.
+
+    `max_diff`: differences allowed per 100 bp window (spec: MAX_DIFF = 1); the assignment uses the correct
+    flank at this threshold, so each threshold is scored and assigned consistently (D60).
+    """
     by_acc: dict[str, list[Locus]] = {}
     for lc in loci:
         by_acc.setdefault(lc.accession, []).append(lc)
@@ -252,8 +262,8 @@ def assess(alns: list[Aln], contigs: Mapping[str, str], loci: list[Locus]) -> tu
                 a.contig,
                 lc,
                 a,
-                score_side(a, cols, seq, lc, "up"),
-                score_side(a, cols, seq, lc, "down"),
+                score_side(a, cols, seq, lc, "up", max_diff),
+                score_side(a, cols, seq, lc, "down", max_diff),
                 cov,
                 ident,
                 min(qs, default=0),

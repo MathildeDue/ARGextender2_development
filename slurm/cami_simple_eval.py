@@ -15,6 +15,9 @@ For each strategy (arm) of a benchmark, on its final output contigs (<sample>.fa
   unscored_bp               flank bases the truth cannot judge (N gaps, ends of draft genomes) and
                             no side scores correct
   pct_correct               correct / (total flank - unscored)
+  max_diff                  window threshold of correct_flank_bp, unscored_bp and pct_correct: differences
+                            allowed per 100 bp window (--max-diff; default 2, D60; the original rule is 1);
+                            each threshold is scored and assigned on its own, from one minimap2 run
   wall_h, peak_gb           run time and peak memory of the run (manifest, time.txt)
 
 Every arm is scored against the same target loci: the seeds of a reference arm (default A-scaffold; all
@@ -22,7 +25,8 @@ Python arms share them) and their PanRes clusters (D52). No per-round and no rea
 
 Writes OUT/simple.tsv. Refuses to overwrite.
 
-Usage: python cami_simple_eval.py --bench runs/cami/bench_182133 --sample sample_0 [--sample ...]
+Usage: python cami_simple_eval.py --bench runs/cami/bench_182133 [--bench ...] --sample sample_0 [--sample ...]
+       [--max-diff 1,2]
        [--arms A-scaffold,A-graph-bandage,...] --truth-root runs/cami/truth --panres-meta TSV
        --minimap2 BIN --threads N --out DIR
 """
@@ -37,11 +41,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from cami_evaluate import build_index, score_contigs
+from cami_evaluate import build_index, score_contigs_thresholds
 
 from argextender.arg_hits import find_arg_hits
 from argextender.eval.cami import load_truth
-from argextender.eval.refscore import Assessment
+from argextender.eval.refscore import CAMI_MAX_DIFF, Assessment
 from argextender.targets import read_fasta_records
 
 
@@ -105,7 +109,7 @@ def peak_gb(run: Path) -> float | str:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--bench", type=Path, required=True)
+    p.add_argument("--bench", type=Path, action="append", required=True, help="benchmark folders holding ARM/SAMPLE")
     p.add_argument("--sample", action="append", required=True)
     p.add_argument("--arms", default="", help="comma-separated; default: every arm with a run of the sample")
     p.add_argument("--seeds-from", default="A-scaffold", help="arm whose seeds define the targets")
@@ -113,7 +117,16 @@ def main() -> None:
         p.add_argument(x, type=Path, required=True)
     p.add_argument("--minimap2", required=True)
     p.add_argument("--threads", type=int, default=1)
+    p.add_argument(
+        "--max-diff",
+        default=str(CAMI_MAX_DIFF),
+        help="comma-separated window thresholds: differences allowed per 100 bp window (default 2, D60; the "
+        "original rule is 1); one row per sample, strategy and threshold",
+    )
     a = p.parse_args()
+    max_diffs = sorted({int(x) for x in a.max_diff.split(",") if x.strip()})
+    if not max_diffs or min(max_diffs) < 0:
+        sys.exit("error: --max-diff needs non-negative integers")
     if (a.out / "simple.tsv").exists():
         sys.exit(f"error: {a.out} already holds an evaluation")
     a.out.mkdir(parents=True, exist_ok=True)
@@ -122,16 +135,28 @@ def main() -> None:
     }
     rows: list[dict[str, Any]] = []
     for sample in a.sample:
-        ref = a.bench / a.seeds_from / sample
+        def run_of(arm: str) -> Path | None:
+            found = [b / arm / sample for b in a.bench if (b / arm / sample).is_dir()]
+            if len(found) > 1:
+                sys.exit(f"error: {arm} {sample}: runs in several benchmark folders: {found}")
+            return found[0] if found else None
+
+        ref = run_of(a.seeds_from)
+        if ref is None:
+            sys.exit(f"error: {a.seeds_from} {sample}: no run to take the seeds from")
         m_ref = json.loads((ref / f"{sample}.run_manifest.json").read_text())
         seeds = read_fasta_records(Path(m_ref["work_dir"]) / "seeds.fasta")
         truth = load_truth(a.truth_root / sample, [h for h, _ in seeds], clusters)
-        arms = a.arms.split(",") if a.arms else sorted(d.name for d in a.bench.iterdir() if (d / sample).is_dir())
+        arms = (
+            a.arms.split(",")
+            if a.arms
+            else sorted({d.name for b in a.bench for d in b.iterdir() if (d / sample).is_dir()})
+        )
         index = build_index(a.minimap2, truth.genome_files, a.out / f"{sample}.asm5.mmi", a.threads, "asm5")
         for arm in arms:
-            run = a.bench / arm / sample
-            fasta = run / f"{sample}.fasta"
-            if not (run / f"{sample}.run_manifest.json").is_file() or not fasta.is_file():
+            run = run_of(arm)
+            fasta = run / f"{sample}.fasta" if run else Path()
+            if run is None or not (run / f"{sample}.run_manifest.json").is_file() or not fasta.is_file():
                 rows.append({"sample": sample, "strategy": arm, "status": "no finished run"})
                 continue
             m = json.loads((run / f"{sample}.run_manifest.json").read_text())
@@ -139,27 +164,33 @@ def main() -> None:
             spans: dict[str, list[tuple[int, int]]] = {}
             for h in find_arg_hits(list(contigs.items()), seeds):
                 spans.setdefault(h.contig, []).append((h.contig_start, h.contig_end))
-            chosen, _, _ = score_contigs(fasta, truth, a.minimap2, index, a.threads)
-            flank, correct, unscored = flank_bases(contigs, spans, chosen)
+            by_diff, _, _ = score_contigs_thresholds(fasta, truth, a.minimap2, index, a.threads, max_diffs)
             lengths = [len(s) for s in contigs.values()]
-            rows.append(
-                {
-                    "sample": sample,
-                    "strategy": arm,
-                    "status": "ok",
-                    "contigs": len(contigs),
-                    "output_bp": sum(lengths),
-                    "n50": n50(lengths),
-                    "contigs_with_arg": len(spans),
-                    "total_flank_bp": flank,
-                    "correct_flank_bp": correct,
-                    "unscored_bp": unscored,
-                    "pct_correct": round(100 * correct / (flank - unscored), 1) if flank > unscored else "",
-                    "wall_h": round(m["resources"]["wall_seconds"] / 3600, 2),
-                    "peak_gb": peak_gb(run),
-                }
-            )
-            print(f"{sample} {arm}: {len(contigs)} contigs, flank {flank} bp, correct {correct} bp", flush=True)
+            for max_diff, chosen in by_diff.items():
+                flank, correct, unscored = flank_bases(contigs, spans, chosen)
+                rows.append(
+                    {
+                        "sample": sample,
+                        "strategy": arm,
+                        "max_diff": max_diff,
+                        "status": "ok",
+                        "contigs": len(contigs),
+                        "output_bp": sum(lengths),
+                        "n50": n50(lengths),
+                        "contigs_with_arg": len(spans),
+                        "total_flank_bp": flank,
+                        "correct_flank_bp": correct,
+                        "unscored_bp": unscored,
+                        "pct_correct": round(100 * correct / (flank - unscored), 1) if flank > unscored else "",
+                        "wall_h": round(m["resources"]["wall_seconds"] / 3600, 2),
+                        "peak_gb": peak_gb(run),
+                    }
+                )
+                print(
+                    f"{sample} {arm} max_diff {max_diff}: {len(contigs)} contigs, flank {flank} bp, "
+                    f"correct {correct} bp",
+                    flush=True,
+                )
         (a.out / f"{sample}.asm5.mmi").unlink(missing_ok=True)
     shutil.rmtree(a.out / "tmp", ignore_errors=True)
     cols = list(dict.fromkeys(k for r in rows for k in r))

@@ -191,3 +191,33 @@ def test_tie_prefers_the_placement_covering_more_of_the_contig(scored: tuple) ->
     # the bases after the breakpoint are incorrect there (not unscored past seqF's end)
     x = scored[0]["subs_copy"]
     assert x.locus.id == "LG" and sides(x) == ((500, 0, 0), (120, 1880, 0))
+
+
+def test_window_threshold_sensitivity(tmp_path: Path) -> None:
+    """D60: max_diff differences allowed per 100 bp window; max_diff 1 is the spec rule."""
+    dn = A[8900:10900]
+    cs = {
+        "subs": GENE + mutate(dn, [150, 520, 560]),  # 2 differences in window 500-599
+        "dense": GENE + mutate(dn, [300, 310, 320, 330]),  # 4 differences in window 300-399
+        "indel2": GENE + dn[:700] + dn[703:740] + dn[742:],  # two deletions in window 700-799
+    }
+    (tmp_path / "g.fa").write_text(f">seqA\n{A}\n")
+    (tmp_path / "c.fa").write_text("".join(f">{k}\n{v}\n" for k, v in cs.items()))
+    out = subprocess.run(
+        [str(MINIMAP2), *MINIMAP2_CONTIGS, str(tmp_path / "g.fa"), str(tmp_path / "c.fa")],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    alns = parse_paf(out.splitlines())
+    down = {}
+    for d in (1, 2, 3, 5):
+        chosen, _ = assess(alns, cs, LOCI[:1], d)
+        down[d] = {x.contig: (x.down.correct, x.down.incorrect, x.down.unscored) for x in chosen}
+    assert down[1] == {"subs": (520, 1480, 0), "dense": (300, 1700, 0), "indel2": down[1]["indel2"]}
+    assert down[1]["indel2"][0] < 1995  # the spec rule breaks at the second deletion
+    assert down[2] == {"subs": (2000, 0, 0), "dense": (300, 1700, 0), "indel2": (1995, 0, 0)}
+    assert down[3]["dense"] == (300, 1700, 0) and down[5]["dense"] == (2000, 0, 0)
+    assert all(down[a][c][0] <= down[b][c][0] for a, b in ((1, 2), (2, 3), (3, 5)) for c in cs)  # monotonic
+    assert assess(alns, cs, LOCI[:1])[0][0].down.correct == down[1][assess(alns, cs, LOCI[:1])[0][0].contig][0]
+
