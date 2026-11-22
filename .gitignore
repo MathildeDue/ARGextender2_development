@@ -18,6 +18,9 @@ micromamba/
 # Run outputs and work directories
 runs/
 results/
+development/
+logs/
+scratch/
 work/
 *.legacy_work/
 *.iters/

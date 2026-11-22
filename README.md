@@ -16,6 +16,8 @@ Status: **M1 complete; M2 in progress** (overview: [`docs/PROJECT_STATUS.md`](do
 | `docs/planning/` | Planning documents |
 | `docs/reports/` | Milestone reports |
 | `docs/hpc/` | HPC environment and Slurm requirements |
+| `results/`, `data/`, `development/`, `logs/`, `scratch/` | Run outputs (git-ignored, HPC only): **the actual data**. See [`docs/RESULTS_LAYOUT.md`](docs/RESULTS_LAYOUT.md) |
+| `runs/` | Git-ignored **compatibility view**: the pre-2026-11-22 paths as symlinks into the folders above (`slurm/make_runs_links.py`), so scripts and manifests keep working |
 
 ## Setup
 

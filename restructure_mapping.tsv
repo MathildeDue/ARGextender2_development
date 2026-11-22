@@ -1,0 +1,320 @@
+old_path	new_path	category	job_id	note
+runs/cami/bench_182133/A-graph-bandage/sample_0	results/assemblies/A-graph-bandage_align/sample_0	assembly	182687	
+runs/cami/bench_toy_extra/A-graph-bandage/sample_12	results/assemblies/A-graph-bandage_align/sample_12	assembly	183515	
+runs/cami/bench_toy_extra/A-graph-bandage/sample_15	results/assemblies/A-graph-bandage_align/sample_15	assembly	183516	
+runs/cami/bench_toy_extra/A-graph-bandage/sample_18	results/assemblies/A-graph-bandage_align/sample_18	assembly	183505	
+runs/cami/bench_182133/A-graph-bandage/sample_2	results/assemblies/A-graph-bandage_align/sample_2	assembly	182688	
+runs/cami/bench_182133/A-graph-bandage/sample_3	results/assemblies/A-graph-bandage_align/sample_3	assembly	182689	
+runs/cami/bench_182133/A-graph-bandage/sample_4	results/assemblies/A-graph-bandage_align/sample_4	assembly	182690	
+runs/cami/bench_182133/A-graph-bandage/sample_6	results/assemblies/A-graph-bandage_align/sample_6	assembly	182681	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_0	results/assemblies/A-graph-bandage_mapping-k25/sample_0	assembly	209941	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_12	results/assemblies/A-graph-bandage_mapping-k25/sample_12	assembly	209927	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_15	results/assemblies/A-graph-bandage_mapping-k25/sample_15	assembly	209944	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_18	results/assemblies/A-graph-bandage_mapping-k25/sample_18	assembly	209938	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_2	results/assemblies/A-graph-bandage_mapping-k25/sample_2	assembly	209942	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_3	results/assemblies/A-graph-bandage_mapping-k25/sample_3	assembly	209943	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_4	results/assemblies/A-graph-bandage_mapping-k25/sample_4	assembly	209925	
+runs/cami/bench_sasm_agraph/A-graph-bandage-sasm-k25/sample_6	results/assemblies/A-graph-bandage_mapping-k25/sample_6	assembly	209926	
+runs/cami/bench_182133/A-graph/sample_0	results/assemblies/A-graph_align/sample_0	assembly	182135	
+runs/cami/bench_toy_extra/A-graph/sample_12	results/assemblies/A-graph_align/sample_12	assembly	183511	
+runs/cami/bench_toy_extra/A-graph/sample_15	results/assemblies/A-graph_align/sample_15	assembly	183512	
+runs/cami/bench_toy_extra/A-graph/sample_18	results/assemblies/A-graph_align/sample_18	assembly	183503	
+runs/cami/bench_182133/A-graph/sample_2	results/assemblies/A-graph_align/sample_2	assembly	182138	
+runs/cami/bench_182133/A-graph/sample_3	results/assemblies/A-graph_align/sample_3	assembly	182150	
+runs/cami/bench_182133/A-graph/sample_4	results/assemblies/A-graph_align/sample_4	assembly	182159	
+runs/cami/bench_182133/A-graph/sample_6	results/assemblies/A-graph_align/sample_6	assembly	182175	
+runs/cami/bench_182133/A-scaffold/sample_0	results/assemblies/A-scaffold_align/sample_0	assembly	182134	
+runs/cami/bench_toy_extra/A-scaffold/sample_12	results/assemblies/A-scaffold_align/sample_12	assembly	183509	
+runs/cami/bench_toy_extra/A-scaffold/sample_15	results/assemblies/A-scaffold_align/sample_15	assembly	183510	
+runs/cami/bench_toy_extra/A-scaffold/sample_18	results/assemblies/A-scaffold_align/sample_18	assembly	183502	
+runs/cami/bench_182133/A-scaffold/sample_2	results/assemblies/A-scaffold_align/sample_2	assembly	182137	
+runs/cami/bench_182133/A-scaffold/sample_3	results/assemblies/A-scaffold_align/sample_3	assembly	182144	
+runs/cami/bench_182133/A-scaffold/sample_4	results/assemblies/A-scaffold_align/sample_4	assembly	182158	
+runs/cami/bench_182133/A-scaffold/sample_6	results/assemblies/A-scaffold_align/sample_6	assembly	182173	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_0	results/assemblies/A-scaffold_mapping-k25/sample_0	assembly	201717	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_12	results/assemblies/A-scaffold_mapping-k25/sample_12	assembly	206824	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_15	results/assemblies/A-scaffold_mapping-k25/sample_15	assembly	206825	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_18	results/assemblies/A-scaffold_mapping-k25/sample_18	assembly	206822	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_2	results/assemblies/A-scaffold_mapping-k25/sample_2	assembly	201718	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_3	results/assemblies/A-scaffold_mapping-k25/sample_3	assembly	201719	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_4	results/assemblies/A-scaffold_mapping-k25/sample_4	assembly	201720	
+runs/cami/bench_sasm_trusted/A-scaffold-sasm-k25/sample_6	results/assemblies/A-scaffold_mapping-k25/sample_6	assembly	201714	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_0	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_0	assembly	206744	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_12	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_12	assembly	206749	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_15	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_15	assembly	206750	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_18	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_18	assembly	206743	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_2	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_2	assembly	206745	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_3	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_3	assembly	206746	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_4	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_4	assembly	206747	
+runs/cami/cami_human_gut_trusted_contigs/B3-graph-bandage-trusted-sasm-k25/sample_6	results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_6	assembly	206748	
+runs/cami/bench_182133/B3-graph-bandage/sample_0	results/assemblies/B3-graph-bandage_align/sample_0	assembly	183267	
+runs/cami/bench_toy_extra/B3-graph-bandage/sample_12	results/assemblies/B3-graph-bandage_align/sample_12	assembly	183517	
+runs/cami/bench_toy_extra/B3-graph-bandage/sample_15	results/assemblies/B3-graph-bandage_align/sample_15	assembly	183518	
+runs/cami/bench_toy_extra/B3-graph-bandage/sample_18	results/assemblies/B3-graph-bandage_align/sample_18	assembly	183506	
+runs/cami/bench_182133/B3-graph-bandage/sample_2	results/assemblies/B3-graph-bandage_align/sample_2	assembly	183268	
+runs/cami/bench_182133/B3-graph-bandage/sample_3	results/assemblies/B3-graph-bandage_align/sample_3	assembly	183263	
+runs/cami/bench_182133/B3-graph-bandage/sample_4	results/assemblies/B3-graph-bandage_align/sample_4	assembly	183262	
+runs/cami/bench_182133/B3-graph-bandage/sample_6	results/assemblies/B3-graph-bandage_align/sample_6	assembly	183252	
+runs/cami/bench_sasm/B3-graph-bandage-sasm-k25/sample_0	results/assemblies/B3-graph-bandage_mapping-k25/sample_0	assembly	196988	
+runs/cami/bench_sasm_rest/B3-graph-bandage-sasm-k25/sample_12	results/assemblies/B3-graph-bandage_mapping-k25/sample_12	assembly	198838	
+runs/cami/bench_sasm_rest/B3-graph-bandage-sasm-k25/sample_15	results/assemblies/B3-graph-bandage_mapping-k25/sample_15	assembly	198830	
+runs/cami/bench_sasm/B3-graph-bandage-sasm-k25/sample_18	results/assemblies/B3-graph-bandage_mapping-k25/sample_18	assembly	196985	
+runs/cami/bench_sasm/B3-graph-bandage-sasm-k25/sample_2	results/assemblies/B3-graph-bandage_mapping-k25/sample_2	assembly	196989	
+runs/cami/bench_sasm_rest/B3-graph-bandage-sasm-k25/sample_3	results/assemblies/B3-graph-bandage_mapping-k25/sample_3	assembly	198835	
+runs/cami/bench_sasm_rest/B3-graph-bandage-sasm-k25/sample_4	results/assemblies/B3-graph-bandage_mapping-k25/sample_4	assembly	198836	
+runs/cami/bench_sasm_rest/B3-graph-bandage-sasm-k25/sample_6	results/assemblies/B3-graph-bandage_mapping-k25/sample_6	assembly	198837	
+runs/cami/bench_182133/B3-graph/sample_0	results/assemblies/B3-graph_align/sample_0	assembly	182136	
+runs/cami/bench_toy_extra/B3-graph/sample_12	results/assemblies/B3-graph_align/sample_12	assembly	183513	
+runs/cami/bench_toy_extra/B3-graph/sample_15	results/assemblies/B3-graph_align/sample_15	assembly	183514	
+runs/cami/bench_toy_extra/B3-graph/sample_18	results/assemblies/B3-graph_align/sample_18	assembly	183504	
+runs/cami/bench_182133/B3-graph/sample_2	results/assemblies/B3-graph_align/sample_2	assembly	182142	
+runs/cami/bench_182133/B3-graph/sample_3	results/assemblies/B3-graph_align/sample_3	assembly	182151	
+runs/cami/bench_182133/B3-graph/sample_4	results/assemblies/B3-graph_align/sample_4	assembly	182168	
+runs/cami/bench_182133/B3-graph/sample_6	results/assemblies/B3-graph_align/sample_6	assembly	182133	
+runs/cami/bench_182133/C/sample_0	results/assemblies/C_align/sample_0	assembly	183596	
+runs/cami/bench_toy_extra/C/sample_12	results/assemblies/C_align/sample_12	assembly	183527	
+runs/cami/bench_toy_extra/C/sample_15	results/assemblies/C_align/sample_15	assembly	183528	
+runs/cami/bench_toy_extra/C/sample_18	results/assemblies/C_align/sample_18	assembly	183507	
+runs/cami/bench_182133/C/sample_2	results/assemblies/C_align/sample_2	assembly	183597	
+runs/cami/bench_sasm/C-sasm-k25/sample_0	results/assemblies/C_mapping-k25/sample_0	assembly	196986	
+runs/cami/bench_sasm_rest/C-sasm-k25/sample_12	results/assemblies/C_mapping-k25/sample_12	assembly	198834	
+runs/cami/bench_sasm_rest/C-sasm-k25/sample_15	results/assemblies/C_mapping-k25/sample_15	assembly	198829	
+runs/cami/bench_sasm/C-sasm-k25/sample_18	results/assemblies/C_mapping-k25/sample_18	assembly	196984	
+runs/cami/bench_sasm/C-sasm-k25/sample_2	results/assemblies/C_mapping-k25/sample_2	assembly	196987	
+runs/cami/bench_sasm_rest/C-sasm-k25/sample_3	results/assemblies/C_mapping-k25/sample_3	assembly	198831	
+runs/cami/bench_sasm_rest/C-sasm-k25/sample_4	results/assemblies/C_mapping-k25/sample_4	assembly	198832	
+runs/cami/bench_sasm_rest/C-sasm-k25/sample_6	results/assemblies/C_mapping-k25/sample_6	assembly	198833	
+runs/cami/bench_182133/Perl-fixed15/sample_0	results/assemblies/Perl-fixed15_align/sample_0	assembly	183991	
+runs/cami/bench_toy_extra/Perl-fixed15/sample_12	results/assemblies/Perl-fixed15_align/sample_12	assembly	184012	
+runs/cami/bench_toy_extra/Perl-fixed15/sample_15	results/assemblies/Perl-fixed15_align/sample_15	assembly	184014	
+runs/cami/bench_toy_extra/Perl-fixed15/sample_18	results/assemblies/Perl-fixed15_align/sample_18	assembly	183990	
+runs/cami/bench_182133/Perl-fixed15/sample_2	results/assemblies/Perl-fixed15_align/sample_2	assembly	183992	
+runs/cami/bench_182133/Perl-fixed15/sample_3	results/assemblies/Perl-fixed15_align/sample_3	assembly	183993	
+runs/cami/bench_182133/Perl-fixed15/sample_4	results/assemblies/Perl-fixed15_align/sample_4	assembly	183994	
+runs/cami/bench_182133/Perl-fixed15/sample_6	results/assemblies/Perl-fixed15_align/sample_6	assembly	183989	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_0	results/assemblies/T-contigs_align/sample_0	assembly	206121	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_12	results/assemblies/T-contigs_align/sample_12	assembly	206126	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_15	results/assemblies/T-contigs_align/sample_15	assembly	206127	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_18	results/assemblies/T-contigs_align/sample_18	assembly	206117	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_2	results/assemblies/T-contigs_align/sample_2	assembly	206122	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_3	results/assemblies/T-contigs_align/sample_3	assembly	206123	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_4	results/assemblies/T-contigs_align/sample_4	assembly	206124	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs/sample_6	results/assemblies/T-contigs_align/sample_6	assembly	206125	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_0	results/assemblies/T-contigs_mapping-k25/sample_0	assembly	206355	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_12	results/assemblies/T-contigs_mapping-k25/sample_12	assembly	206364	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_15	results/assemblies/T-contigs_mapping-k25/sample_15	assembly	206365	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_18	results/assemblies/T-contigs_mapping-k25/sample_18	assembly	206119	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_2	results/assemblies/T-contigs_mapping-k25/sample_2	assembly	206356	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_3	results/assemblies/T-contigs_mapping-k25/sample_3	assembly	206359	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_4	results/assemblies/T-contigs_mapping-k25/sample_4	assembly	206360	
+runs/cami/cami_human_gut_trusted_contigs/T-contigs-sasm-k25/sample_6	results/assemblies/T-contigs_mapping-k25/sample_6	assembly	206363	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_0	results/assemblies/T-whole-contigs_align/sample_0	assembly	206128	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_12	results/assemblies/T-whole-contigs_align/sample_12	assembly	206201	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_15	results/assemblies/T-whole-contigs_align/sample_15	assembly	206202	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_18	results/assemblies/T-whole-contigs_align/sample_18	assembly	206118	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_2	results/assemblies/T-whole-contigs_align/sample_2	assembly	206179	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_3	results/assemblies/T-whole-contigs_align/sample_3	assembly	206180	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_4	results/assemblies/T-whole-contigs_align/sample_4	assembly	206181	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs/sample_6	results/assemblies/T-whole-contigs_align/sample_6	assembly	206200	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_0	results/assemblies/T-whole-contigs_mapping-k25/sample_0	assembly	206370	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_12	results/assemblies/T-whole-contigs_mapping-k25/sample_12	assembly	206375	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_15	results/assemblies/T-whole-contigs_mapping-k25/sample_15	assembly	206376	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_18	results/assemblies/T-whole-contigs_mapping-k25/sample_18	assembly	206120	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_2	results/assemblies/T-whole-contigs_mapping-k25/sample_2	assembly	206371	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_3	results/assemblies/T-whole-contigs_mapping-k25/sample_3	assembly	206372	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_4	results/assemblies/T-whole-contigs_mapping-k25/sample_4	assembly	206373	
+runs/cami/cami_human_gut_trusted_contigs/T-whole-contigs-sasm-k25/sample_6	results/assemblies/T-whole-contigs_mapping-k25/sample_6	assembly	206374	
+runs/cami/bench_182133/T-scaffold/sample_0	results/assemblies/excluded/T-scaffold_align/sample_0	assembly	201162	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T-scaffold/sample_12	results/assemblies/excluded/T-scaffold_align/sample_12	assembly	201708	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T-scaffold/sample_15	results/assemblies/excluded/T-scaffold_align/sample_15	assembly	201709	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T-scaffold/sample_18	results/assemblies/excluded/T-scaffold_align/sample_18	assembly	201703	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-scaffold/sample_2	results/assemblies/excluded/T-scaffold_align/sample_2	assembly	201163	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-scaffold/sample_3	results/assemblies/excluded/T-scaffold_align/sample_3	assembly	201164	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-scaffold/sample_4	results/assemblies/excluded/T-scaffold_align/sample_4	assembly	201165	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-scaffold/sample_6	results/assemblies/excluded/T-scaffold_align/sample_6	assembly	201161	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-scaffold-sasm-k25/sample_0	results/assemblies/excluded/T-scaffold_mapping-k25/sample_0	assembly	201741	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-scaffold-sasm-k25/sample_2	results/assemblies/excluded/T-scaffold_mapping-k25/sample_2	assembly	201742	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-scaffold-sasm-k25/sample_3	results/assemblies/excluded/T-scaffold_mapping-k25/sample_3	assembly	201743	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-scaffold-sasm-k25/sample_4	results/assemblies/excluded/T-scaffold_mapping-k25/sample_4	assembly	201745	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-scaffold-sasm-k25/sample_6	results/assemblies/excluded/T-scaffold_mapping-k25/sample_6	assembly	201716	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-whole-scaffold/sample_0	results/assemblies/excluded/T-whole-scaffold_align/sample_0	assembly	201528	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T-whole-scaffold/sample_12	results/assemblies/excluded/T-whole-scaffold_align/sample_12	assembly	201712	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T-whole-scaffold/sample_15	results/assemblies/excluded/T-whole-scaffold_align/sample_15	assembly	201713	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T-whole-scaffold/sample_18	results/assemblies/excluded/T-whole-scaffold_align/sample_18	assembly	201705	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-whole-scaffold/sample_2	results/assemblies/excluded/T-whole-scaffold_align/sample_2	assembly	201529	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-whole-scaffold/sample_3	results/assemblies/excluded/T-whole-scaffold_align/sample_3	assembly	201530	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-whole-scaffold/sample_4	results/assemblies/excluded/T-whole-scaffold_align/sample_4	assembly	201531	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T-whole-scaffold/sample_6	results/assemblies/excluded/T-whole-scaffold_align/sample_6	assembly	201522	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-whole-scaffold-sasm-k25/sample_0	results/assemblies/excluded/T-whole-scaffold_mapping-k25/sample_0	assembly	201721	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-whole-scaffold-sasm-k25/sample_2	results/assemblies/excluded/T-whole-scaffold_mapping-k25/sample_2	assembly	201738	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-whole-scaffold-sasm-k25/sample_3	results/assemblies/excluded/T-whole-scaffold_mapping-k25/sample_3	assembly	201739	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-whole-scaffold-sasm-k25/sample_4	results/assemblies/excluded/T-whole-scaffold_mapping-k25/sample_4	assembly	201740	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_trusted/T-whole-scaffold-sasm-k25/sample_6	results/assemblies/excluded/T-whole-scaffold_mapping-k25/sample_6	assembly	201715	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T1000-scaffold/sample_0	results/assemblies/excluded/T1000-scaffold_align/sample_0	assembly	201524	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T1000-scaffold/sample_12	results/assemblies/excluded/T1000-scaffold_align/sample_12	assembly	201710	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T1000-scaffold/sample_15	results/assemblies/excluded/T1000-scaffold_align/sample_15	assembly	201711	excluded: scaffold-based T run (mistake)
+runs/cami/bench_toy_extra/T1000-scaffold/sample_18	results/assemblies/excluded/T1000-scaffold_align/sample_18	assembly	201704	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T1000-scaffold/sample_2	results/assemblies/excluded/T1000-scaffold_align/sample_2	assembly	201525	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T1000-scaffold/sample_3	results/assemblies/excluded/T1000-scaffold_align/sample_3	assembly	201526	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T1000-scaffold/sample_4	results/assemblies/excluded/T1000-scaffold_align/sample_4	assembly	201527	excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T1000-scaffold/sample_6	results/assemblies/excluded/T1000-scaffold_align/sample_6	assembly	201521	excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_k16/B3-graph-bandage-sasm-k16/sample_0	results/tuning/mapping-k16_no_assembly/B3-graph-bandage_mapping-k16/sample_0	assembly	198816	k16 mapping-only arm, no final assemblies
+runs/cami/bench_sasm_k16/B3-graph-bandage-sasm-k16/sample_18	results/tuning/mapping-k16_no_assembly/B3-graph-bandage_mapping-k16/sample_18	assembly	198813	k16 mapping-only arm, no final assemblies
+runs/cami/bench_sasm_k16/B3-graph-bandage-sasm-k16/sample_2	results/tuning/mapping-k16_no_assembly/B3-graph-bandage_mapping-k16/sample_2	assembly	198817	k16 mapping-only arm, no final assemblies
+runs/cami/bench_sasm_k16/C-sasm-k16/sample_0	results/tuning/mapping-k16_no_assembly/C_mapping-k16/sample_0	assembly	198814	k16 mapping-only arm, no final assemblies
+runs/cami/bench_sasm_k16/C-sasm-k16/sample_18	results/tuning/mapping-k16_no_assembly/C_mapping-k16/sample_18	assembly	198812	k16 mapping-only arm, no final assemblies
+runs/cami/bench_sasm_k16/C-sasm-k16/sample_2	results/tuning/mapping-k16_no_assembly/C_mapping-k16/sample_2	assembly	198815	k16 mapping-only arm, no final assemblies
+runs/cami/bench_182133/T-whole-scaffold/code_at_submission.patch	results/assemblies/excluded/T-whole-scaffold_align/provenance/bench_182133_code_at_submission.patch	provenance		excluded: scaffold-based T run (mistake)
+runs/cami/bench_182133/T1000-scaffold/code_at_submission.patch	results/assemblies/excluded/T1000-scaffold_align/provenance/bench_182133_code_at_submission.patch	provenance		excluded: scaffold-based T run (mistake)
+runs/cami/bench_sasm_agraph/code_at_submission.commit	results/assemblies/provenance/bench_sasm_agraph/code_at_submission.commit	provenance		code snapshot for the whole job folder
+runs/cami/bench_sasm_agraph/code_at_submission.patch	results/assemblies/provenance/bench_sasm_agraph/code_at_submission.patch	provenance		code snapshot for the whole job folder
+runs/cami/bench_sasm_trusted/code_at_submission_A_12_15_18.commit	results/assemblies/provenance/bench_sasm_trusted/code_at_submission_A_12_15_18.commit	provenance		code snapshot for the whole job folder
+runs/cami/bench_sasm_trusted/code_at_submission_A_12_15_18.patch	results/assemblies/provenance/bench_sasm_trusted/code_at_submission_A_12_15_18.patch	provenance		code snapshot for the whole job folder
+runs/cami/cami_human_gut_trusted_contigs/code_at_submission.commit	results/assemblies/provenance/cami_human_gut_trusted_contigs/code_at_submission.commit	provenance		code snapshot for the whole job folder
+runs/cami/cami_human_gut_trusted_contigs/code_at_submission.patch	results/assemblies/provenance/cami_human_gut_trusted_contigs/code_at_submission.patch	provenance		code snapshot for the whole job folder
+runs/cami/cami_human_gut_trusted_contigs/code_at_submission_B3.commit	results/assemblies/provenance/cami_human_gut_trusted_contigs/code_at_submission_B3.commit	provenance		code snapshot for the whole job folder
+runs/cami/cami_human_gut_trusted_contigs/code_at_submission_B3.patch	results/assemblies/provenance/cami_human_gut_trusted_contigs/code_at_submission_B3.patch	provenance		code snapshot for the whole job folder
+runs/cami/d60_toy_gut_8_final_loci	results/evaluation/final_loci/d60_final_loci_all8	evaluation	207914	strategies: A-scaffold A-scaffold-sasm-k25 B3-graph-bandage B3-graph-bandage-sasm-k25 B3-graph-bandage-trusted-sasm-k25 T-contigs T-contigs-sasm-k25 T-whole-contigs T-whole-contigs-sasm-k25
+runs/cami/d60_thresholds_final_loci	results/evaluation/final_loci/d60_threshold_sensitivity	evaluation	207929	strategies: A-scaffold A-scaffold-sasm-k25 B3-graph-bandage B3-graph-bandage-sasm-k25 B3-graph-bandage-trusted-sasm-k25 T-contigs T-contigs-sasm-k25 T-whole-contigs T-whole-contigs-sasm-k25
+runs/cami/final_loci_trusted_contigs	results/evaluation/final_loci/final_loci_trusted_contigs	evaluation	206847	strategies: A-scaffold A-scaffold-sasm-k25 B3-graph-bandage B3-graph-bandage-sasm-k25 B3-graph-bandage-trusted-sasm-k25 T-contigs T-contigs-sasm-k25 T-whole-contigs T-whole-contigs-sasm-k25
+runs/cami/evaluation_bench_182133_sample_0	results/evaluation/locus_eval/sample_0_A-B3	evaluation	182611	strategies: A-graph A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_0_bandage_b3	results/evaluation/locus_eval/sample_0_A-B3-bandage	evaluation	183264	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_182133_sample_0_bandage	results/evaluation/locus_eval/sample_0_A-B3_plus_A-graph-bandage	evaluation	182682	strategies: A-graph A-graph-bandage A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_0_perl	results/evaluation/locus_eval/sample_0_Perl-fixed15	evaluation	183996	strategies: Perl-fixed15
+runs/cami/evaluation_bench_toy_extra_sample_12_no_c	results/evaluation/locus_eval/sample_12_A-B3-bandage	evaluation	183944	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_toy_extra_sample_12_perl	results/evaluation/locus_eval/sample_12_Perl-fixed15	evaluation	184001	strategies: Perl-fixed15
+runs/cami/evaluation_bench_toy_extra_sample_15_no_c	results/evaluation/locus_eval/sample_15_A-B3-bandage	evaluation	183947	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_toy_extra_sample_15_perl	results/evaluation/locus_eval/sample_15_Perl-fixed15	evaluation	184002	strategies: Perl-fixed15
+runs/cami/evaluation_bench_toy_extra_sample_18_no_c	results/evaluation/locus_eval/sample_18_A-B3-bandage	evaluation	183950	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_toy_extra_sample_18_perl	results/evaluation/locus_eval/sample_18_Perl-fixed15	evaluation	184003	strategies: Perl-fixed15
+runs/cami/evaluation_bench_182133_sample_2	results/evaluation/locus_eval/sample_2_A-B3	evaluation	182612	strategies: A-graph A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_2_bandage_b3	results/evaluation/locus_eval/sample_2_A-B3-bandage	evaluation	183265	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_182133_sample_2_bandage	results/evaluation/locus_eval/sample_2_A-B3_plus_A-graph-bandage	evaluation	182683	strategies: A-graph A-graph-bandage A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_2_perl	results/evaluation/locus_eval/sample_2_Perl-fixed15	evaluation	183997	strategies: Perl-fixed15
+runs/cami/evaluation_bench_182133_sample_3	results/evaluation/locus_eval/sample_3_A-B3	evaluation	182613	strategies: A-graph A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_3_bandage_b3	results/evaluation/locus_eval/sample_3_A-B3-bandage	evaluation	183266	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_182133_sample_3_bandage	results/evaluation/locus_eval/sample_3_A-B3_plus_A-graph-bandage	evaluation	182684	strategies: A-graph A-graph-bandage A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_3_perl	results/evaluation/locus_eval/sample_3_Perl-fixed15	evaluation	183998	strategies: Perl-fixed15
+runs/cami/evaluation_bench_182133_sample_4	results/evaluation/locus_eval/sample_4_A-B3	evaluation	182493	strategies: A-graph A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_4_bandage_b3	results/evaluation/locus_eval/sample_4_A-B3-bandage	evaluation	183256	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_182133_sample_4_bandage	results/evaluation/locus_eval/sample_4_A-B3_plus_A-graph-bandage	evaluation	182685	strategies: A-graph A-graph-bandage A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_4_perl	results/evaluation/locus_eval/sample_4_Perl-fixed15	evaluation	183999	strategies: Perl-fixed15
+runs/cami/evaluation_bench_182133_sample_6	results/evaluation/locus_eval/sample_6_A-B3	evaluation	182614	strategies: A-graph A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_6_bandage_b3	results/evaluation/locus_eval/sample_6_A-B3-bandage	evaluation	183257	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage
+runs/cami/evaluation_bench_182133_sample_6_bandage	results/evaluation/locus_eval/sample_6_A-B3_plus_A-graph-bandage	evaluation	182686	strategies: A-graph A-graph-bandage A-scaffold B3-graph
+runs/cami/evaluation_bench_182133_sample_6_perl	results/evaluation/locus_eval/sample_6_Perl-fixed15	evaluation	184000	strategies: Perl-fixed15
+runs/cami/simple_cami_human_gut_trusted_contigs	results/evaluation/simple_metrics/T-contigs_all8	evaluation	206153	strategies: T-contigs T-contigs-sasm-k25 T-whole-contigs T-whole-contigs-sasm-k25
+runs/cami/simple_bench_182133	results/evaluation/simple_metrics/align_samples_0-2-3-4-6	evaluation	186381	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage C Perl-fixed15
+runs/cami/simple_bench_toy_extra	results/evaluation/simple_metrics/align_samples_12-15-18	evaluation	186382	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage C Perl-fixed15
+runs/cami/simple_toy_human_gut	results/evaluation/simple_metrics/combined_all8	evaluation		strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage B3-graph-bandage-sasm-k25 C C-sasm-k25 Perl-fixed15
+runs/cami/d60_toy_gut_8_simple	results/evaluation/simple_metrics/d60_all8	evaluation	207914	
+runs/cami/simple_toy_gut_8_T	results/evaluation/simple_metrics/excluded/T-scaffold_all8	evaluation		strategies: A-scaffold T-scaffold T-whole-scaffold T1000-scaffold
+runs/cami/simple_bench_toy_extra_T	results/evaluation/simple_metrics/excluded/T-scaffold_samples_12-15-18	evaluation	201706	strategies: A-scaffold T-scaffold T-whole-scaffold T1000-scaffold
+runs/cami/simple_bench_182133_T	results/evaluation/simple_metrics/excluded/T-scaffold_v1_samples_0-2-3-4-6	evaluation	201222	strategies: A-scaffold T-scaffold
+runs/cami/simple_bench_182133_T2	results/evaluation/simple_metrics/excluded/T-scaffold_v2_samples_0-2-3-4-6	evaluation	201523	strategies: A-scaffold T-scaffold T-whole-scaffold T1000-scaffold
+runs/cami/simple_bench_sasm_trusted	results/evaluation/simple_metrics/mapping-k25_A-scaffold-T-scaffold_samples_0-2-3-4-6	evaluation	203597	strategies: A-scaffold-sasm-k25 T-scaffold-sasm-k25 T-whole-scaffold-sasm-k25
+runs/cami/simple_bench_sasm_trusted_A_12_15_18	results/evaluation/simple_metrics/mapping-k25_A-scaffold_samples_12-15-18	evaluation	206846	strategies: A-scaffold-sasm-k25
+runs/cami/simple_bench_sasm	results/evaluation/simple_metrics/mapping-k25_B3-C_samples_0-2-18	evaluation	198801	strategies: B3-graph-bandage-sasm-k25 C-sasm-k25
+runs/cami/simple_bench_sasm_rest	results/evaluation/simple_metrics/mapping-k25_B3-C_samples_3-4-6-12-15	evaluation	198886	strategies: B3-graph-bandage-sasm-k25 C-sasm-k25
+runs/cami/trusted_contigs_plot	results/evaluation/trusted_contigs_plot	evaluation		
+runs/cami/survival_bench_182133	results/evaluation/trusted_survival/excluded_T-scaffold_samples_0-2-3-4-6	evaluation		
+runs/cami/correct_flanks_sasm4	results/flanks/correct_flanks/mapping-k25_4strategies	flanks	211196	strategies: A-graph-bandage-sasm-k25 A-scaffold-sasm-k25 B3-graph-bandage-sasm-k25 T-whole-contigs-sasm-k25
+runs/cami/correct_flanks_sample_0	results/flanks/correct_flanks/test_sample_0	flanks	211193	strategies: A-graph-bandage-sasm-k25 A-scaffold-sasm-k25 B3-graph-bandage-sasm-k25 T-whole-contigs-sasm-k25
+runs/cami/correct_flanks_sample_0_nocap	results/flanks/correct_flanks/test_sample_0_nocap	flanks	211195	strategies: A-graph-bandage-sasm-k25 A-scaffold-sasm-k25 B3-graph-bandage-sasm-k25 T-whole-contigs-sasm-k25
+runs/cami/flank_lengths_agraph_sasm	results/flanks/flank_lengths/A-graph-bandage_mapping-k25	flanks	209939	strategies: A-graph-bandage-sasm-k25
+runs/cami/flank_lengths	results/flanks/flank_lengths/align_and_B3-C_mapping-k25	flanks	199083	strategies: A-graph A-graph-bandage A-scaffold B3-graph B3-graph-bandage B3-graph-bandage-sasm-k25 C C-sasm-k25 Perl-fixed15
+runs/cami/flank_lengths_trusted_contigs	results/flanks/flank_lengths/trusted_contigs_and_A-scaffold	flanks	206932	strategies: A-scaffold A-scaffold-sasm-k25 T-contigs T-contigs-sasm-k25 T-whole-contigs T-whole-contigs-sasm-k25
+runs/cami/geneious_example_sample_4_L1843	results/flanks/geneious/example_sample_4_L1843	flanks		
+runs/cami/geneious_examples	results/flanks/geneious/examples_correct_flanks	flanks		
+runs/cami/paired_flanks_sasm	results/flanks/paired_flanks/mapping-k25_3strategies	flanks	208420	strategies: A-scaffold-sasm-k25 B3-graph-bandage-sasm-k25 T-whole-contigs-sasm-k25
+runs/cami/paired_flanks_sasm4	results/flanks/paired_flanks/mapping-k25_4strategies	flanks	209940	strategies: A-graph-bandage-sasm-k25 A-scaffold-sasm-k25 B3-graph-bandage-sasm-k25 T-whole-contigs-sasm-k25
+runs/cami/runtime_flanks_sasm4	results/runtime/runtime_flanks_mapping-k25_4strategies	runtime		strategies: A-graph-bandage-sasm-k25 A-scaffold-sasm-k25 B3-graph-bandage-sasm-k25 T-whole-contigs-sasm-k25
+runs/cami/timing_bench	results/runtime/timing_bench	runtime		
+runs/cami/bandage_compare_bench_182133_sample_4	results/tuning/bandage_compare_sample_4	tuning		
+runs/cami/bandage_tune_bench_182133	results/tuning/bandage_tune	tuning		
+runs/cami/kma_sasm_test_185643	results/tuning/kma_mapping_test_185643	tuning		
+runs/cami/kma_sasm_test_185708	results/tuning/kma_mapping_test_185708	tuning		
+runs/cami/reports	results/reports	reports		
+runs/cami/strategy_scores_per_sample.csv	results/reports/strategy_scores_per_sample.csv	reports		
+runs/cami/truth	data/cami_truth	data		
+runs/abc	development/abc	development		milestone runs (synthetic data)
+runs/cami/validation_182012	development/cami_evaluator_validation/validation_182012	development		
+runs/cami/validation_182018	development/cami_evaluator_validation/validation_182018	development		
+runs/cami/validation_182022	development/cami_evaluator_validation/validation_182022	development		
+runs/cami/validation_182024	development/cami_evaluator_validation/validation_182024	development		
+runs/cami/validation_182602	development/cami_evaluator_validation/validation_182602	development		
+runs/cami/validation_182603	development/cami_evaluator_validation/validation_182603	development		
+runs/cami/validation_182604	development/cami_evaluator_validation/validation_182604	development		
+runs/cami/validation_182605	development/cami_evaluator_validation/validation_182605	development		
+runs/cami/182013	development/cami_pilot/182013	development		
+runs/cami/182030	development/cami_pilot/182030	development		
+runs/cami/182096	development/cami_pilot/182096_streaming	development		
+runs/cami/182097	development/cami_pilot/182097_streaming	development		
+runs/cami/evaluation_182030	development/cami_pilot/evaluation_182030	development	182031	
+runs/cami/perl_182056	development/cami_pilot/perl_182056	development		
+runs/cami/perl_182067	development/cami_pilot/perl_182067	development		
+runs/cami/stream_compare_182096_182097	development/cami_pilot/stream_compare_182096_182097	development	182117	
+runs/dev/argx2_equiv	development/dev/argx2_equiv	development		
+runs/dev/argx2_pytest	development/dev/argx2_pytest	development		
+runs/dev/argx2_smoke	development/dev/argx2_smoke	development		
+runs/dev/flank_growth_per_round	development/dev/flank_growth_per_round	development		
+runs/dev/flank_growth_per_round.py	development/dev/flank_growth_per_round.py	development		
+runs/dev/geneious_examples.py	development/dev/geneious_examples.py	development		
+runs/dev/kma_sam_flanks	development/dev/kma_sam_flanks	development		
+runs/dev/kma_sam_flanks.py	development/dev/kma_sam_flanks.py	development		
+runs/dev/kma_vs_mm_loci	development/dev/kma_vs_mm_loci	development		
+runs/dev/kma_vs_mm_loci.py	development/dev/kma_vs_mm_loci.py	development		
+runs/dev/minimap2_vs_arg_hits	development/dev/minimap2_vs_arg_hits	development		
+runs/dev/minimap2_vs_arg_hits.py	development/dev/minimap2_vs_arg_hits.py	development		
+runs/dev/msg_compare_check	development/dev/msg_compare_check	development		
+runs/dev/msg_compare_smoke	development/dev/msg_compare_smoke	development		
+runs/dev/paired_flanks_summary.py	development/dev/paired_flanks_summary.py	development		
+runs/dev/perl_score_test_sample_4	development/dev/perl_score_test_sample_4	development		
+runs/dev/pilot_status.py	development/dev/pilot_status.py	development		
+runs/dev/smoke_fixed_rounds_222428	development/dev/smoke_fixed_rounds_222428	development		
+runs/dev/trusted_contigs_test	development/dev/trusted_contigs_test	development		
+runs/env	development/env_checks	development		environment lock + networkx dry run
+runs/m1	development/m1	development		milestone runs (synthetic data)
+runs/m2	development/m2	development		milestone runs (synthetic data)
+runs/m3	development/m3	development		milestone runs (synthetic data)
+runs/msg	development/msg	development		milestone runs (synthetic data)
+runs/slurm	logs/slurm	logs		379 Slurm .out files
+runs/cami/tmp_182012	scratch/cami/tmp_182012	scratch		
+runs/cami/tmp_182018	scratch/cami/tmp_182018	scratch		
+runs/cami/tmp_182022	scratch/cami/tmp_182022	scratch		
+runs/cami/tmp_185643	scratch/cami/tmp_185643	scratch		
+runs/dev/__pycache__	scratch/dev/__pycache__	scratch		
+runs/dev/pytest	scratch/dev/pytest	scratch		
+runs/dev/pytest_d60	scratch/dev/pytest_d60	scratch		
+runs/dev/pytest_fixed	scratch/dev/pytest_fixed	scratch		
+runs/dev/pytest_t	scratch/dev/pytest_t	scratch		
+runs/dev/pytest_time.txt	scratch/dev/pytest_time.txt	scratch		
+runs/dev/pytest_tmp	scratch/dev/pytest_tmp	scratch		
+runs/dev/tmp	scratch/dev/tmp	scratch		
+runs/dev/tmp1i_tozpk	scratch/dev/tmp1i_tozpk	scratch		
+runs/dev/tmp39dyze0p	scratch/dev/tmp39dyze0p	scratch		
+runs/dev/tmpbfdc_re2	scratch/dev/tmpbfdc_re2	scratch		
+runs/dev/tmpe6jt1g_i	scratch/dev/tmpe6jt1g_i	scratch		
+runs/dev/tmpeli2in6e	scratch/dev/tmpeli2in6e	scratch		
+runs/dev/tmpkwncz6fw	scratch/dev/tmpkwncz6fw	scratch		
+runs/dev/tmpnmuzd3in	scratch/dev/tmpnmuzd3in	scratch		
+runs/dev/tmpukt62zuy	scratch/dev/tmpukt62zuy	scratch		
+runs/dev/tmpz05hqxko	scratch/dev/tmpz05hqxko	scratch		
+results/A-graph	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/A-graph-bandage	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/A-graph-bandage-sasm-k25	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/A-scaffold	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/A-scaffold-sasm-k25	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/B3-graph	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/B3-graph-bandage	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/B3-graph-bandage-sasm-k25	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/B3-graph-bandage-trusted-sasm-k25	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/C	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/C-sasm-k25	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/Perl-fixed15	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/T-contigs	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/T-contigs-sasm-k25	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/T-whole-contigs	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/T-whole-contigs-sasm-k25	(remove: symlinks only)	old_results		symlink folder replaced by results/assemblies
+results/README.md	scratch/old_results/README.md	old_results		superseded by the new results/README.md and index.tsv
+results/index.tsv	scratch/old_results/index.tsv	old_results		superseded by the new results/README.md and index.tsv

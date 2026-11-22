@@ -17,5 +17,10 @@ Batch jobs for reproducible KMA, SPAdes, Perl-baseline and benchmark runs. Requi
 | `msg_targets.sbatch`, `msg_analysis.sbatch`, `msg_compare.py` | M-sg graph-target experiment and its comparison with the scaffold control |
 | `msg_kma_detection.py` | M-sg: KMA-based ARG-segment detection against synthetic truth |
 | `m2_empty_singletons.sbatch` | M2 targeted check: empty singletons FASTQ with KMA 1.4.9 vs 1.6.18 |
+| `make_runs_links.py` | rebuilds `runs/` as symlinks into `results/`, `data/`, `development/`, `logs/`, `scratch/` from `restructure_mapping.tsv` (create / check / undo, `--dry-run`; [`docs/RESULTS_LAYOUT.md`](../docs/RESULTS_LAYOUT.md)) |
 
 Submit from the repository root, after committing and after approval: `mkdir -p runs/slurm && sbatch slurm/<job>.sbatch`.
+
+Since 2026-11-22 `runs/` is a compatibility view (symlinks; the data is under `results/` etc.): run
+`python3 slurm/make_runs_links.py check` first. CAMI jobs that read the upstream ARGprofiler results need
+`UPSTREAM_RESULTS=results` (the upstream folder was renamed on 2026-11-19; see `docs/RESULTS_LAYOUT.md`).
