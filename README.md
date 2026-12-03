@@ -2,7 +2,15 @@
 
 ARGextender recovers the genomic context of antimicrobial resistance genes (ARGs) in short-read metagenomes by alternating KMA read recruitment and targeted assembly. ARGextender 2.0 is a Python redesign inside [ARGprofiler](https://github.com/genomicepidemiology/ARGprofiler) that compares assembly schedules (after every round, every N rounds, or only at the end) against the original Perl implementation as a baseline.
 
-Status: **M1 complete; M2 in progress** (overview: [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)). No new algorithm is implemented yet. The plan is in [`docs/planning/02_development_plan.md`](docs/planning/02_development_plan.md); the evidence record is [`docs/planning/01_initial_investigation.md`](docs/planning/01_initial_investigation.md).
+Status: **finished; kept as the development and benchmark record.** The final, minimal ARGextender (strategies `A-scaffold` and `B-graph`, mapping-only recruitment, KMA-based flank-growth stopping) lives in its own repository, [ARGextender2](https://github.com/MathildeDue/ARGextender2); its specification is [`docs/planning/14_final_version_spec.md`](docs/planning/14_final_version_spec.md). This repository holds the code, Slurm jobs, plans and reports that produced the benchmark results the final version is based on.
+
+Where to read:
+
+- Decisions and roadmap: [`docs/planning/02_development_plan.md`](docs/planning/02_development_plan.md) (single source of truth); evidence record: [`docs/planning/01_initial_investigation.md`](docs/planning/01_initial_investigation.md).
+- Experiment plans, in order: `docs/planning/03`–`14` (evaluation spec, M3, strain-graph targets, schedules A/B/C, CAMI pilot and evaluation, seed selection, final version).
+- Milestone and experiment reports: [`docs/reports/`](docs/reports/); an early overview (2026-11-04) is in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
+
+The run outputs and the CAMI data are not part of the repository (see the layout below). Slurm scripts and some documents contain the absolute paths of the DTU HPC where the work was done.
 
 ## Layout
 
@@ -44,4 +52,4 @@ This writes the four legacy outputs (`.fasta`, `.gfa`, `.frag.gz`, `.frag_raw.gz
 
 ## Licence
 
-Apache-2.0, as ARGprofiler. The vendored scripts are Apache-2.0 (see `legacy/SOURCE.md`); the fixture gene subset comes from PanRes (see `tests/fixtures/data/ATTRIBUTION.md`).
+Apache-2.0, as ARGprofiler (full text in [`LICENSE`](LICENSE)). The vendored scripts are Apache-2.0 (see `legacy/SOURCE.md`); the fixture gene subset comes from PanRes (see `tests/fixtures/data/ATTRIBUTION.md`).
