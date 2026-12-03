@@ -66,3 +66,7 @@ __pycache__/
 # Large reference sequences
 /arg_flank_evaluation/cami_sample0_references.fasta
 *.swp
+
+# Confidential Unseen Bio evaluation
+/arg_flank_evaluation/plots/figures/unseen_bio/
+/arg_flank_evaluation/plots/plot_unseen_bio.py
