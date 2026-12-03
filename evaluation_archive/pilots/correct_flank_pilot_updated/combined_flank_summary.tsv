@@ -1,0 +1,7 @@
+sample	strategy	arg_class	accepted_hits	unique_contigs	raw_bp_all_hits	raw_bp_one_hit_per_contig	matched_hits	ambiguous_hits	unmatched_hits	uncertain_hits	scored_biological_loci	raw_bp_scored_loci	placed_bp_scored_loci	exact_bp_scored_loci	raw_bp_unplaced_scored_loci	placed_bp_not_exact	placed_fraction_of_raw_scored	exact_fraction_of_raw_scored	exact_fraction_of_placed_scored
+sample_0	A-graph-bandage_align	all	511	434	774437	616429	319	125	66	1	231	527559	511278	510844	16281	434	0.969139	0.968316	0.999151
+sample_0	A-graph-bandage_align	complete	188	159	549613	453413	127	33	28	0	116	406215	396934	396704	9281	230	0.977152	0.976586	0.999421
+sample_0	A-graph-bandage_align	partial	323	303	224824	210221	192	92	38	1	115	121344	114344	114140	7000	204	0.942313	0.940632	0.998216
+sample_0	A-scaffold_align	all	510	431	751993	595788	326	121	62	1	233	506080	494952	494443	11128	509	0.978011	0.977006	0.998972
+sample_0	A-scaffold_align	complete	185	157	522953	437537	128	31	26	0	116	379372	376417	376132	2955	285	0.992211	0.99146	0.999243
+sample_0	A-scaffold_align	partial	325	304	229040	212883	198	90	36	1	117	126708	118535	118311	8173	224	0.935497	0.93373	0.99811

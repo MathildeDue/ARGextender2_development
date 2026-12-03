@@ -1,0 +1,3 @@
+sample	strategy	accepted_hits	matched_hits	evaluated_loci	duplicate_assignments	unmatched_hits	ambiguous_hits	uncertain_hits	raw_bp_all_hits	raw_bp_assigned_loci	placed_bp_assigned_loci	exact_bp_assigned_loci	unverified_bp_assigned_loci	complete_loci	partial_loci	placed_bp_complete	placed_bp_partial	exact_bp_complete	exact_bp_partial	better_alternative_reference_loci	similar_alternative_reference_loci
+sample_0	A-graph-bandage_align	511	314	227	87	66	130	1	774437	511070	494789	494355	0	112	115	380445	114344	380215	114140	6	151
+sample_0	A-scaffold_align	510	320	228	92	62	127	1	751993	489301	478173	477664	0	111	117	359638	118535	359353	118311	4	157

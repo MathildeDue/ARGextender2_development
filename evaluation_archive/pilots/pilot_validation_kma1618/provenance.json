@@ -1,0 +1,15 @@
+{
+  "flanks_module": "/hpc/projects/2026/unseenbio/ARGextender/ARGextender2/argextender/flanks.py",
+  "threads": 8,
+  "manifest": "/hpc/projects/2026/unseenbio/ARGprofiler2/arg_flank_evaluation/pilot_manifest.tsv",
+  "runs": [
+    {
+      "sample": "sample_0",
+      "strategy": "A-scaffold",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGextender/cami_pilot/A_scaffold_sample0.fasta",
+      "contigs_sha256": "abb83f14a8d9a5f16093de3f64e5e627078e0b4696a8da6c96f11a9a2203a293",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGextender/cami_pilot/A_scaffold_sample0.work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    }
+  ]
+}

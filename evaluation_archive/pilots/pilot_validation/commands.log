@@ -1,0 +1,2 @@
+$ kma index -i /hpc/projects/2026/unseenbio/ARGextender/cami_pilot/A_scaffold_sample0.work/seeds.fasta -o pilot_validation/work/db/beecd2dc817bbbbb/selection -k -m 14
+# Invalid kmersize parsed

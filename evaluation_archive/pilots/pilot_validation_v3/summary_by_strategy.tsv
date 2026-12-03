@@ -1,0 +1,2 @@
+strategy	samples	contigs	contigs_with_arg	contigs_with_multiple_args	hits_all	hits_complete	hits_partial_truncated	hits_partial_internal	hits_partial_total	all_upstream_bp	all_downstream_bp	all_total_bp	complete_upstream_bp	complete_downstream_bp	complete_total_bp	partial_upstream_bp	partial_downstream_bp	partial_total_bp	best_only_upstream_bp	best_only_downstream_bp	best_only_total_bp
+A-scaffold	1	503	440	66	518	188	330	0	330	261007	263977	524984	179015	172242	351257	81992	91735	173727	189056	190490	379546
