@@ -1,0 +1,4 @@
+strategy	n_samples	mapping_bp	alignment_bp	difference_bp	relative_difference_pct	median_sample_change_pct	alignment_better_samples	mapping_better_samples	equal_samples
+A scaffold	8	7551111	7510422	-40689	-0.5388478596063546	-0.7240921843364929	1	7	0
+B3 graph	8	7854820	7877322	22502	0.2864737829765673	0.17021924580682915	4	4	0
+C	5	6620161	8307147	1686986	25.482552463603227	25.296127049677285	5	0	0

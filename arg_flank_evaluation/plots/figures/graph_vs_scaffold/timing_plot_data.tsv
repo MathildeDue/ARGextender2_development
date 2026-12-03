@@ -1,0 +1,17 @@
+sample	strategy	node	replicates	wall_min	cpu_min	peak_gb	wall_cv	cpu_cv	wall_vs_ref	cpu_vs_ref	other_jobs_min	contigs	output_bp	n50	primary_args	raw_flank_bp	correct_flank_bp
+sample_0	A-graph-bandage-sasm-k25	rossak	1	42.76	128.23	2.1			1.441	2.14	0.0	508	930722	3348	251	437697	435718
+sample_2	A-graph-bandage-sasm-k25	poritrin	1	46.45	132.01	1.81			1.286	1.627	0.0	211	1230784	8708	208	964409	960389
+sample_3	A-graph-bandage-sasm-k25	quadra	3	52.32	153.43	2.4	0.0288	0.0061	1.323	1.605	3.5	206	1369219	8966	201	1048537	1045087
+sample_4	A-graph-bandage-sasm-k25	quadra	1	37.72	97.78	1.23			1.214	1.452	0.0	472	878733	3755	265	468206	464662
+sample_6	A-graph-bandage-sasm-k25	salusa	3	33.67	80.19	0.94	0.033	0.0153	1.148	1.338	0.0	503	728778	5048	187	348634	337159
+sample_12	A-graph-bandage-sasm-k25	salusa	1	51.88	137.82	1.83			1.281	1.403	5.0	269	1354700	9029	188	800354	799587
+sample_15	A-graph-bandage-sasm-k25	poritrin	3	32.94	93.03	1.05	0.0059	0.0015	1.147	1.274	0.0	331	621948	5650	191	316764	305244
+sample_18	A-graph-bandage-sasm-k25	rossak	3	54.61	143.61	1.62	0.0029	0.0013	1.184	1.376	0.0	406	1563690	6995	321	1009002	988727
+sample_0	A-scaffold-sasm-k25	rossak	1	29.67	59.91	0.44			1.0	1.0	7.5	510	933376	3372	255	423245	416403
+sample_2	A-scaffold-sasm-k25	poritrin	1	36.11	81.13	0.74			1.0	1.0	0.0	216	1205898	8421	208	914421	910713
+sample_3	A-scaffold-sasm-k25	quadra	3	39.55	95.6	1.02	0.0112	0.0118	1.0	1.0	0.0	213	1380497	8858	201	1034350	1032551
+sample_4	A-scaffold-sasm-k25	quadra	1	31.08	67.34	0.49			1.0	1.0	0.0	478	875967	3507	264	456545	454228
+sample_6	A-scaffold-sasm-k25	salusa	3	29.33	59.93	0.44	0.0327	0.0154	1.0	1.0	0.0	511	733742	5044	183	350058	344747
+sample_12	A-scaffold-sasm-k25	salusa	1	40.51	98.21	1.0			1.0	1.0	0.0	272	1378845	8909	188	801624	801339
+sample_15	A-scaffold-sasm-k25	poritrin	3	28.71	73.01	0.64	0.0023	0.0013	1.0	1.0	0.0	350	629349	5052	193	299410	298178
+sample_18	A-scaffold-sasm-k25	rossak	3	46.14	104.37	0.86	0.005	0.0027	1.0	1.0	0.0	390	1616087	7060	322	1030109	1013820

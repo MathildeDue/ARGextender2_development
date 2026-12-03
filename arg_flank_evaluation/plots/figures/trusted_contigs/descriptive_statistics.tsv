@@ -1,0 +1,7 @@
+metric	baseline	alternative	mean_percentage_difference	pooled_percentage_difference	mean_difference_bp	samples_improved	samples_reduced	samples_unchanged
+raw_bp_scored_loci	A-scaffold_mapping-k25	T-whole-contigs_mapping-k25	-1.3858943998064337	-1.5960648043731485	-15259.0	0	8	0
+raw_bp_scored_loci	A-scaffold_mapping-k25	T-contigs_mapping-k25	-11.234945247632739	-11.750502823433827	-112339.375	0	8	0
+raw_bp_scored_loci	T-whole-contigs_mapping-k25	T-contigs_mapping-k25	-10.015742486232599	-10.319138151206731	-97080.375	0	8	0
+placed_bp_scored_loci	A-scaffold_mapping-k25	T-whole-contigs_mapping-k25	-1.7382878649556455	-1.9033490568473963	-17965.5	0	8	0
+placed_bp_scored_loci	A-scaffold_mapping-k25	T-contigs_mapping-k25	-12.339844540865117	-12.76024150618366	-120442.5	0	8	0
+placed_bp_scored_loci	T-whole-contigs_mapping-k25	T-contigs_mapping-k25	-10.838158189600506	-11.067546491090582	-102477.0	0	8	0

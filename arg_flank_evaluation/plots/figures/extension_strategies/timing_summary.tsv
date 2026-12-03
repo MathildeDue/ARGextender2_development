@@ -1,0 +1,4 @@
+metric	reference	comparison	overall_increase_pct	median_ratio	median_increase_pct	min_increase_pct	max_increase_pct	samples_increased	n_samples
+cpu_min	A-scaffold-sasm-k25	B3-graph-bandage-sasm-k25	128.642689601251	2.1031928026910056	110.31928026910056	74.989727434598	288.56618260724423	8	8
+wall_min	A-scaffold-sasm-k25	B3-graph-bandage-sasm-k25	93.47918890074705	1.8302543208264925	83.02543208264927	60.29258098223615	157.90360633636666	8	8
+peak_gb	A-scaffold-sasm-k25	B3-graph-bandage-sasm-k25		4.96422893481717	396.42289348171704	182.8125	975.0000000000002	8	8

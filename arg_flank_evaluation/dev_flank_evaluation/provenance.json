@@ -1,0 +1,1007 @@
+{
+  "flanks_module": "/hpc/projects/2026/unseenbio/ARGextender/ARGextender2/argextender/flanks.py",
+  "threads": 8,
+  "manifest": "/hpc/projects/2026/unseenbio/ARGprofiler2/arg_flank_evaluation/dev_manifest.tsv",
+  "runs": [
+    {
+      "sample": "sample_0",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "5170824257a703ecbca30e7f93537dd7c722ebe2ddf228a6f9dd79203747bf7f",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "3042009a5a295d8fc0bb3f15d1f9b52e01257b3993ad7b2d9e225ff35b8f62c1",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "aed6a862e96e91aa3f05a9e9925ff2b2cff47c622815769f6cfd1bfd1737700d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "74c8c5f7eb6136ce520ef5df09fd1d9f67550d0bd3a76296696ebaf2393671cc",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "3e33b9a6923d1c51daf4b44360bdb661dd37ed11aaae0f67b00fd6213b2a03d8",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "365630263b4408afc6503c11b8a1bddf990921d8aed0e98ad6e81056a0a79837",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "05696f5a86388b351be3808ec860f4687e90a8682544743777026d132e1dad48",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "A-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "accec537ac85b8a8bc2485661a980b7eab461dedaffecb0ad908574c8187d82f",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_0/sample_0.fasta",
+      "contigs_sha256": "402b563594abe62619b6ad1ea4dee2c490d9b2f7dc20eb54cd6682007781ea8c",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_12/sample_12.fasta",
+      "contigs_sha256": "3e43e141d45ecf5248c47b48d0849a595a56ce2161d811b2baf6a9ee38643d5b",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_15/sample_15.fasta",
+      "contigs_sha256": "a8bf91dcc0a0c93bef8fe78c8622298e746094efe5524fdfd74cae7c7519e3d0",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_18/sample_18.fasta",
+      "contigs_sha256": "aa19ea67720e42c7eb0c61f30ee6e7bd94bb86a303a60886ebc7274cb6ef09a6",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_2/sample_2.fasta",
+      "contigs_sha256": "a9171ec5b5c9374794b56f8280341edad7358b9fe25670380be776bf70a61f8e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_3/sample_3.fasta",
+      "contigs_sha256": "b8473d4f51e843df068a26bd0777d3579b9440eafe9236d90eb077103d9e38dc",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_4/sample_4.fasta",
+      "contigs_sha256": "58a3c9a911c5125b9b877ef8e40413f38bf13c2e63f83d3c7d5f4764f6f58bd1",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "A-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_6/sample_6.fasta",
+      "contigs_sha256": "125cc837558039bd6caec4b83d1f8438893c6df85fd156288dd6c2c343fe6c4a",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph-bandage_mapping-k25/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "a0a65599e09944d08d93c1e4683d162f0786a9cee7b93986c0fc849de0b270b9",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "d27c0ec75a3dc4af6c9689831e47bdc8f8683fcef3b3b90a28cc7a7f78a9d34e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "c725c7f13409cf853e89db031e0194bf825a36930a075457bf392984bfe9bd92",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "60accc98d7e5e5817535ff6e6bc2be23b71ff0a8a8823a8e07d3f86132d5102f",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "731ead44aebfde69727cb0fa66cd1e7dcd425a9b73f7e41b1f7827e9f247473d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "82aecf7a184754c13b9a334c45915e4c62ad261030de85915a3e59ef24cb1bd6",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "b9e5d3f9ba15cd5da4c0821a43e1448caaf21db4176d988d65f45ad912685fad",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "A-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "ad830320f1a71c2faac9bf6b76e642b8f7cc894799eec1f2fe7986a79f081660",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-graph_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "d6490d3a06b94baeff180236ad271a8ce7fa2041434352cab251fdb5dbd3565d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "1b25c0bdf8f3d6ecf7f58ea06230d869c3e543a06cb6a7fa5a497514381ee8bd",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "c48dd1bb803064247c91634ef188f423f3f6b1af0ae2f3c70c0c612f8ca0ce9b",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "1d383073ad6995b05f2b312a0cc17b67287d61d60f9ce7fae625cfb4ef4c0e6b",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "f4ae14ae0ff69d603610e55e3176211dc5a54bcf39c71733d4fcc6b08afe2e52",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "03b4fe75c43a8db834e3b0eae667c053b5f3455dd09406ef934993c53bb42993",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "d434e69d6ae34bb40ea5fab01323d3c0be2e98193146d22913fd29eb9869d969",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "A-scaffold_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "ef313b65d1bc675770b50063d466c3bd722ef1b1750cee353007fa4d63df2e06",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_0/sample_0.fasta",
+      "contigs_sha256": "0e775154c9097bce8585159e066266138005206e88fe0b4779bf7f077de18438",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_12/sample_12.fasta",
+      "contigs_sha256": "dc323641cffcd33b228d00d64f9962dd7f0539ed973434aacb41986e9bf67d1e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_15/sample_15.fasta",
+      "contigs_sha256": "8b25bc79b4e0ed6dfc099aadeaee1c41167fdc4fdc43d5bd4650868e7e1df2b6",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_18/sample_18.fasta",
+      "contigs_sha256": "338a2488a24fd6553acf1624fb33bbecd2720809fbeb5a2fd2455e0ca8f34be6",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_2/sample_2.fasta",
+      "contigs_sha256": "b98e1c87cb9bcf6c00a0c2ec3ec016d5ff07832ce3e185bcbd7202f5d7d8164e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_3/sample_3.fasta",
+      "contigs_sha256": "70175d843fd18d63b7ee85ab1bd8133c8e2b42d90d55c7f6ea42ce3d8c5234e1",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_4/sample_4.fasta",
+      "contigs_sha256": "3271a9d0f354e6615d779afbd64561bbc58df0d265fa533ee5441dae2bc8e074",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "A-scaffold_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_6/sample_6.fasta",
+      "contigs_sha256": "9df718141e17252801071090130cfab1d1a8b57236e385d27fcafbc3530c6ad6",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_mapping-k25/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "5267578da613bce2f4fca5ed0f66f27802e2507004ce79aa000b1e335eb5a245",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "77d66dde41a6bc7a5c7ec9d209fa8776e3520f52d161aca84b97e26708879bb0",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "ba1a675117b07b4902d4a54f2a1141060e58dcd2b25147adabf021c74939d882",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "eb7785516c265755028cc60e7ce4e232918ce2d3e955f3cbf0ea3aad70d26bb0",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "ff905bd8742474e1a6a146161e831fa9fa9cf9f96f108663172ab9da52e23c13",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "13a335ed40c60643fdf5a7944487ead80191f10ea1f9c9f972ea4577345eeda3",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "d0c1f4b0dc556d7a860087beaf0f76c10955e830502b80bd20ef62a91890c418",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "B3-graph-bandage_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "b26b43d17f615792fbf35b4f7c77eb4ee8a0a0c899dcce5c288a9c1f53895d59",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_0/sample_0.fasta",
+      "contigs_sha256": "2244e3cc9c9b2764408fc6bcfe5ad2cefcf025240e2a7474f7480f3fd655249e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_12/sample_12.fasta",
+      "contigs_sha256": "9beab6b977d94834550f17fb2a14d96bf3713001b6adbc3f6af17eeb18c2c5ac",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_15/sample_15.fasta",
+      "contigs_sha256": "3c0cfa414bc3598dd15f0ac0d0ac128ccd34584234475aa17d26755e490ab934",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_18/sample_18.fasta",
+      "contigs_sha256": "962b8e00842bf77e5cd66200efc7bff8ede8853c8a66d06bc307b885111979f0",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_2/sample_2.fasta",
+      "contigs_sha256": "ff15af132fafd1725978ff45bbd40badaadcbb4f5d8478ee8f70feff966b4064",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_3/sample_3.fasta",
+      "contigs_sha256": "b75bbfd3a0b4b1bb1ecea5bdff7a6ee47012c7368c886d87c3d1fac22c8f452e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_4/sample_4.fasta",
+      "contigs_sha256": "015b10c8e480ba2895b84a3c6de43c7c97a7ef31afe2c059694aced05a0beb7d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "B3-graph-bandage_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_6/sample_6.fasta",
+      "contigs_sha256": "851432633b6c28539438b9d085850512ceb87cca4e3872dd09a3cc602d59d20c",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage_mapping-k25/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_0/sample_0.fasta",
+      "contigs_sha256": "7f5624fa4aa6bcd8826637089ce50a72164649ea627dfae59e5f1c0c5407d805",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_12/sample_12.fasta",
+      "contigs_sha256": "6b4a5eeb903b4006ea3e417c7b6ae88a45c8d72194d3dc907c85e27b42e2fb6d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_15/sample_15.fasta",
+      "contigs_sha256": "ad60bea9167b864b9b0722bb75a6be4178bb890907bacba98ca8bcea821d1162",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_18/sample_18.fasta",
+      "contigs_sha256": "2418bfab3364ffb851efe47fa1ed49c3ccc65077256e60b7a799d48a2c65eccb",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_2/sample_2.fasta",
+      "contigs_sha256": "1d8256a2648706e2b144a99441cee9451e6d064a583aaffe82f67d313c61a2aa",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_3/sample_3.fasta",
+      "contigs_sha256": "b43da65786e8ab7aae210dacaaa528d884011d7a516b5e463dd0ccb4d75335c7",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_4/sample_4.fasta",
+      "contigs_sha256": "2ecfcc1eeb4f8f9980f605e694ef6cc6c6183ae485966ceaa374d5ae3f9b2e6f",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "B3-graph-bandage-trusted_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_6/sample_6.fasta",
+      "contigs_sha256": "cf19a4acb88877cdf38f91f0c29f46a025b5d9d3534535d3cc0d980ddd212be4",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph-bandage-trusted_mapping-k25/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "470e598dc60756423984d531c8e2ac9b1c38cfddabd558f21b880dc992b90ce8",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "33a9026e4775bcfbebdb30af9af468c57190359a61ada52ce35cf08c95668f2b",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "d515c6fec1ad7624c9d3cf62f8c0c9b74a99e8144971f2c8fbc2fe9d2c6e9bfa",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "765bc9fda4b114d1bc8fde6f0fb93705316383c5da1a3f0bb7ee8db850d2b4c7",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "e6cacdb37fa99f831d47f4e5269adafb093467f79ce17384f7aa991978f50e98",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "363900c464c548d60a93fbffa52e7821e95bd97f62683da0cc0d80daf1b0c27c",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "8a91bce8d9f46cbc9840d75a9242fec00762118e6f83b34ccdb679a8395f5e7e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "B3-graph_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "9fa7eade4c9f454692a6c206e1e71bd0507d3b1ab78864d83f994bfe59713f4b",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/B3-graph_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "C_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "26249c4229ddf2b73553c067469352483749bb2769617e0bc07a2efc9153b70c",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "C_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "3db4fbf423a8c8ec8db314891a2510d7f6e1aff29c897cec2a01522b5f73fa4d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "C_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "af463ec5149d0d3cbd101bd6f5c4d6fb2aa326c3cae46c9be80080658f41038c",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "C_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "3e9a2552f584adcad6e5f6bc1e2338f8052b80320fb50190fca7be2c42b3fe87",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "C_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "231805521f30d3c083a95c3874170934a65a44eaef98ed61ed463b060ee68b07",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_0/sample_0.fasta",
+      "contigs_sha256": "334891fc9f2e203f08395e81e52211af3ae87106d8ce84a008c05de105fb02e9",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_12/sample_12.fasta",
+      "contigs_sha256": "d3cb1c9bc5e9a2c16d3573349f6d46820602e346eab6ae81633f5c13977396ae",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_15/sample_15.fasta",
+      "contigs_sha256": "c57ad728141f4a380b7956403ec86f8592c2d5ec6cd1339bd98d7cdd39c05c9c",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_18/sample_18.fasta",
+      "contigs_sha256": "d4051dc6bf26f5871a5db86af4d715ee7f0ed0eaeb34baabb26a043bc0419f24",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_2/sample_2.fasta",
+      "contigs_sha256": "4f56015261c37bee3e66b33479c1b629e06be8e8ff7c5bac90f31a55ffec1cc7",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_3/sample_3.fasta",
+      "contigs_sha256": "9188daca4042e97e8a5b9310908c9cbf9e3aafa8fb2076248cb041f3f5d036f1",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_4/sample_4.fasta",
+      "contigs_sha256": "c4ef5aa56e3b1fc2f221d393f2e1bb6cbb78307982538398635b3a8aa9c46886",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "C_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_6/sample_6.fasta",
+      "contigs_sha256": "0603bb33ab003db8cce150c1d835a5862ce078baea8bf618df545b93defe995e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/C_mapping-k25/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "62e2e9a2f5046666408a00e6c26da3895bebef1444f83630ce4e662132e76d4d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "ffe1eea7844785e62c0d431f02d99bb226ebbf75bd6fb38712388aece1d7bc8c",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "75858666e6a201726dcc798b6fb880039f9d1d0a415204e42a781e7a0acb0fb7",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "434761d16473f4ad5588374e0fbdb3e94432eb0dfc191c344cf64e219b72a7ad",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "954a3dd857a987dc1edba1ee547457226192cb1120826f02b8ba8fe70547adc2",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "825abac21a30043498904e0716b296e638137d5badb6c64e447029f39c0a3e54",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "5a049a84ae4ca42236a013853b693c49d900b234e27f4690e6f8fe572551aab0",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "T-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "6b7f4259af961544f82098466a893d7060fd4cc0d5ca02cba9e6d3a1aff1c79f",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_0/sample_0.fasta",
+      "contigs_sha256": "34f7cd70bcb39496732d47fec730e0afbeaab60c66993f36d47f99b5cb919b07",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_12/sample_12.fasta",
+      "contigs_sha256": "c9e7488454ab7741a4064fc2980d3b46673f30be33458e75df12ee72ae6ce039",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_15/sample_15.fasta",
+      "contigs_sha256": "78f760b454a81b7e6e20b767ed802acdd4803797cc24a4c288556ffafbb7da92",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_18/sample_18.fasta",
+      "contigs_sha256": "b718caf4ac9b104e04d035932e4057abcb14a898e56fb639e8be643d62464d2e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_2/sample_2.fasta",
+      "contigs_sha256": "ed8611a93b928a31e964278ca6e5c5be80d1b3e5116abe0758450236d464e010",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_3/sample_3.fasta",
+      "contigs_sha256": "bdae937347d23f7de18b126344fe2553d72536b6b47dc0e2ba595a96ddefc62e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_4/sample_4.fasta",
+      "contigs_sha256": "2f7814acf9eecfe2eaf2c50a73c391d4d85f63dad1acf854c17687dcc4a51fc2",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "T-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_6/sample_6.fasta",
+      "contigs_sha256": "9c801329c9c2c43fba1d786935ea279a3aa84fead9063da8f8cdb52dccff06f4",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-contigs_mapping-k25/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "4aeacd0713fea71dc177c9b1e1470d2aad93af0b3bbe48ac2e12a84b8c2402f8",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "a7387ac180e82bfda249cd2afd1764ad724c810c82f306402e4295d674603948",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "1a88990c9f638d8f16f82e0a639f4412e4f8b83b8bec59dd92231d5f1e2184ba",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "a646352d0c67345ad4d0c798ce881358b7e253ebf7ccf314ef0451654d4365fb",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "3ab8ccbe04d0fee01f761bdddc765118c4980b396c7d422b8a299af4d0be165d",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "af6c8c822c4efc678fae4979903f2e5a9bdc66095a7e59df15d82ae8f74089a9",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "b839866e665131bd190b7e26d6004e1d7a310aae4c97dbcc28bc286a3d3ff46a",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "T-whole-contigs_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "9b452aad5a8039add15464721b85c24c21a5f40c9c1bcf1b7ac497388e9f3df5",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_0/sample_0.fasta",
+      "contigs_sha256": "b633619932da84c7343642b5f8eb2da1b7ef0a8df5721fcce0920273615a9484",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_12/sample_12.fasta",
+      "contigs_sha256": "83cc017c21cd3ec68a6bac06293c29ff51009cedcca7d8564b23007eecf82328",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_15/sample_15.fasta",
+      "contigs_sha256": "ebba40880f97d1277ac74333c90a067b1b6667ec35f9d290c483a01d6ffea4e0",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_18/sample_18.fasta",
+      "contigs_sha256": "e84f42d286e06386ba07e64bd7213994b42c53eefad4976d985a0ea7cf54a7ea",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_2/sample_2.fasta",
+      "contigs_sha256": "a2da0a7e2f68b464c4d291d01b05e20aa54c36b4a933ae38079438640389b510",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_3/sample_3.fasta",
+      "contigs_sha256": "9e29d0017625870a503d3a8911e920d4518907bd0a653e53e00400e767accf7f",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_4/sample_4.fasta",
+      "contigs_sha256": "ad91d96fab5fe75ba165bc271f0e02650bb8ebf52737cd166936feded9b7f99e",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "T-whole-contigs_mapping-k25",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_6/sample_6.fasta",
+      "contigs_sha256": "c6c46fba356c49afb9e4bca077e380ba94dc34fb5df36e96145f56ac4fe362b0",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/T-whole-contigs_mapping-k25/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_0",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_0/sample_0.fasta",
+      "contigs_sha256": "7693059214becf8665a6462ead9e8eae9dc827b6a62d180971c3f0318f49f667",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_0/sample_0.argx_work/seeds.fasta",
+      "seeds_sha256": "beecd2dc817bbbbb482ff77990e5936bf32b87e22ad41a3b286fc6b76a1fedad"
+    },
+    {
+      "sample": "sample_2",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_2/sample_2.fasta",
+      "contigs_sha256": "c524c3c32e14f0f44bf788281204ae11364cad323f45482113f82d76501642be",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_2/sample_2.argx_work/seeds.fasta",
+      "seeds_sha256": "44630feb4668776b7cdb70edccfe545334f3d6ea26a2d5c113c2c8f13656a9e2"
+    },
+    {
+      "sample": "sample_3",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_3/sample_3.fasta",
+      "contigs_sha256": "5506f6dbae117cf2dbcfe4eb7b6e480cb067080f17eab8b465f63ac87c7994b4",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_3/sample_3.argx_work/seeds.fasta",
+      "seeds_sha256": "2a210c1f57e4788eab218a404a7cd2577bd66e050277613084789552cc98f7f5"
+    },
+    {
+      "sample": "sample_4",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_4/sample_4.fasta",
+      "contigs_sha256": "9b35831ef46c86b9c6bc857f255050aaad0cd07de8e35ad6f08a5f68cc064637",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_4/sample_4.argx_work/seeds.fasta",
+      "seeds_sha256": "9d1c709ca0bb16cef39b55760855ebd9845dd97bc3defa9b84afaad980cbb1de"
+    },
+    {
+      "sample": "sample_6",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_6/sample_6.fasta",
+      "contigs_sha256": "ee9aae7a30f371954ea771f6f146ac2d3e29604c69ccf213ab722166ba4b8c15",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_6/sample_6.argx_work/seeds.fasta",
+      "seeds_sha256": "b454343dcd6a18c1ce7ddec05d5675af000247f7ba999751236cd5e5c5435c81"
+    },
+    {
+      "sample": "sample_12",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_12/sample_12.fasta",
+      "contigs_sha256": "77f6e8ce4fdd49ff0593438d552d85aff3914bcc7050f17a5bae9c3cbfcb4793",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_12/sample_12.argx_work/seeds.fasta",
+      "seeds_sha256": "8fc6a597a295030287b53bf912bbe6f462422e42e6c060cd826e0a2874dc83e9"
+    },
+    {
+      "sample": "sample_15",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_15/sample_15.fasta",
+      "contigs_sha256": "29c1f946bfe388c87d87cc0a7d88e3180b301e14e945b59b48bc31e877709acc",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_15/sample_15.argx_work/seeds.fasta",
+      "seeds_sha256": "e856bd0f6ea27773a11ead988915df5faa1635891a619b68d8f72055e5ee53ba"
+    },
+    {
+      "sample": "sample_18",
+      "strategy": "Perl-fixed15_align",
+      "contigs": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/Perl-fixed15_align/sample_18/sample_18.fasta",
+      "contigs_sha256": "fe91bd19ea697dfe2b78f5c2ee2cd091c06a643ccc8be8e3e76ef1b770aefa3a",
+      "seeds": "/hpc/projects/2026/unseenbio/ARGprofiler2/results/assemblies/A-scaffold_align/sample_18/sample_18.argx_work/seeds.fasta",
+      "seeds_sha256": "fa3c7644471e3927651ff71b5a561f6f9408d2fc2ed0ba06dca9c65850702bea"
+    }
+  ]
+}

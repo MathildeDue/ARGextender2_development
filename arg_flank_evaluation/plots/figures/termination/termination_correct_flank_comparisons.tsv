@@ -1,0 +1,5 @@
+baseline	alternative	baseline_placed_bp	alternative_placed_bp	difference_bp	relative_change_pct	samples_improved	samples_reduced	samples_unchanged
+A-scaffold-r15	A-scaffold-final	7551111	12032296	4481185	59.34471099683212	8	0	0
+B-graph-r15	B-graph-final	7854820	13073487	5218667	66.43903997800076	8	0	0
+A-scaffold-r15	B-graph-r15	7551111	7854820	303709	4.022043908505646	8	0	0
+A-scaffold-final	B-graph-final	12032296	13073487	1041191	8.653302744546853	7	1	0
